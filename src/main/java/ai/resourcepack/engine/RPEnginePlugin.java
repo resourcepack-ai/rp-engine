@@ -188,6 +188,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private ItemsImpl items;
     private ai.resourcepack.engine.core.item.ItemMenu itemMenu;
     private ModelPlacementListener placements;
+    /** {@code /rp adjust}: moving a placed model after it is down. */
+    private ai.resourcepack.engine.core.model.ModelAdjust modelAdjust;
     private ai.resourcepack.engine.core.storage.Storages storages;
     private ai.resourcepack.engine.core.model.ModelGrowth growth;
     private Recipes recipes;
@@ -930,6 +932,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         liquidBiomes = new LiquidBiomes(getLogger(),
                 compatibility.has(ai.resourcepack.engine.api.Feature.LIQUID_TINTING));
         placements = new ModelPlacementListener(this, items, seats, library, rigs, animator);
+        modelAdjust = new ai.resourcepack.engine.core.model.ModelAdjust(this, library, animator, placements, id -> {
+            ModelShape authored = placements.shapeOf(id);
+            return authored.isEmpty() ? studioShapes.shapeOf(id) : authored;
+        });
+        placements.adjust(modelAdjust);
         // Models.place(Location, ContentId, ...) puts these down for a plugin.
         models.authored(placements);
         placements.placements(models::handleFor);
@@ -1397,7 +1404,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 new ai.resourcepack.engine.core.command.VfxCommands(vfxCatalogue, vfxRuntime),
                 new ai.resourcepack.engine.core.command.TransitionCommands(transitionRuntime),
                 new ai.resourcepack.engine.core.command.MusicCommands(music),
-                new ai.resourcepack.engine.core.command.ScoreboardCommands(scoreboards));
+                new ai.resourcepack.engine.core.command.ScoreboardCommands(scoreboards),
+                new ai.resourcepack.engine.core.command.AdjustCommands(modelAdjust));
 
         // /emote is optional. A server that wants everything under /rp —
         // because /emote collides with something it already has, or because it

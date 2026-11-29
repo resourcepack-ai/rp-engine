@@ -489,6 +489,18 @@ public final class ModelShape {
         return best;
     }
 
+    /**
+     * The box around all of it, in blocks in the model's own frame:
+     * {@code {minX, minY, minZ, maxX, maxY, maxZ}}, x and z measured from the
+     * middle of the block and y up from its floor. All zeros when it is empty.
+     */
+    public double[] bounds() {
+        if (isEmpty()) {
+            return new double[6];
+        }
+        return new double[] {minX, minY, minZ, maxX, maxY, maxZ};
+    }
+
     /** Its widest horizontal reach from the centre, for a broad-phase bound. */
     public double reach() {
         if (isEmpty()) {

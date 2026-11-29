@@ -93,6 +93,16 @@ public final class ModelPlacementListener implements Listener {
     private final NamespacedKey placedYawKey;
     /** How much bigger than its definition a plugin put it down; absent is 1. */
     private final NamespacedKey placedScaleKey;
+    /** Where {@code /rp adjust} moved the picture to, and how far it turned it; see ModelAdjust. */
+    private final NamespacedKey offsetKey;
+    private final NamespacedKey turnedKey;
+
+    /** Wired in at startup, so a piece that grows keeps where it was moved to. */
+    private ModelAdjust adjust;
+
+    public void adjust(ModelAdjust adjust) {
+        this.adjust = adjust;
+    }
 
     private volatile Map<ContentId, ModelInfo> model = Map.of();
 
@@ -115,6 +125,8 @@ public final class ModelPlacementListener implements Listener {
         this.partKey = host.key("part-index");
         this.placedYawKey = host.key("model-yaw");
         this.placedScaleKey = host.key(RigAnimator.SCALE_KEY);
+        this.offsetKey = host.key(ModelAdjust.OFFSET_KEY);
+        this.turnedKey = host.key(ModelAdjust.TURNED_KEY);
         this.brewers = new PieceBrewers(plugin);
         this.furnaces = new PieceFurnaces(plugin, items);
         furnaces.onLit(this::litChanged);
@@ -845,7 +857,8 @@ public final class ModelPlacementListener implements Listener {
         // a decision about somebody's server, which is what the event is for —
         // and a listener that cancels gets its way before this runs.
         if (piece != null && piece.sittable()) {
-            seats.sit(clicker, seatOf(hitbox, piece, multiplierOf(hitbox)), placement(hitbox));
+            seats.sit(clicker, seatOf(hitbox, piece, multiplierOf(hitbox), ModelAdjust.offsetOf(
+                    hitbox.getPersistentDataContainer(), offsetKey), turnedOf(hitbox)), placement(hitbox));
         }
     }
 
@@ -1360,9 +1373,16 @@ public final class ModelPlacementListener implements Listener {
      * itself. Turning them with the yaw is the whole reason they are stated as
      * side and forward rather than as x and z in the world.
      */
-    private static Location seatOf(Interaction hitbox, ModelInfo info, float multiplier) {
-        Location at = hitbox.getLocation();
-        float yaw = at.getYaw();
+    /**
+     * @param offset where {@code /rp adjust} moved the picture, which the seat
+     *               goes with: a chair nudged a few pixels sideways is sat on
+     *               where it is drawn, not where it was put down
+     * @param turned how far {@code /rp adjust} turned it, for the same reason
+     */
+    private static Location seatOf(Interaction hitbox, ModelInfo info, float multiplier,
+                                   double[] offset, float turned) {
+        Location at = hitbox.getLocation().add(offset[0], offset[1], offset[2]);
+        float yaw = at.getYaw() + turned;
         double radians = Math.toRadians(yaw);
         double sin = Math.sin(radians);
         double cos = Math.cos(radians);
@@ -1378,6 +1398,11 @@ public final class ModelPlacementListener implements Listener {
                 side * sin + forward * cos);
         seat.setYaw(yaw);
         return seat;
+    }
+
+    private float turnedOf(Interaction hitbox) {
+        Float turned = hitbox.getPersistentDataContainer().get(turnedKey, PersistentDataType.FLOAT);
+        return turned == null || !Float.isFinite(turned) ? 0f : turned;
     }
 
     /** How much bigger than its definition a plugin put this piece down: 1 for anything placed by hand. */
@@ -1671,11 +1696,18 @@ public final class ModelPlacementListener implements Listener {
         float multiplier = multiplierOf(hitbox);
         Location where = hitbox.getLocation();
         Block block = where.getBlock();
+        // Where it had been moved to, which the next stage keeps.
+        double[] offset = ModelAdjust.offsetOf(hitbox.getPersistentDataContainer(), offsetKey);
+        float turned = turnedOf(hitbox);
         Dismantled gone = dismantle(hitbox, from);
         if (where.getWorld() != null) {
             spill(where.getWorld(), where, gone.contents);
         }
-        return place(block, into, yaw, null, multiplier);
+        Interaction grown = place(block, into, yaw, null, multiplier);
+        if (grown != null && adjust != null) {
+            adjust.carry(grown, offset, turned);
+        }
+        return grown;
     }
 
     /** Puts a container's contents on the ground where it stood. */
