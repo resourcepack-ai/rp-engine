@@ -52,7 +52,7 @@ import java.util.UUID;
 public final class Heartbeat {
 
     /** The far end's active window is three of these; change both together. */
-    public static final long INTERVAL_SECONDS = 30;
+    public static final long INTERVAL_SECONDS = 300;
 
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
@@ -122,7 +122,7 @@ public final class Heartbeat {
     /**
      * How many players are online: a count, nothing about who. Read off the
      * main thread, which is fine for a size: the worst a join landing at the
-     * same moment can do is make it one out for thirty seconds.
+     * same moment can do is make it one out until the next beat.
      */
     private static int players() {
         try {
@@ -158,7 +158,7 @@ public final class Heartbeat {
             Thread.currentThread().interrupt();
         } catch (IOException | RuntimeException ignored) {
             // Offline, firewalled, studio down: none of it is the server
-            // owner's concern, and a log line every thirty seconds would be.
+            // owner's concern, and a log line every five minutes would be.
         }
     }
 
