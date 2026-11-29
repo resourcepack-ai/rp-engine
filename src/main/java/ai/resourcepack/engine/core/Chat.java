@@ -152,6 +152,35 @@ public final class Chat {
     }
 
     /**
+     * A line ending in several clickable web links, with {@code separator}
+     * between them. Each link is its label (legacy colours and all) and where
+     * it goes; a console sender gets every URL written out, as {@link #link}
+     * does and for the same reason.
+     */
+    public static void links(CommandSender who, String line, String separator, String[]... links) {
+        if (!(who instanceof Player)) {
+            StringBuilder plain = new StringBuilder(line);
+            for (int i = 0; i < links.length; i++) {
+                plain.append(i > 0 ? separator : "").append(links[i][0]).append(": ").append(links[i][1]);
+            }
+            who.sendMessage(plain.toString());
+            return;
+        }
+        List<BaseComponent> out = new ArrayList<>(List.of(linkify(line)));
+        for (int i = 0; i < links.length; i++) {
+            if (i > 0) {
+                out.add(new TextComponent(TextComponent.fromLegacyText(separator)));
+            }
+            TextComponent shown = new TextComponent(TextComponent.fromLegacyText(links[i][0]));
+            shown.setUnderlined(true);
+            shown.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, links[i][1]));
+            shown.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(links[i][1])));
+            out.add(shown);
+        }
+        ((Player) who).spigot().sendMessage(out.toArray(new BaseComponent[0]));
+    }
+
+    /**
      * The line as components, with each command a click target.
      *
      * <p>Public for the places that need to put one inside a bigger message

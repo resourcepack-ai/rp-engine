@@ -672,9 +672,15 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 .enabledWhen(() -> getConfig().getBoolean("update-check", true))
                 .player((player, update) -> {
                     ai.resourcepack.engine.core.command.ChatStyle style = EngineCommand.chatStyle();
-                    ai.resourcepack.engine.core.Chat.link(player, style.prefix() + "RP Engine " + style.accent() + update.latest()
-                                    + style.body() + " is out (you have " + update.running() + "). " + style.accent(),
-                            "Get it on SpigotMC", update.url());
+                    // The store first, then our Discord, which is where release
+                    // notes and help are: one line, because every op sees it on
+                    // every join.
+                    ai.resourcepack.engine.core.Chat.links(player, style.prefix() + style.accent() + update.latest()
+                                    + style.body() + " is out (you have " + update.running() + "). ",
+                            " §8· ",
+                            new String[] {style.accent() + "Update", update.url()},
+                            new String[] {net.md_5.bungee.api.ChatColor.of("#8c9eff") + "Discord",
+                                    ai.resourcepack.common.banner.StartupBanner.DISCORD});
                 });
         banner.updates(updates);
 
