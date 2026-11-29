@@ -10,7 +10,7 @@ softdepend: [Geyser-Spigot, PlaceholderAPI, MythicMobs, WorldGuard, Citizens]
 commands:
   rpengine:
     description: Manage RP Engine content.
-    usage: /<command> <reload|info|bundles|items|item|give|blocks|models|purge|sounds|sound|music|scoreboard|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|edit|sync|distribute|push>
+    usage: /<command> <reload|info|bundles|items|item|give|blocks|models|adjust|purge|sounds|sound|music|scoreboard|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|edit|sync|distribute|push>
     aliases: [rpe, rp]
     # No permission on the command itself. Each subcommand checks its
     # own rpengine.<name>; see permissionFor in RPEnginePlugin.
