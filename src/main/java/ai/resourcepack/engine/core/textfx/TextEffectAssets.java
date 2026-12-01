@@ -15,8 +15,8 @@ import java.util.Map;
  *
  * <p>One shader per version group, as Studio ships it: the group this server's
  * own version is in goes in the pack's base, which is what a client too old
- * for overlays reads, and every other group in an overlay of its own that only
- * clients of those formats load. A core shader written for one renderer does
+ * for overlays reads (and in its overlay too, see below), and every other group
+ * in an overlay of its own that only clients of those formats load. A core shader written for one renderer does
  * not compile on another, and one that does not compile drops the whole pack,
  * so no client is ever handed a group that is not its own.
  *
@@ -76,10 +76,20 @@ public final class TextEffectAssets implements PackContributor {
                 root = group.directory() + "/";
             }
             based |= base;
+            // The base group goes in its overlay as well, where clients read
+            // overlays: another pack built into this one (pack.merge) can ship
+            // a text shader in an overlay of its own for this version, which
+            // a client reads over the base. Ours is declared after it and wins,
+            // and it is the copy the shader merge then finds as ours.
+            boolean both = base && packFormat >= ai.resourcepack.engine.core.pack.PackBuilder.FIRST_OVERLAY_FORMAT;
             for (Map.Entry<String, String> file : files.entrySet()) {
-                into.add(root + SHADERS + file.getKey(), file.getValue().getBytes(StandardCharsets.UTF_8));
+                byte[] bytes = file.getValue().getBytes(StandardCharsets.UTF_8);
+                into.add(root + SHADERS + file.getKey(), bytes);
+                if (both) {
+                    into.add(group.directory() + "/" + SHADERS + file.getKey(), bytes);
+                }
             }
-            if (!base) {
+            if (!base || both) {
                 into.overlay(group.directory(), group.minFormat(), group.maxFormat());
             }
         }
