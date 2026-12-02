@@ -17,7 +17,11 @@ public interface Puppet {
 
     UUID id();
 
-    /** Whether it is still standing. */
+    /**
+     * Whether it is still standing. False once it is removed, and also a couple
+     * of seconds after its chunk unloads: its parts are not saved with the
+     * world, so a puppet left where nobody is goes, and is spawned again.
+     */
     boolean isValid();
 
     /** Where its feet are, facing its body's yaw. */

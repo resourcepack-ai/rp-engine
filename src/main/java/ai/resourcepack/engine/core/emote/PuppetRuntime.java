@@ -21,6 +21,10 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -59,13 +63,20 @@ import java.util.function.BooleanSupplier;
  * <p>One global timer poses every puppet each tick; on Folia each puppet's pass
  * runs on the region that holds its feet.
  */
-public final class PuppetRuntime implements Puppets {
+public final class PuppetRuntime implements Puppets, Listener {
 
     /** Ticks a pose takes to arrive on the client, the emote director's number. */
     private static final int POSE_TICKS = EmoteDirector.INTERPOLATION_TICKS;
 
     /** How high a name floats over the feet, in blocks. */
     private static final double NAME_HEIGHT = 2.05;
+
+    /**
+     * Passes a puppet may have no part standing before it counts as gone. Its
+     * parts are not saved with their chunk, so an unload takes them; a few
+     * passes of grace cover a part briefly out of the world mid-teleport on Folia.
+     */
+    private static final int LOST_PASSES = 40;
 
     private final Plugin plugin;
     private final EmoteStore store;
@@ -172,6 +183,10 @@ public final class PuppetRuntime implements Puppets {
                 if (b == null) {
                     return;
                 }
+                if (b.gone()) {
+                    b.remove();
+                    return;
+                }
                 try {
                     b.pose(POSE_TICKS);
                 } catch (RuntimeException e) {
@@ -179,6 +194,25 @@ public final class PuppetRuntime implements Puppets {
                     b.remove();
                 }
             });
+        }
+    }
+
+    /**
+     * An audience is "exactly who sees it", by id: a viewer who was offline when
+     * it was spawned, or who left and came back, is a new Player object the
+     * server has never shown its parts to.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        for (Body body : all.values()) {
+            if (body.audience != null && body.audience.contains(player.getUniqueId())) {
+                try {
+                    body.show(player);
+                } catch (RuntimeException e) {
+                    // Taken down on its own region as the player joined: nothing left to show.
+                }
+            }
         }
     }
 
@@ -231,7 +265,8 @@ public final class PuppetRuntime implements Puppets {
         ItemDisplay mainHand;
         ItemDisplay offHand;
         TextDisplay nameTag;
-        boolean removed;
+        volatile boolean removed;
+        int lostPasses;
 
         Body(PuppetOptions o, EmoteStore.PlayerRig rig, Location at) {
             this.skinKey = o.skin();
@@ -554,6 +589,17 @@ public final class PuppetRuntime implements Puppets {
             mainHand = null;
             offHand = null;
             nameTag = null;
+        }
+
+        /** Whether none of its parts has been standing for a while: its chunk unloaded, or they were killed. */
+        boolean gone() {
+            for (ItemDisplay part : parts) {
+                if (part != null && part.isValid()) {
+                    lostPasses = 0;
+                    return false;
+                }
+            }
+            return !parts.isEmpty() && ++lostPasses > LOST_PASSES;
         }
 
         // ---- posing ----------------------------------------------------------

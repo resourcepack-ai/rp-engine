@@ -1257,6 +1257,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 () -> getConfig().getBoolean("emotes.rigs", true)
                         && compatibility.has(ai.resourcepack.engine.api.Feature.BAKED_EMOTE_RIGS),
                 this::reloadRigs);
+        getServer().getPluginManager().registerEvents(puppets, this);
         puppets.start();
         getServer().getPluginManager().registerEvents(distribution, this);
         distribution.start();
