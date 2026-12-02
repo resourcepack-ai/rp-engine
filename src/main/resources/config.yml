@@ -180,6 +180,10 @@ models:
   # block place or break event, which EVERY plugin hears: CoreProtect logs it
   # as a real block (and a rollback acts on it), and Jobs or mcMMO may pay for
   # it. Off by default for that reason. Read at startup.
+  #
+  # It does not cover OPENING a storage model: claim plugins decide who may open
+  # a container by its block type, and a model has none. To keep strangers out
+  # of a chest model in a claim, cancel ModelInteractEvent from a plugin.
   protection-check: false
 
   # Nudges every seat on the server up or down, in blocks. `seat:` in a pack

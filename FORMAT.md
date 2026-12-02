@@ -442,6 +442,12 @@ claim plugins:
 
 WorldGuard needs none of this: its `rpengine-place` flag is asked directly.
 
+It does not cover **opening** a storage model. Claim plugins decide who may
+open a container by its block type, and a model has no block to judge, so
+there is no question the engine could ask that would let a container-trusted
+player in and keep a stranger out. A plugin that needs that rule can cancel
+`ModelInteractEvent`.
+
 ## Icons in chat
 
 Set `chat.icons: true` in `config.yml` and anybody with `rpengine.chat.icons`
