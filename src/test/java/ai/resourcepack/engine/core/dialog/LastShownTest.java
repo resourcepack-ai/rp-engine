@@ -104,6 +104,55 @@ class LastShownTest {
         assertFalse(dialogs.lastShown(player).isPresent());
     }
 
+    private static final ContentId REWARD = id("shop:reward");
+    private static final ContentId STAYS = id("shop:stays");
+
+    private DialogsImpl withButtons() {
+        DialogsImpl dialogs = new DialogsImpl(new DialogDatapack(Logger.getAnonymousLogger(), Map.of(), x -> false), false);
+        String button = "\"action\":{\"label\":\"Claim\",\"action\":{\"type\":\"run_command\",\"command\":\"/rp click 0a1b2c3d\"}}";
+        Map<ContentId, DialogInfo> catalogue = new LinkedHashMap<>();
+        catalogue.put(REWARD, DialogInfo.authored(REWARD, "{\"type\":\"minecraft:notice\",\"title\":\"Reward\"," + button + "}", "reward"));
+        catalogue.put(STAYS, DialogInfo.authored(STAYS,
+                "{\"type\":\"minecraft:notice\",\"title\":\"Stays\",\"after_action\":\"none\"," + button + "}", "stays"));
+        dialogs.replace(catalogue);
+        dialogs.clock(now::get);
+        return dialogs;
+    }
+
+    @Test
+    void aDialogTheClientClosesOnAClickIsNotThePlayersAfterIt() {
+        // The game closes a dialog with no after_action itself, so its button cannot be pressed twice.
+        DialogsImpl dialogs = withButtons();
+        dialogs.remember(player, new DialogsImpl.Shown(REWARD, Map.of()), false);
+
+        dialogs.answerClick(player, "/rp click ffffffff");
+        assertTrue(dialogs.lastShown(player).isPresent(), "a command the dialog does not hold changes nothing");
+
+        dialogs.answerClick(player, "/rp click 0a1b2c3d");
+        assertFalse(dialogs.lastShown(player).isPresent());
+    }
+
+    @Test
+    void aDialogThatStaysOpenIsStillThePlayersAfterAClick() {
+        DialogsImpl dialogs = withButtons();
+        dialogs.remember(player, new DialogsImpl.Shown(STAYS, Map.of()), false);
+
+        dialogs.answerClick(player, "/rp click 0a1b2c3d");
+
+        assertTrue(dialogs.lastShown(player).isPresent());
+    }
+
+    @Test
+    void whetherTheClientClosesItIsReadFromItsOwnAfterAction() {
+        assertTrue(DialogsImpl.clientClosesOnClick("{\"type\":\"minecraft:notice\"}"));
+        assertTrue(DialogsImpl.clientClosesOnClick("{\"after_action\":\"close\"}"));
+        // A linked dialog inside a button says nothing about this one.
+        assertTrue(DialogsImpl.clientClosesOnClick("{\"action\":{\"dialog\":{\"after_action\":\"none\"}}}"));
+        assertFalse(DialogsImpl.clientClosesOnClick("{\"after_action\":\"none\"}"));
+        assertFalse(DialogsImpl.clientClosesOnClick("{\"after_action\":\"wait_for_response\"}"));
+        assertFalse(DialogsImpl.clientClosesOnClick(null));
+    }
+
     @Test
     void aDialogOpenedOnSomebodyWithoutThePermissionIsNotHeldToIt() {
         // Staff opening it on a player who lacks the node: the node was never what let it open.

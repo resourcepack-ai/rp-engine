@@ -680,6 +680,13 @@ public final class DialogsImpl implements Dialogs {
      *       close ({@link #closeAnswered}).</li>
      * </ul>
      *
+     * <p>And one the client closes itself ({@code after_action: close}, the
+     * game's default): nothing to close, but it is no longer the player's
+     * dialog, so it is forgotten once the click has run. It used to count as
+     * theirs for {@link #SHOWN_FOR_MILLIS}, renewed by every click, so its
+     * {@code /rp click} (a reward's "Run as console") could be typed again and
+     * again after the dialog had gone.
+     *
      * <p>A click is a command the player sent; this is called for every command
      * a player sends, and does nothing unless a click in that dialog runs it.
      * Then: a command of this plugin's ({@code /rp page}, {@code /rp var}, a
@@ -700,22 +707,51 @@ public final class DialogsImpl implements Dialogs {
             return;
         }
         boolean waits = waitsForResponse(info.json());
-        if (!info.closesAfterClick() && !waits) {
+        boolean clientCloses = !info.closesAfterClick() && !waits && clientClosesOnClick(info.json());
+        if (!info.closesAfterClick() && !waits && !clientCloses) {
             return;
         }
         if (!DialogLinks.runsCommand(visibleJson(viewer, shown.id(), shown.values()).orElse(info.json()), command)) {
             return;
         }
+        Runnable answer = clientCloses ? () -> forget(viewer, entry) : () -> closeAnswered(viewer, waits);
         org.bukkit.plugin.Plugin scheduler = plugin;
         if (scheduler != null && ownCommand(command)) {
             long before = shows.getOrDefault(viewer, 0L);
             Tasks.on(scheduler, viewer, () -> {
                 if (viewer.isOnline() && shows.getOrDefault(viewer, 0L) == before) {
-                    closeAnswered(viewer, waits);
+                    answer.run();
                 }
             });
         } else {
-            closeAnswered(viewer, waits);
+            answer.run();
+        }
+    }
+
+    /** A dialog the client closed itself after a click: nothing in it can be clicked again. */
+    private void forget(Player viewer, Entry entry) {
+        if (lastShown.remove(viewer, entry)) {
+            slots.forget(viewer);
+        }
+    }
+
+    /**
+     * Whether the client takes the dialog away by itself after any click:
+     * {@code after_action} is {@code close}, or not given, which the game reads
+     * as {@code close}.
+     */
+    static boolean clientClosesOnClick(String json) {
+        if (json == null) {
+            return false;
+        }
+        if (!json.contains("after_action")) {
+            return true;
+        }
+        try {
+            com.google.gson.JsonElement after = com.google.gson.JsonParser.parseString(json).getAsJsonObject().get("after_action");
+            return after == null || (after.isJsonPrimitive() && "close".equals(after.getAsString()));
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
