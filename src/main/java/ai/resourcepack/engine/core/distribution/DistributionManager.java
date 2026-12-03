@@ -78,6 +78,14 @@ public final class DistributionManager implements Listener {
     /** When the manifest was last asked for, so an idle server still notices a publish. */
     private volatile long lastRefresh;
 
+    /**
+     * Set by {@link #shutdown}. The last report goes out while the plugin is
+     * being disabled, and a disabled plugin may schedule nothing: Bukkit throws
+     * {@code IllegalPluginAccessException}. So once this is set, nothing here
+     * starts a refresh or a mirror sync, both of which hand work to a task.
+     */
+    private volatile boolean stopping;
+
     private final JavaPlugin plugin;
     private final BedrockSupport bedrock;
     private final ProtocolResolver protocols;
@@ -227,6 +235,7 @@ public final class DistributionManager implements Listener {
 
     /** Called on shutdown so the last minute of play data isn't dropped. */
     public void shutdown() {
+        stopping = true;
         if (isBound()) {
             flushReports();
         }
@@ -342,7 +351,7 @@ public final class DistributionManager implements Listener {
 
     /** Re-read the manifest, e.g. after a publish. */
     public void refreshAsync(Runnable then) {
-        if (!isBound()) {
+        if (!isBound() || stopping) {
             return;
         }
         lastRefresh = System.currentTimeMillis();
@@ -380,7 +389,7 @@ public final class DistributionManager implements Listener {
      */
     private void syncMirror(Manifest current) {
         StudioPackMirror into = mirror;
-        if (into == null || !isBound()) {
+        if (into == null || !isBound() || stopping) {
             return;
         }
         synchronized (mirrorLock) {
@@ -704,7 +713,7 @@ public final class DistributionManager implements Listener {
         // again here, on the minute, rather than only on the next republish.
         Manifest held = manifest;
         StudioPackMirror into = mirror;
-        if (into != null && isBound() && held.enabled && !held.releaseId.isEmpty()
+        if (into != null && !stopping && isBound() && held.enabled && !held.releaseId.isEmpty()
                 && !held.releaseId.equals(into.releaseId())) {
             syncMirror(held);
         }
