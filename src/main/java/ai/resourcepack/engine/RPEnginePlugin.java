@@ -3902,11 +3902,19 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             sendNotBefore.put(joined.getUniqueId(), System.currentTimeMillis() + sendDelayTicks * 50L);
             Tasks.onLater(this, joined, () -> releasePacks(joined), sendDelayTicks);
         }
-        // Only when a bundle actually carries a merged shader: everywhere else
-        // (nearly every server) a join sends at once, as it always did.
-        if (waitsForOthers() && delivery.stacks() && !bedrock.isBedrock(joined.getUniqueId())) {
+        // Only when a bundle actually carries a merged shader, or another
+        // plugin here has been seen sending a pack of its own at join:
+        // everywhere else (nearly every server) a join sends at once, as it
+        // always did.
+        if ((waitsForOthers() || joinOrder().waits()) && delivery.stacks() && !bedrock.isBedrock(joined.getUniqueId())) {
             awaitingOthers.add(joined.getUniqueId());
-            Tasks.onLater(this, joined, () -> releaseForOthers(joined), OTHERS_WAIT_TICKS);
+            Tasks.onLater(this, joined, () -> {
+                if (!stale(joined) && awaitingOthers.contains(joined.getUniqueId()) && joinOrder().waited(false)) {
+                    getLogger().info("No other plugin has sent a resource pack at join for a while, "
+                            + "so RP Engine's are sent at once again.");
+                }
+                releaseForOthers(joined);
+            }, OTHERS_WAIT_TICKS);
         }
         SkinCache.Noticed skin = skinCache == null ? SkinCache.Noticed.SETTLED : skinCache.noticed(joined);
         announcePresence(joined, true);
@@ -4003,6 +4011,13 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             // Now, not a tick later: a client that has their pack cached loads
             // it at once, and ours have to reach it before it does to share
             // the one reload.
+            if (sibling == null) {
+                joinOrder().waited(true);
+            } else if (joinOrder().waits()) {
+                // One of ours has arrived, and a stranger's is still to come:
+                // its arrival, or the end of the wait, sends ours.
+                return;
+            }
             releaseForOthers(player);
             return;
         }
@@ -4017,8 +4032,31 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     && delivery.restack(player, desiredFor(player))) {
                 getLogger().info("Another plugin sent " + player.getName() + " a resource pack after RP Engine's, "
                         + "so RP Engine's were sent again, on top of it.");
+                // Sent as they joined, by a plugin that is not ours: the next
+                // join can wait for it. One sent later (a world change, a
+                // menu opening) is nothing a join could have waited for.
+                Long joined = joinedAt.get(player.getUniqueId());
+                if (sibling == null && joined != null && System.currentTimeMillis() - joined < JOIN_WINDOW_MILLIS
+                        && joinOrder().sawLate()) {
+                    getLogger().info("From the next join on, RP Engine's packs wait up to three seconds for that "
+                            + "plugin's and go after it, so players get one loading screen, not two.");
+                }
             }
         });
+    }
+
+    /** How long after a join another plugin's pack still counts as one it sends at join. */
+    private static final long JOIN_WINDOW_MILLIS = 20_000L;
+
+    /** Whether joins wait for another plugin's pack first: learned from one arriving after ours. */
+    private ai.resourcepack.common.host.JoinOrder joinOrder;
+
+    private synchronized ai.resourcepack.common.host.JoinOrder joinOrder() {
+        if (joinOrder == null) {
+            joinOrder = new ai.resourcepack.common.host.JoinOrder(
+                    getDataFolder().toPath().resolve("cache").resolve("waits-for-other-packs.txt"));
+        }
+        return joinOrder;
     }
 
     /**
