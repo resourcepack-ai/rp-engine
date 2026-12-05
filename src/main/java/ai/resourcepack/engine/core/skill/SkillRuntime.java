@@ -13,7 +13,6 @@ import ai.resourcepack.engine.api.Sounds;
 import ai.resourcepack.engine.api.Vfx;
 import ai.resourcepack.engine.api.event.MobSkillEvent;
 import ai.resourcepack.engine.core.entity.MobHooks;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
@@ -426,8 +425,7 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
                 .replace("{hp%}", SkillText.number(max <= 0 ? 0 : Math.round(body.getHealth() / max * 100)))
                 .replace("{stance}", state.stance == null ? "" : state.stance)
                 .replace("{level}", String.valueOf(host.level(body)));
-        String name = ChatColor.translateAlternateColorCodes('&',
-                ai.resourcepack.engine.core.textfx.TextEffectCatalogue.formatInstalled(filled));
+        String name = ai.resourcepack.engine.core.TextColours.colour(filled);
         if (!name.equals(current)) {
             body.setCustomName(name);
         }

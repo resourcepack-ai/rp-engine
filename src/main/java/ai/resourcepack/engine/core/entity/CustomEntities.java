@@ -463,8 +463,7 @@ public final class CustomEntities implements Listener, Mobs {
         for (String tag : info.tags()) {
             mob.addScoreboardTag(tag);
         }
-        info.name().ifPresent(name -> mob.setCustomName(ChatColor.translateAlternateColorCodes('&',
-                ai.resourcepack.engine.core.textfx.TextEffectCatalogue.formatInstalled(name))));
+        info.name().ifPresent(name -> mob.setCustomName(ai.resourcepack.engine.core.TextColours.colour(name)));
         mob.setCustomNameVisible(info.name().isPresent() && info.nameVisible());
         mob.setSilent(info.silent());
         // Kept, both ways. A custom entity that despawned because a player
@@ -1394,7 +1393,7 @@ public final class CustomEntities implements Listener, Mobs {
         String line = lines.get(ThreadLocalRandom.current().nextInt(lines.size()))
                 .replace("<target.name>", dead.getName()).replace("{player}", dead.getName())
                 .replace("<caster.name>", mob).replace("{mob}", mob);
-        event.setDeathMessage(ChatColor.translateAlternateColorCodes('&', line));
+        event.setDeathMessage(ai.resourcepack.engine.core.TextColours.colour(line));
     }
 
     /** {@code fire-immune: true}: fire, lava, a magma block and burning do nothing. */
@@ -1857,7 +1856,7 @@ public final class CustomEntities implements Listener, Mobs {
         ItemStack stack = new ItemStack(egg, Math.max(1, Math.min(64, amount)));
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            String name = info.name().map(n -> ChatColor.translateAlternateColorCodes('&', n))
+            String name = info.name().map(ai.resourcepack.engine.core.TextColours::colour)
                     .orElse(id.path());
             meta.setDisplayName(ChatColor.RESET + name + ChatColor.RESET + " Spawn Egg");
             meta.setLore(List.of(ChatColor.GRAY + id.toString()));

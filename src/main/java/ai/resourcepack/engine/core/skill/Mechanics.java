@@ -753,8 +753,7 @@ final class Mechanics {
     }
 
     static String colour(String text) {
-        return ChatColor.translateAlternateColorCodes('&',
-                ai.resourcepack.engine.core.textfx.TextEffectCatalogue.formatInstalled(text));
+        return ai.resourcepack.engine.core.TextColours.colour(text);
     }
 
     /**

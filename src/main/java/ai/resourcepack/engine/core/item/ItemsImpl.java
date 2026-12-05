@@ -6,7 +6,6 @@ import ai.resourcepack.engine.api.ItemStats;
 import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.core.version.Compatibility;
 import ai.resourcepack.engine.core.version.Vanilla;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -533,7 +532,6 @@ public final class ItemsImpl implements Items {
      */
     private static String colour(String text) {
         return ai.resourcepack.engine.core.font.IconsImpl.formatInstalled(
-                ChatColor.translateAlternateColorCodes('&',
-                        ai.resourcepack.engine.core.textfx.TextEffectCatalogue.formatInstalled(text)));
+                ai.resourcepack.engine.core.TextColours.colour(text));
     }
 }

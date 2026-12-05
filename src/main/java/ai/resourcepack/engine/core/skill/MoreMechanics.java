@@ -3,7 +3,6 @@ package ai.resourcepack.engine.core.skill;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.MobState;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
@@ -278,8 +277,7 @@ final class MoreMechanics {
     }
 
     private static String colour(String text) {
-        return text == null ? null : ChatColor.translateAlternateColorCodes('&',
-                ai.resourcepack.engine.core.textfx.TextEffectCatalogue.formatInstalled(text));
+        return text == null ? null : ai.resourcepack.engine.core.TextColours.colour(text);
     }
 
     // --- variables --------------------------------------------------------

@@ -7,8 +7,7 @@ import ai.resourcepack.engine.api.Scoreboards;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.font.IconsImpl;
 import ai.resourcepack.engine.core.font.OverlayRuntime;
-import ai.resourcepack.engine.core.serve.PromptText;
-import ai.resourcepack.engine.core.textfx.TextEffectCatalogue;
+import ai.resourcepack.engine.core.TextColours;
 import fr.mrmicky.fastboard.FastBoard;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
@@ -29,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.logging.Level;
-import java.util.regex.Pattern;
 
 /**
  * Shows scoreboards. Internal; {@link Scoreboards} is what a plugin sees.
@@ -49,9 +47,6 @@ public final class ScoreboardRuntime implements Scoreboards, Listener {
 
     /** How often a player with no scoreboard is asked whether they have one now. */
     private static final long IDLE = 20;
-
-    /** A hex colour as legacy text carries it, which a placeholder may hand back. */
-    private static final Pattern LEGACY_HEX = Pattern.compile("(?i)§x((?:§[0-9a-f]){6})");
 
     private final Plugin plugin;
     private final IconsImpl icons;
@@ -306,8 +301,8 @@ public final class ScoreboardRuntime implements Scoreboards, Listener {
 
     /**
      * One piece of text as it is sent: placeholders filled for this player,
-     * then colours ({@code &} codes, {@code &#rrggbb} and the tags the pack
-     * prompt reads), then text effects, then icons. Icons go last because each
+     * then colours ({@code &} codes, hex and MiniMessage, which a
+     * placeholder's own {@code §} codes go through too), then text effects, then icons. Icons go last because each
      * hands back the colour in force before it.
      */
     private String format(String text, Map<String, String> published, Player player) {
@@ -315,10 +310,6 @@ public final class ScoreboardRuntime implements Scoreboards, Listener {
             return "";
         }
         String filled = OverlayRuntime.fill(text, published, player);
-        if (filled.indexOf('§') >= 0) {
-            // The colour reader knows a hex colour as &#rrggbb only.
-            filled = LEGACY_HEX.matcher(filled).replaceAll(match -> "&#" + match.group(1).replace("§", ""));
-        }
-        return icons.formatNow(TextEffectCatalogue.formatInstalled(PromptText.toLegacy(filled)));
+        return icons.formatNow(TextColours.colour(filled));
     }
 }

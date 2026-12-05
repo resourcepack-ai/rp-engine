@@ -12,25 +12,40 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * {@code prompt.message} as the legacy string a pack request carries.
+ * Text a server owner wrote, as the legacy {@code §} string Bukkit takes.
  *
- * <p>The accept screen's message is a legacy string on Spigot's API and on
- * Paper's alike ({@code §} codes, with {@code §x} for a hex colour), so this
- * is what every way of writing it is turned into. Three ways are read, mixed
- * freely: MiniMessage tags ({@code <red>}, {@code <#fa4943>},
- * {@code <bold>}, {@code <gradient:#9055FF:#13E2DA>}, {@code <rainbow>},
- * {@code <reset>} and the closing tags), {@code &} codes ({@code &c},
- * {@code &l}) and {@code &#rrggbb}. It is a converter rather than MiniMessage
- * itself because Spigot has no MiniMessage, and the message is the same text
- * on both.
+ * <p>First written for {@code prompt.message} (hence the name), now what every
+ * piece of authored text goes through: item names and lore, messages, mob and
+ * vehicle names, screen titles, scoreboard lines ({@link ai.resourcepack.engine.core.TextColours}).
+ * Bukkit's own text is legacy on Spigot and Paper alike ({@code §} codes, with
+ * {@code §x} for a hex colour), so this is what every way of writing it is
+ * turned into. Four ways are read, mixed freely: MiniMessage tags
+ * ({@code <red>}, {@code <#fa4943>}, {@code <bold>}, {@code <!italic>},
+ * {@code <gradient:#9055FF:#13E2DA>}, {@code <rainbow>}, {@code <reset>} and
+ * the closing tags), {@code &} codes ({@code &c}, {@code &l}),
+ * {@code &#rrggbb} and {@code &x&r&r&g&g&b&b}. It is a converter rather than
+ * MiniMessage itself because Spigot has no MiniMessage, and the text is the
+ * same on both.
  *
  * <p>A gradient or rainbow is coloured one character at a time, which is how
- * MiniMessage draws one too. A tag it does not know is left in the text as
- * typed, as MiniMessage leaves one.
+ * MiniMessage draws one too; a placeholder ({@code {name}}, {@code %papi%}),
+ * an icon ({@code :pack:name:}) or a tag left for a later pass
+ * ({@code <fx:fire>}) counts as one character, so a gradient never splits it.
+ * A tag it does not know is left in the text as typed, as MiniMessage leaves
+ * one. Tags that need a component (hover, click, newline, lang, key) are
+ * unknown here: legacy text cannot carry them.
+ *
+ * <p>An {@code &r}, {@code <reset>} or {@code <!italic>} at the very start is
+ * kept as {@code §r}: on an item name it is what stops the game drawing it in
+ * italics.
  */
 public final class PromptText {
 
     private static final Pattern TAG = Pattern.compile("<(/?)([!a-zA-Z0-9_#]+)((?::[^<>:]*)*)>");
+
+    /** A placeholder or an icon, kept whole so a gradient colours it as one character. */
+    private static final Pattern TOKEN = Pattern.compile(
+            "\\{[A-Za-z0-9_.:-]+}|%[A-Za-z0-9_.:-]+%|:[a-z0-9_.-]+(?::[a-z0-9_./-]+)?:");
 
     private static final Map<String, String> NAMED = Map.ofEntries(
             Map.entry("black", "000000"), Map.entry("dark_blue", "0000AA"), Map.entry("dark_green", "00AA00"),
@@ -70,8 +85,11 @@ public final class PromptText {
     private record Frame(String name, String colour, Set<Deco> decos, boolean gradient, List<String> stops, int start) {
     }
 
-    /** One visible character and the style it is drawn in. */
-    private record Styled(int codePoint, String colour, Set<Deco> decos) {
+    /**
+     * One visible character (or one token kept whole) and the style it is
+     * drawn in; {@code reset} writes its style out even when nothing changed.
+     */
+    private record Styled(String text, String colour, Set<Deco> decos, boolean reset) {
     }
 
     /** {@code text} as a legacy {@code §} string; empty in, empty out. */
@@ -83,16 +101,25 @@ public final class PromptText {
         Deque<Frame> open = new ArrayDeque<>();
         String colour = null;
         Set<Deco> decos = EnumSet.noneOf(Deco.class);
+        boolean reset = false;
 
         int i = 0;
         while (i < text.length()) {
             char c = text.charAt(i);
             if (c == '\\' &&i + 1 < text.length() && text.charAt(i + 1) == '<') {
-                chars.add(new Styled('<', colour, copy(decos)));
+                chars.add(new Styled("<", colour, copy(decos), reset));
+                reset = false;
                 i += 2;
                 continue;
             }
             if ((c == '&' || c == '§') && i + 1 < text.length()) {
+                String spelled = sectionHex(text, i);
+                if (spelled != null) {
+                    colour = spelled;
+                    decos = EnumSet.noneOf(Deco.class);
+                    i += 14;
+                    continue;
+                }
                 if (text.charAt(i + 1) == '#' && i + 8 <= text.length() && isHex(text.substring(i + 2, i + 8))) {
                     colour = text.substring(i + 2, i + 8).toUpperCase(Locale.ROOT);
                     decos = EnumSet.noneOf(Deco.class);
@@ -113,6 +140,7 @@ public final class PromptText {
                         closeAll(open, chars);
                         colour = null;
                         decos = EnumSet.noneOf(Deco.class);
+                        reset = true;
                     }
                     i += 2;
                     continue;
@@ -155,6 +183,13 @@ public final class PromptText {
                         open.push(new Frame(name, colour, decos, false, null, 0));
                         decos = copy(decos);
                         decos.add(DECOS.get(name));
+                    } else if (name.startsWith("!") && DECOS.containsKey(name.substring(1))) {
+                        // <!italic>: off. Legacy text has no "off" but a reset,
+                        // which is the same thing where nothing was on.
+                        open.push(new Frame(name, colour, decos, false, null, 0));
+                        decos = copy(decos);
+                        decos.remove(DECOS.get(name.substring(1)));
+                        reset = true;
                     } else if (name.equals("rainbow")) {
                         open.push(new Frame(name, colour, decos, true, null, chars.size()));
                     } else if (name.equals("gradient") && gradientStops(args).size() >= 2) {
@@ -163,6 +198,7 @@ public final class PromptText {
                         closeAll(open, chars);
                         colour = null;
                         decos = EnumSet.noneOf(Deco.class);
+                        reset = true;
                     } else {
                         consumed = false;
                     }
@@ -170,10 +206,26 @@ public final class PromptText {
                         i = tag.end();
                         continue;
                     }
+                    // Left for a later pass (<fx:fire>, <caster.name>): kept whole.
+                    chars.add(new Styled(tag.group(), colour, copy(decos), reset));
+                    reset = false;
+                    i = tag.end();
+                    continue;
+                }
+            }
+            if (c == '{' || c == '%' || c == ':') {
+                Matcher token = TOKEN.matcher(text);
+                token.region(i, text.length());
+                if (token.lookingAt()) {
+                    chars.add(new Styled(token.group(), colour, copy(decos), reset));
+                    reset = false;
+                    i = token.end();
+                    continue;
                 }
             }
             int cp = text.codePointAt(i);
-            chars.add(new Styled(cp, colour, copy(decos)));
+            chars.add(new Styled(new String(Character.toChars(cp)), colour, copy(decos), reset));
+            reset = false;
             i += Character.charCount(cp);
         }
         // Anything left open runs to the end of the text, as in MiniMessage.
@@ -182,6 +234,9 @@ public final class PromptText {
     }
 
     private static boolean known(String name) {
+        if (name.startsWith("!")) {
+            return DECOS.containsKey(name.substring(1));
+        }
         return name.equals("gradient") || name.equals("rainbow") || NAMED.containsKey(name)
                 || DECOS.containsKey(name) || name.equals("color") || name.equals("colour") || name.equals("c")
                 || (name.startsWith("#") && name.length() == 7);
@@ -224,7 +279,7 @@ public final class PromptText {
             double t = length == 1 ? 0 : (double) k / (length - 1);
             String hex = stops == null ? rainbow(t) : along(stops, t);
             Styled s = chars.get(from + k);
-            chars.set(from + k, new Styled(s.codePoint(), hex, s.decos()));
+            chars.set(from + k, new Styled(s.text(), hex, s.decos(), s.reset()));
         }
     }
 
@@ -279,6 +334,23 @@ public final class PromptText {
         return null;
     }
 
+    /** {@code &x&f&a&4&9&4&3} (or with {@code §}) at {@code i}: the colour, or null when it is not one. */
+    private static String sectionHex(String text, int i) {
+        if (i + 14 > text.length() || Character.toLowerCase(text.charAt(i + 1)) != 'x') {
+            return null;
+        }
+        StringBuilder hex = new StringBuilder(6);
+        for (int k = 0; k < 6; k++) {
+            char mark = text.charAt(i + 2 + k * 2);
+            char digit = text.charAt(i + 3 + k * 2);
+            if ((mark != '&' && mark != '§') || Character.digit(digit, 16) < 0) {
+                return null;
+            }
+            hex.append(digit);
+        }
+        return hex.toString().toUpperCase(Locale.ROOT);
+    }
+
     private static boolean isHex(String s) {
         if (s.length() != 6) {
             return false;
@@ -299,7 +371,7 @@ public final class PromptText {
         for (Styled s : chars) {
             boolean colourChanged = !java.util.Objects.equals(colour, s.colour());
             boolean lostDeco = !s.decos().containsAll(decos);
-            if (colourChanged || lostDeco) {
+            if (colourChanged || lostDeco || s.reset()) {
                 out.append(colourCode(s.colour()));
                 for (Deco deco : s.decos()) {
                     out.append('§').append(deco.code);
@@ -313,7 +385,7 @@ public final class PromptText {
             }
             colour = s.colour();
             decos = s.decos();
-            out.appendCodePoint(s.codePoint());
+            out.append(s.text());
         }
         return out.toString();
     }

@@ -49,6 +49,38 @@ class PromptTextTest {
     }
 
     @Test
+    void theSpelledOutHexTheImportersWriteIsRead() {
+        assertEquals("§x§e§0§1§1§5§fRuby", PromptText.toLegacy("&x&e&0&1&1&5&fRuby"));
+        assertEquals("§x§e§0§1§1§5§fRuby", PromptText.toLegacy("§x§E§0§1§1§5§FRuby"));
+        assertEquals("&x&zRuby", PromptText.toLegacy("&x&zRuby"));
+    }
+
+    @Test
+    void aResetAtTheStartIsKeptSoAnItemNameIsNotItalic() {
+        assertEquals("§rCape", PromptText.toLegacy("&rCape"));
+        assertEquals("§rCape", PromptText.toLegacy("<reset>Cape"));
+        assertEquals("§rCape", PromptText.toLegacy("<!italic>Cape"));
+        assertEquals("§cCape", PromptText.toLegacy("<!italic><red>Cape"));
+        assertEquals("§oa §rb", PromptText.toLegacy("<italic>a <!italic>b"));
+    }
+
+    @Test
+    void placeholdersIconsAndLaterTagsAreOneCharacterInAGradient() {
+        String out = PromptText.toLegacy("<gradient:#000000:#FFFFFF>{player}:pack:sword:</gradient>");
+        assertEquals("§0{player}§f:pack:sword:", out);
+        assertEquals("§0%vault_eco%§fx", PromptText.toLegacy("<gradient:#000000:#FFFFFF>%vault_eco%x"));
+        assertEquals("§0<fx:fire>§fx", PromptText.toLegacy("<gradient:#000000:#FFFFFF><fx:fire>x"));
+        assertEquals("§cHi <caster.name>", PromptText.toLegacy("<red>Hi <caster.name>"));
+    }
+
+    @Test
+    void legacyTextComesOutAsBukkitWouldHaveTranslatedIt() {
+        assertEquals("§c§lA §cB", PromptText.toLegacy("&c&lA &cB"));
+        assertEquals("Salt & Pepper &z", PromptText.toLegacy("Salt & Pepper &z"));
+        assertEquals("§cA", PromptText.toLegacy("&CA"));
+    }
+
+    @Test
     void anUnknownTagIsLeftAsTyped() {
         assertEquals("a <wave>b", PromptText.toLegacy("a <wave>b"));
         assertEquals("a <b", PromptText.toLegacy("a \\<b"));

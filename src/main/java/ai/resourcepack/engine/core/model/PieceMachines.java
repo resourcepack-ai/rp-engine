@@ -415,8 +415,7 @@ public abstract class PieceMachines<S, L extends PieceMachines.Live<S>> implemen
                 return art.get();
             }
         }
-        return ChatColor.translateAlternateColorCodes('&',
-                ai.resourcepack.engine.core.textfx.TextEffectCatalogue.formatInstalled(title));
+        return ai.resourcepack.engine.core.TextColours.colour(title);
     }
 
     private ItemStack[] readSlots(Anchor anchor) {

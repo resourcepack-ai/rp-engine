@@ -259,7 +259,7 @@ public final class ModelPlacementListener implements Listener {
     private void openStation(Player player, Interaction hitbox, ModelInfo info) {
         ModelInfo.Station station = info.station().get();
         String name = furnaceTitle(info);
-        String title = name == null ? station.title() : org.bukkit.ChatColor.translateAlternateColorCodes('&', name);
+        String title = name == null ? station.title() : ai.resourcepack.engine.core.TextColours.colour(name);
         if (station == ModelInfo.Station.BREWING_STAND) {
             brewers.open(player, anchorOf(hitbox), info.stationScreen().orElse(null), info.id(), title);
             return;

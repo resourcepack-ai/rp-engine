@@ -235,6 +235,19 @@ does not stop it loading.
 There is deliberately **no `furniture/` folder**: putting a model down is
 something an item does, not a kind of content. See below.
 
+**Colours in text.** Every piece of text you write (an item's `name:` and
+`lore:`, a `message`, a mob's or a vehicle's name, a screen's `title:`, a
+scoreboard line, the pack prompt) takes `&` codes (`&c`, `&l`), `&#rrggbb`,
+`&x&r&r&g&g&b&b`, and MiniMessage's colour and style tags: `<red>`,
+`<#fa4943>`, `<color:#fa4943>`, `<bold>`, `<italic>`, `<!italic>`,
+`<underlined>`, `<strikethrough>`, `<obfuscated>`, `<gradient:#9055FF:#13E2DA>`,
+`<rainbow>`, `<reset>` and their closing tags, mixed freely. Hover, click,
+`<newline>`, `<lang:>` and `<key:>` need a chat component, which Bukkit's
+names and messages are not, so they stay in the text as typed. A gradient
+treats a placeholder (`{player}`, `%papi%`) or an icon (`:pack:name:`) as one
+letter. An item name that starts with `&r` or `<!italic>` is not drawn in
+italics.
+
 ## Items made of parts
 
 ```yaml
@@ -296,7 +309,7 @@ Neither is worth it for a trigger.
 
 | Step | What it does |
 |---|---|
-| `message` | A line of chat to whoever used it. `&` colour codes. |
+| `message` | A line of chat to whoever used it. `&` codes or MiniMessage tags. |
 | `broadcast` | The same, to everybody. |
 | `actionbar` | A line above their hotbar. |
 | `console` | Runs a command as the console — how an action reaches something the user may not do themselves. |
@@ -777,7 +790,7 @@ cabinet:
     storage:
       type: chest        # chest | personal | enderchest | disposal | shulker
       rows: 3            # 1-6
-      title: "Cabinet"   # & colour codes. Default: the item's name, else "Storage"
+      title: "Cabinet"   # & codes or MiniMessage. Default: the item's name, else "Storage"
       open-sound: minecraft:block.chest.open
       close-sound: minecraft:block.chest.close
 ```
@@ -875,7 +888,7 @@ oven:
     solid: true
     furnace:
       type: furnace             # furnace | smoker | blast_furnace
-      title: "Oven"             # & colour codes. Default: the item's name
+      title: "Oven"             # & codes or MiniMessage. Default: the item's name
       lit-model: mypack:oven_on # what it looks like while it burns
       speed: 2                  # 2 cooks twice as fast as the recipe says
       recipes: [mypack:pizza]   # only these recipes. Leave out for all of its kind's
