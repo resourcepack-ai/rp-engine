@@ -10,7 +10,7 @@ softdepend: [Geyser-Spigot, PlaceholderAPI, MythicMobs, WorldGuard, Citizens]
 commands:
   rpengine:
     description: Manage RP Engine content.
-    usage: /<command> <reload|info|bundles|items|item|give|blocks|models|adjust|purge|sounds|sound|music|scoreboard|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|edit|sync|distribute|push>
+    usage: /<command> <reload|info|bundles|items|item|give|blocks|models|adjust|purge|sounds|sound|music|scoreboard|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
     aliases: [rpe, rp]
     # No permission on the command itself. Each subcommand checks its
     # own rpengine.<name>; see permissionFor in RPEnginePlugin.
@@ -102,6 +102,8 @@ permissions:
       rpengine.object.seed: true
       rpengine.object.remove: true
       rpengine.armor: true
+      rpengine.cosmetic: true
+      rpengine.cosmetic.all: true
       rpengine.edit: true
       rpengine.sync: true
       rpengine.sync.console: true
@@ -118,6 +120,7 @@ permissions:
       rpengine.dialog.others: true
       rpengine.var.others: true
       rpengine.armor.others: true
+      rpengine.cosmetic.others: true
       rpengine.bind.others: true
       rpengine.egg.others: true
       rpengine.unbind.others: true
@@ -458,6 +461,18 @@ permissions:
     default: op
   rpengine.armor.others:
     description: Dress somebody else in 3D armour, or hand them a set.
+    default: op
+  rpengine.cosmetic:
+    description: >
+      Use /rp cosmetic: list, put on and take off your own cosmetics. Putting
+      one on also needs rpengine.cosmetic.all or that cosmetic's own
+      rpengine.cosmetic.wear.<namespace>.<path>, so everybody can have this one.
+    default: true
+  rpengine.cosmetic.all:
+    description: Wear every cosmetic, without its own permission.
+    default: op
+  rpengine.cosmetic.others:
+    description: Put cosmetics on, or take them off, somebody else.
     default: op
   rpengine.edit:
     description: >

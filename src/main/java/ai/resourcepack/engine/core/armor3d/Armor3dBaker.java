@@ -177,6 +177,21 @@ public final class Armor3dBaker {
      */
     public static Baked bake(String namespace, String key, String name, Armor3dBlockbench.Source source,
                              boolean displays, boolean shaderHelmet, boolean shaders) {
+        return bake(namespace, key, name, source, displays, shaderHelmet, shaders, false);
+    }
+
+    /**
+     * Bakes a COSMETIC: the same model on the same bones, but worn in no
+     * armour slot, so nothing the game draws for a slot can show it. Every
+     * bone, the head included, becomes display parts, and nothing goes to the
+     * shaders (they draw equipment layers, and a cosmetic is not equipment).
+     */
+    public static Baked bakeCosmetic(String namespace, String key, String name, Armor3dBlockbench.Source source) {
+        return bake(namespace, key, name, source, true, false, false, true);
+    }
+
+    private static Baked bake(String namespace, String key, String name, Armor3dBlockbench.Source source,
+                              boolean displays, boolean shaderHelmet, boolean shaders, boolean cosmetic) {
         String setId = namespace + ":" + key;
         Map<String, byte[]> files = new TreeMap<>();
 
@@ -212,7 +227,7 @@ public final class Armor3dBaker {
                 continue;
             }
 
-            if (piece == Armor3dSet.Piece.HELMET) {
+            if (piece == Armor3dSet.Piece.HELMET && !cosmetic) {
                 // Drawn by the game on the head, so every cube is in this one
                 // model and a free turn gets its nearest legal angle.
                 double[] anchor = sub(new double[]{8, 8, 8}, HELMET_SHIFT);

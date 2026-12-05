@@ -48,13 +48,14 @@ public final class EngineCommand implements CommandExecutor, TabCompleter {
                          InterfaceCommands ui, EmoteCommands emote,
                          SyncCommands sync, LiquidCommands liquid,
                          VehicleCommands vehicles, ObjectCommands objects, EditCommands edit, Armor3dCommands armor3d,
+                         CosmeticCommands cosmetics,
                          TextEffectCommands textEffects, VfxCommands vfx, TransitionCommands transitions,
                          MusicCommands music, ScoreboardCommands scoreboards,
                          AdjustCommands adjust) {
         this.registry = registry;
         this.built = built;
         this.emote = emote;
-        this.groups = List.of(content, models, adjust, ui, scoreboards, music, textEffects, vfx, transitions, emote, sync, liquid, vehicles, objects, edit, armor3d);
+        this.groups = List.of(content, models, adjust, ui, scoreboards, music, textEffects, vfx, transitions, emote, sync, liquid, vehicles, objects, edit, armor3d, cosmetics);
         for (Area area : groups) {
             for (String sub : area.subcommands()) {
                 areas.put(sub, area);

@@ -214,6 +214,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private volatile java.util.Set<ContentId> armourOwnLooks = java.util.Set.of();
     private ai.resourcepack.engine.core.armor3d.WornArmour wornArmour;
     private ai.resourcepack.engine.core.armor3d.Wardrobe armor3dWardrobe;
+    /** Hats, backpacks and wings: 3D armour models worn in no armour slot. Made in onEnable. */
+    private ai.resourcepack.engine.core.cosmetic.Cosmetics cosmetics;
+    /** The content folder's cosmetics, kept until the next load for the catalogue made in onEnable. */
+    private Map<String, ai.resourcepack.engine.core.cosmetic.Cosmetic> authoredCosmetics = Map.of();
     /**
      * Every 3D armour set: the content folder's, replaced on each load, and
      * every live push's. One catalogue, so the command, the API and the
@@ -1120,6 +1124,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 armor3dSets::all, compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_STRING_TAGS),
                 ai.resourcepack.engine.core.armor3d.ClientProtocols.forServer(new ProtocolResolver(getLogger())));
         getServer().getPluginManager().registerEvents(wornArmour, this);
+        cosmetics = new ai.resourcepack.engine.core.cosmetic.Cosmetics(this);
+        cosmetics.replace(authoredCosmetics);
+        getServer().getPluginManager().registerEvents(cosmetics, this);
+        wornArmour.cosmetics(cosmetics::setsOn);
         if (compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_STRING_TAGS)) {
             ai.resourcepack.engine.core.armor3d.Armor3dItems dresser = armor3dItems;
             items.armor3d((meta, item, typed, slot) -> {
@@ -1406,6 +1414,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                         wornArmour, compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_STRING_TAGS)
                                 ? null
                                 : "3D armour needs Minecraft 1.21.4 or newer: its art is named by a string "
+                                        + "custom_model_data, which older servers cannot carry."),
+                new ai.resourcepack.engine.core.command.CosmeticCommands(cosmetics, wornArmour,
+                        compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_STRING_TAGS)
+                                ? null
+                                : "Cosmetics need Minecraft 1.21.4 or newer: their art is named by a string "
                                         + "custom_model_data, which older servers cannot carry."),
                 new ai.resourcepack.engine.core.command.TextEffectCommands(textEffects),
                 new ai.resourcepack.engine.core.command.VfxCommands(vfxCatalogue, vfxRuntime),
@@ -2275,6 +2288,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         return new ai.resourcepack.engine.core.object.ShaderObjectsImpl(objectRuntime);
     }
 
+    /** The cosmetics this server holds (hats, backpacks, wings), and putting them on people. */
+    public ai.resourcepack.engine.api.Cosmetics cosmetics() {
+        return new ai.resourcepack.engine.core.cosmetic.CosmeticsImpl(cosmetics,
+                compatibility != null && compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_STRING_TAGS));
+    }
+
     /** The 3D armour sets this server holds, and putting them on people. */
     public ai.resourcepack.engine.api.Armor armor() {
         return new ai.resourcepack.engine.core.armor3d.ArmorImpl(armor3dSets, armor3dItems, armor3dWardrobe,
@@ -3015,6 +3034,31 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         report(to, "armor3d", parsedArmour.diagnostics());
         armor3dSets.replaceAuthored(parsedArmour.sets());
 
+        // Cosmetics: the same models, baked with the head as displays too, and
+        // written into the pack beside the armour.
+        ai.resourcepack.engine.core.cosmetic.CosmeticDefinitions.Result parsedCosmetics =
+                ai.resourcepack.engine.core.cosmetic.CosmeticDefinitions.parse(loaded,
+                        ai.resourcepack.engine.core.pack.PackFiles.folder(content));
+        report(to, "cosmetics", parsedCosmetics.diagnostics());
+        authoredCosmetics = parsedCosmetics.cosmetics();
+        if (cosmetics != null) {
+            cosmetics.replace(authoredCosmetics);
+        }
+        Map<String, ai.resourcepack.engine.core.armor3d.Armor3dSet> drawnSets = new LinkedHashMap<>(parsedArmour.sets());
+        Map<String, ai.resourcepack.engine.core.armor3d.Armor3dBaker.Baked> drawnBaked =
+                new LinkedHashMap<>(parsedArmour.baked());
+        Map<String, String> drawnModels = new LinkedHashMap<>(parsedArmour.models());
+        parsedCosmetics.baked().forEach((id, baked) -> {
+            drawnSets.put("cosmetic:" + id, baked.set());
+            drawnBaked.put("cosmetic:" + id, baked);
+        });
+        // By the set's id, which is what Armor3dAssets looks the model up by.
+        parsedCosmetics.models().forEach((id, model) ->
+                drawnModels.put(parsedCosmetics.baked().get(id).set().id(), model));
+        ai.resourcepack.engine.core.armor3d.Armor3dDefinitions.Result drawnArmour =
+                new ai.resourcepack.engine.core.armor3d.Armor3dDefinitions.Result(drawnSets, drawnBaked, drawnModels,
+                        List.of());
+
         // 3D shader objects and their sequences. Nothing to build: the art is
         // the pack's, and this only names it.
         ai.resourcepack.engine.core.object.ObjectDefinitions.Result parsedObjects =
@@ -3058,7 +3102,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         if (!rigsApart) {
             builder.with(rigAssets);
         }
-        builder.with(new ai.resourcepack.engine.core.armor3d.Armor3dAssets(parsedArmour, armourDrawn))
+        builder.with(new ai.resourcepack.engine.core.armor3d.Armor3dAssets(drawnArmour, armourDrawn))
                 .with(new ai.resourcepack.engine.core.textfx.TextEffectAssets(parsedEffects.effects(), effectIndices,
                         compatibility.packFormat()))
                 .with(new ai.resourcepack.engine.core.vfx.VfxAssets(parsedVfx.effects(),

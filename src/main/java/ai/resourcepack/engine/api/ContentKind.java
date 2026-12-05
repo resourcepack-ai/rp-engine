@@ -122,5 +122,12 @@ public enum ContentKind {
      * server's own and, if it asks for one, a panel drawn behind them. Read in
      * {@code scoreboards/}. See {@link Scoreboards}.
      */
-    SCOREBOARD
+    SCOREBOARD,
+
+    /**
+     * A cosmetic: a hat, a backpack, wings, worn in a slot of its own rather
+     * than an armour slot. A 3D armour model, read in {@code cosmetics/}. See
+     * {@link Cosmetics}.
+     */
+    COSMETIC
 }

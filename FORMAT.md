@@ -26,6 +26,7 @@ plugins/RPEngine/content/
     vehicles/    *.yml
     emotes/      *.json      also *.yml - see Emotes below
     armor3d/     *.yml       3D armour sets - see 3D armour below
+    cosmetics/   *.yml       hats, backpacks, wings - see Cosmetics below
     objects/     *.yml       3D shader objects and their sequences - see below
     text-effects/ *.yml      Text Effects, a preset or GLSL each - see below
     vfx/         *.yml       VFX, a preset or a recipe each; also *.json - see below
@@ -1307,6 +1308,57 @@ this is the switch.
 **Needs Minecraft 1.21.4 or newer**, where art can be named by a string. On an
 older server the sets still load (and are checked, so the warnings are worth
 reading), nothing is built into the pack, and `/rp armor` says why.
+
+## Cosmetics
+
+Things worn that are not armour: a hat, a backpack, wings. Each sits in a slot
+of its own, so it goes on over whatever armour the player has, and a helmet
+does not take a hat off.
+
+```yaml
+# cosmetics/shop.yml
+top_hat:
+  name: "Top Hat"          # optional; the id when absent
+  model: top_hat           # assets/models/top_hat.bbmodel; the id when absent
+red_backpack:
+  name: "Red Backpack"
+angel_wings:
+  name: "Angel Wings"
+  slot: wings              # optional; see below
+```
+
+**The model is a 3D armour model** (see 3D armour above): a Blockbench project
+on the player template, cubes in groups named after the bone they ride. A hat
+is cubes in `head`, a backpack cubes in `body`, a cape or wings cubes in a
+group inside `body`. Every bone may be used, so a cosmetic can be a tail on
+`waist` or a pair of boots' spurs.
+
+**`slot`** is any name of up to 32 lowercase letters, digits, `_` and `-`. A
+player wears one cosmetic per slot, and putting on a second in the same slot
+takes the first off. With no `slot`, a model with cubes only on `head` is in
+`head` and anything else is in `back`. Name your own slots freely (`wings`,
+`tail`, `aura`); there is no list.
+
+**Every cosmetic has its own permission**,
+`rpengine.cosmetic.wear.<namespace>.<path>` with `/` and `:` as `.`, so
+`mypack:hats/top_hat` is `rpengine.cosmetic.wear.mypack.hats.top_hat`. A rank
+or a store grants it. `rpengine.cosmetic.all` grants every one.
+`/rp cosmetic` lists the ones a player may wear, `/rp cosmetic wear <id>` puts
+one on, `/rp cosmetic remove <slot|all>` takes them off. Staff with
+`rpengine.cosmetic.others`, and the console, can dress anybody in anything,
+which is how a shop plugin or a menu button hands one out. What a player wears
+is kept on the player and is back on when they next join.
+
+**It is drawn as display entities**, exactly as 3D armour is for a client
+outside the shader range: posed on the limbs, following the walk, swing and
+crouch, a moment behind the wearer's own movement. Cosmetics never go to the
+shaders, so a set of them costs nothing in the pack beyond its models. The
+wearer does not see their own in first person; `/rp cosmetic self` (the same
+switch as `/rp armor self`) shows them in F5, apart from anything on the head,
+which would sit round the camera.
+
+**Needs Minecraft 1.21.4 or newer**, as 3D armour does. Bedrock players do not
+see cosmetics.
 
 ## Entities
 

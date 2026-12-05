@@ -44,7 +44,7 @@ class PluginYmlTest {
      * another plugin's pack clashes with a shader.
      */
     private static final Set<String> NOT_SUBCOMMANDS =
-            Set.of("emote.cast", "emote.force", "chat.icons", "chat.effects.all", "update", "shaders.notify");
+            Set.of("emote.cast", "emote.force", "chat.icons", "chat.effects.all", "cosmetic.all", "update", "shaders.notify");
 
     /**
      * The subcommands that can be pointed at ANOTHER player, each of which
@@ -53,7 +53,7 @@ class PluginYmlTest {
      * to a command is a decision this test makes somebody take.
      */
     private static final Set<String> ACT_ON_OTHERS =
-            Set.of("sound", "music", "scoreboard", "screen", "hud", "shader", "dialog", "var", "armor", "bind", "unbind", "cast", "egg", "transition");
+            Set.of("sound", "music", "scoreboard", "screen", "hud", "shader", "dialog", "var", "armor", "cosmetic", "bind", "unbind", "cast", "egg", "transition");
 
     private static String pluginYml() throws IOException {
         return Files.readString(Path.of("src", "main", "resources", "plugin.yml"));

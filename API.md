@@ -20,6 +20,7 @@ engine.mobs();      // custom mobs: spawn one, animate one, give an egg
 engine.skills();    // mob skills: add a mechanic, condition or targeter; cast one
 engine.shaderObjects(); // 3D shader objects: place them and drive them
 engine.armor();     // 3D armour sets, and putting them on people
+engine.cosmetics(); // hats, backpacks, wings: worn over armour, in slots of their own
 engine.sounds();    // custom sounds
 engine.music();     // background music
 engine.scoreboards(); // scoreboards: show one, hide one
@@ -418,6 +419,33 @@ which a viewer sees a moment behind the wearer's own movement, and which the
 wearer does not see of themselves unless they ask (`/rp armor self`). A set
 pushed from Studio has its art in that push's pack, so only somebody holding
 that pack sees it drawn; a content folder's set is in the server's own pack.
+
+Main thread only, except `available`, `ids` and `info`.
+
+## Cosmetics
+
+```java
+ContentId hat = ContentId.parse("shop:top_hat").orElseThrow();
+
+engine.cosmetics().ids();                    // every cosmetic the content folders define
+engine.cosmetics().info(hat);                // its name and slot
+engine.cosmetics().mayWear(player, hat);     // whether their permissions allow it
+engine.cosmetics().wear(player, hat);        // on, replacing whatever was in its slot
+engine.cosmetics().wearing(player);          // slot -> cosmetic
+engine.cosmetics().remove(player, "head");   // one slot off; returns what was there
+engine.cosmetics().clear(player);            // everything off
+```
+
+A cosmetic is worn, not held: nothing goes into an armour slot or the
+inventory, and what somebody wears is kept on the player across rejoins.
+`wear` does not check permissions, so a shop or wardrobe plugin decides who may
+have what and asks `mayWear` when it wants the engine's answer
+(`rpengine.cosmetic.wear.<namespace>.<path>`, or `rpengine.cosmetic.all`).
+One cosmetic per slot; slots are whatever names the content uses.
+
+Drawn the way 3D armour is drawn for a client the shaders do not cover:
+display entities posed on the limbs. Needs Minecraft 1.21.4 or newer; below
+that `available()` is false and `wear` refuses.
 
 Main thread only, except `available`, `ids` and `info`.
 

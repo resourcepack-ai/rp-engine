@@ -160,6 +160,19 @@ public final class WornArmour implements Listener {
         this.each = new Regions.Fanout<>(plugin);
     }
 
+    /** What each player wears that is not armour: their cosmetics, drawn exactly like armour. */
+    private volatile java.util.function.Function<Player, List<Armor3dSet>> cosmetics = player -> List.of();
+
+    /** Wires the cosmetics. Called once at startup. */
+    public void cosmetics(java.util.function.Function<Player, List<Armor3dSet>> cosmetics) {
+        this.cosmetics = cosmetics == null ? player -> List.of() : cosmetics;
+    }
+
+    /** Whether the loop runs here: 1.21.4 and newer, where a part's art can be named. */
+    public boolean available() {
+        return available;
+    }
+
     public void start() {
         if (!available || task != null) {
             return;
@@ -258,7 +271,11 @@ public final class WornArmour implements Listener {
             Map<String, Placed> ownWanted = new LinkedHashMap<>();
             int ownProtocol = protocol(player);
             for (Map.Entry<String, Placed> entry : wearer.wanted.entrySet()) {
-                if (!entry.getValue().set().drawnBy(ownProtocol)) {
+                // No cosmetic on the head: in first person it would sit round
+                // the camera. Armour is left as it always was.
+                boolean cosmeticHead = entry.getKey().startsWith("cosmetic/")
+                        && "head".equals(entry.getValue().part().bone());
+                if (!entry.getValue().set().drawnBy(ownProtocol) && !cosmeticHead) {
                     ownWanted.put(entry.getKey(), entry.getValue());
                 }
             }
@@ -296,14 +313,26 @@ public final class WornArmour implements Listener {
      * with armour on.
      */
     private Map<String, Placed> wanted(Player player, Map<String, Armor3dSet> known) {
-        if (known.isEmpty() || player.isDead() || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
-            return Map.of();
-        }
-        EntityEquipment equipment = player.getEquipment();
-        if (equipment == null) {
+        if (player.isDead() || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
             return Map.of();
         }
         Map<String, Placed> wanted = new LinkedHashMap<>();
+        // Cosmetics: sets in no armour slot, every part of every piece. Keyed
+        // apart from armour, so a cosmetic made from the same model as a set
+        // somebody also has on is two things.
+        for (Armor3dSet set : cosmetics.apply(player)) {
+            for (Armor3dSet.Worn worn : set.pieces().values()) {
+                List<Armor3dSet.Part> parts = worn.parts();
+                for (int i = 0; i < parts.size(); i++) {
+                    wanted.put("cosmetic/" + set.id() + "/" + worn.piece().wire() + "/" + i,
+                            new Placed(set, parts.get(i)));
+                }
+            }
+        }
+        EntityEquipment equipment = player.getEquipment();
+        if (known.isEmpty() || equipment == null) {
+            return wanted;
+        }
         for (Armor3dSet.Piece piece : Armor3dSet.Piece.values()) {
             ItemStack stack = equipment.getItem(piece.slot());
             if (stack == null || stack.getType() == Material.AIR) {
