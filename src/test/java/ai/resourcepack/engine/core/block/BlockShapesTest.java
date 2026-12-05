@@ -277,6 +277,21 @@ class BlockShapesTest {
         assertEquals(64, variants.size());
         assertEquals("mypack:block/crate", variants.getAsJsonObject(
                 BlockStates.identityOf(BlockInfo.Base.MUSHROOM_STEM, number)).get("model").getAsString());
+        // Bukkit writes a stem's faces alphabetically; it is the same block.
+        for (int n = 0; n < 64; n++) {
+            String identity = BlockStates.identityOf(BlockInfo.Base.MUSHROOM_STEM, n);
+            Map<String, String> faces = new java.util.TreeMap<>();
+            for (String part : identity.split(",")) {
+                faces.put(part.substring(0, part.indexOf('=')), part.substring(part.indexOf('=') + 1));
+            }
+            StringBuilder bukkit = new StringBuilder("minecraft:mushroom_stem[");
+            faces.forEach((face, value) -> bukkit.append(bukkit.charAt(bukkit.length() - 1) == '[' ? "" : ",")
+                    .append(face).append('=').append(value));
+            assertEquals(identity, BlockStates.identityOfData(BlockInfo.Base.MUSHROOM_STEM, bukkit + "]"));
+        }
+        assertEquals(BlockStates.identityOf(BlockInfo.Base.MUSHROOM_STEM, 0b011110),BlockStates.identityOfData(
+                BlockInfo.Base.MUSHROOM_STEM,
+                "minecraft:mushroom_stem[down=false,east=true,north=false,south=true,up=true,west=true]"));
         // A placed stem, and the stem of a huge mushroom: whole cubes, not
         // vanilla's one-faced part model, which left a hole in the world.
         String placed = variants.getAsJsonObject("north=true,east=true,south=true,west=true,up=true,down=true")

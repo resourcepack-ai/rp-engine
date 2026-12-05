@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -460,7 +461,24 @@ public final class BlockStates {
         int close = data.lastIndexOf(']');
         String inside = open < 0 || close < open ? "" : data.substring(open + 1, close);
         if (base == BlockInfo.Base.MUSHROOM_STEM) {
-            return inside;
+            // Bukkit writes the faces alphabetically (down, east, north...);
+            // the identity names them in FACES order, so they are put back
+            // in that order rather than compared as written.
+            Map<String, String> faces = new HashMap<>();
+            for (String part : inside.split(",")) {
+                int equals = part.indexOf('=');
+                if (equals > 0) {
+                    faces.put(part.substring(0, equals).trim(), part.substring(equals + 1).trim());
+                }
+            }
+            StringBuilder identity = new StringBuilder();
+            for (String face : FACES) {
+                String value = faces.get(face);
+                if (value != null) {
+                    identity.append(identity.length() == 0 ? "" : ",").append(face).append('=').append(value);
+                }
+            }
+            return identity.toString();
         }
         if (base == BlockInfo.Base.TRIPWIRE) {
             List<String> kept = tripwireFrozen
