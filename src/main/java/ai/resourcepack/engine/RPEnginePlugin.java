@@ -2644,8 +2644,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                         + "so packs are sent when a player joins instead.");
             }
         }
-        // So our other plugins (Dialog Engine) know a pack of ours when it
-        // reaches a player and do not send theirs again over it.
+        // So our other plugins (Dialog Engine, MC GUI) know a pack of ours
+        // when it reaches a player and do not send theirs again over it.
         ai.resourcepack.common.shader.SiblingPacks.register(this, id -> {
             for (Player p : getServer().getOnlinePlayers()) {
                 if (delivery.sentHere(p, id)) {
@@ -2654,11 +2654,24 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             }
             return false;
         });
+        // And that it leaves them drawing: their shaders are merged into ours.
+        ai.resourcepack.common.shader.SiblingPacks.carry(this, (id, plugin) -> carriesFor(plugin));
+        // One of them built its pack again: ours is merged with what it holds now.
+        ai.resourcepack.common.shader.SiblingPacks.listen(this, () -> Tasks.global(this, () -> {
+            if (isEnabled() && started && shaderClashes.scanNow()) {
+                remergeShaders();
+                checkShaderClashes();
+            }
+        }));
 
         switch (mode) {
             case NONE:
                 startup("Hosting", "Off (host.mode: none). Packs are built in plugins/"
                         + getDataFolder().getName() + "/output but not served.");
+                // Nobody is sent a pack from here, so no other plugin of ours
+                // may count on ours carrying its shaders.
+                servesPacks = false;
+                tellSiblings();
                 return;
             case UPLOAD:
                 startup("Hosting", "Uploaded to " + uploader.base() + " (host.mode: upload)");
@@ -3178,6 +3191,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             for (BuiltPack pack : built) {
                 packHost.register(pack);
             }
+            tellSiblings();
             publishRigs(rigAssets, rigsApart);
             buildBedrockContent(output);
 
@@ -3349,6 +3363,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         for (BuiltPack pack : built) {
             packHost.register(pack);
         }
+        tellSiblings();
         getServer().getPluginManager().callEvent(packs.rebuilt());
         if (delivery != null) {
             for (Player player : getServer().getOnlinePlayers()) {
@@ -3356,6 +3371,54 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     delivery.apply(player, desiredFor(player));
                 }
             }
+        }
+    }
+
+    /** Whether this server sends our packs to players at all (host.mode is not none). */
+    private boolean servesPacks = true;
+
+    /** Whether the packs players are sent from here draw everything {@code plugin}'s pack does. */
+    private boolean carriesFor(String plugin) {
+        return servesPacks && shaderClashes.carries(plugin);
+    }
+
+    /**
+     * Whether a join holds our packs back for another plugin's to arrive
+     * first: ours took in the shaders of a pack that would otherwise land
+     * above ours and cost a second loading screen to get back over. Not for a
+     * plugin of ours whose own pack went without its shaders once ours had
+     * them (Dialog Engine's), which is as good above ours as below.
+     */
+    private boolean waitsForOthers() {
+        for (String name : shaderClashes.mergedWithAll()) {
+            org.bukkit.plugin.Plugin other = getServer().getPluginManager().getPlugin(name);
+            if (ai.resourcepack.common.shader.SiblingPacks.rank(name) == 0
+                    || !ai.resourcepack.common.shader.SiblingPacks.harmless(this, other)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Which of our other plugins were last told their shaders are in our packs. */
+    private Set<String> carriedSaid = Set.of();
+
+    /**
+     * Tells our other plugins when which of them our packs carry the shaders
+     * of has changed: one that is carried keeps out of the way (it does not
+     * send its own pack again over ours), and one that no longer is goes back
+     * to looking after itself.
+     */
+    private void tellSiblings() {
+        Set<String> now = new java.util.TreeSet<>();
+        for (org.bukkit.plugin.Plugin other : getServer().getPluginManager().getPlugins()) {
+            if (other != this && other.isEnabled() && carriesFor(other.getName())) {
+                now.add(other.getName());
+            }
+        }
+        if (!now.equals(carriedSaid)) {
+            carriedSaid = now;
+            ai.resourcepack.common.shader.SiblingPacks.changed(this);
         }
     }
 
@@ -3841,7 +3904,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         // Only when a bundle actually carries a merged shader: everywhere else
         // (nearly every server) a join sends at once, as it always did.
-        if (!builtMerged.equals(builtUnmerged) && delivery.stacks() && !bedrock.isBedrock(joined.getUniqueId())) {
+        if (waitsForOthers() && delivery.stacks() && !bedrock.isBedrock(joined.getUniqueId())) {
             awaitingOthers.add(joined.getUniqueId());
             Tasks.onLater(this, joined, () -> releaseForOthers(joined), OTHERS_WAIT_TICKS);
         }
@@ -3912,13 +3975,27 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * plugins doing the same cannot take turns forever.
      */
     private void keepOursOnTop(Player player, UUID pack, String status) {
-        if (pack == null || !status.equals("ACCEPTED") || delivery.sentHere(player, pack)
-                || ai.resourcepack.common.shader.SiblingPacks.fromSibling(this, pack)) {
-            // Another plugin of ours stacks its pack beside ours and never
-            // takes ours off, so there is nothing to put back.
+        if (pack == null || !status.equals("ACCEPTED") || delivery.sentHere(player, pack)) {
             return;
         }
-        if (!raisedOver.computeIfAbsent(player.getUniqueId(), k -> ConcurrentHashMap.newKeySet()).add(pack)) {
+        org.bukkit.plugin.Plugin sibling = ai.resourcepack.common.shader.SiblingPacks.owner(this, pack);
+        if (sibling != null && !shaderClashes.mergedWith(sibling.getName())) {
+            // Another plugin of ours stacks its pack beside ours and never
+            // takes ours off, so there is nothing to put back. Unless ours
+            // carries its shaders (MC GUI's, Dialog Engine's): then ours on
+            // top draws both, and theirs on top draws only theirs.
+            return;
+        }
+        // A release of one of our plugins that knows ours carries its shaders
+        // never sends its own again to get above ours, only when it has built
+        // a new one, so ours goes back above it every time. One from before
+        // does (MC GUI before 0.9 as a page opens), and is answered once.
+        if (sibling != null && ai.resourcepack.common.shader.SiblingPacks.carriedBy(this, pack).orElse(false)) {
+            // It says it replaces nothing ours does: as good above ours as below.
+            return;
+        }
+        boolean speaks = ai.resourcepack.common.shader.SiblingPacks.speaks(sibling);
+        if (!raisedOver.computeIfAbsent(player.getUniqueId(), k -> ConcurrentHashMap.newKeySet()).add(pack) && !speaks) {
             return;
         }
         if (awaitingOthers.contains(player.getUniqueId())) {
@@ -3927,6 +4004,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             // it at once, and ours have to reach it before it does to share
             // the one reload.
             releaseForOthers(player);
+            return;
+        }
+        if (sibling != null && !speaks) {
+            // Sent again by a release that would only send its own again over
+            // ours the next time its screen opens: left where it is.
             return;
         }
         // A tick later, so their pack is in the client's list before ours go above it.

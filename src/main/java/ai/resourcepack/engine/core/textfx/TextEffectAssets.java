@@ -66,12 +66,21 @@ public final class TextEffectAssets implements PackContributor {
                 // imported pack that brought one, say). Ours would overwrite
                 // theirs, so theirs stays and this version gets an overlay,
                 // which a client of it reads over the base.
-                into.warn(bundle.name(), "text-effects", packFormat
-                        < ai.resourcepack.engine.core.pack.PackBuilder.FIRST_OVERLAY_FORMAT
-                        ? "This bundle already has its own text shader, and this Minecraft reads no overlays "
-                                + "(1.20.2+), so its own shader is kept and Text Effects do not draw on this version."
-                        : "This bundle already has its own text shader, so Text Effects "
-                                + "for this server's version go in an overlay above it, and that shader stops drawing.");
+                boolean overlays = packFormat >= ai.resourcepack.engine.core.pack.PackBuilder.FIRST_OVERLAY_FORMAT;
+                // A shader that carries merge markers (a Studio pack's) is
+                // merged with ours once the bundle is built, so both draw and
+                // there is nothing to warn about.
+                boolean merges = overlays && files.keySet().stream()
+                        .map(file -> into.read(SHADERS + file))
+                        .flatMap(java.util.Optional::stream)
+                        .allMatch(bytes -> new String(bytes, StandardCharsets.UTF_8).contains("// rpai-merge:"));
+                if (!merges) {
+                    into.warn(bundle.name(), "text-effects", !overlays
+                            ? "This bundle already has its own text shader, and this Minecraft reads no overlays "
+                                    + "(1.20.2+), so its own shader is kept and Text Effects do not draw on this version."
+                            : "This bundle already has its own text shader, so Text Effects "
+                                    + "for this server's version go in an overlay above it, and that shader stops drawing.");
+                }
                 base = false;
                 root = group.directory() + "/";
             }

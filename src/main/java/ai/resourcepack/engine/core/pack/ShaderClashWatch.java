@@ -26,10 +26,13 @@ import java.util.zip.ZipFile;
  * RP Engine's side of the shader merge, which is the shared library's
  * ({@link ShaderWatch}): this only turns our built packs into files and back.
  *
- * <p>The merged text shader goes INTO the pack of ours that carries our text
- * shader (the server's bundle as it is built, a Studio push as it lands), so a
- * player is sent exactly the packs they always were, once, with nothing
- * following them.
+ * <p>The merged shaders go INTO the pack of ours that carries them (the
+ * server's bundle as it is built, a Studio push as it lands), so a player is
+ * sent exactly the packs they always were, once, with nothing following them.
+ * That is another plugin's text shader, the shaders of our own plugins that
+ * sit under this one (MC GUI's pages, Dialog Engine's drawn dialogs), and a
+ * pack's own copies where it holds several: a Studio pack and the engine's
+ * text effects in one bundle.
  */
 public final class ShaderClashWatch {
 
@@ -109,7 +112,7 @@ public final class ShaderClashWatch {
     }
 
     /**
-     * {@code ours} with the other plugin's text shader merged into it, or
+     * {@code ours} with every shader it shares merged into it, or
      * {@code ours} itself when there is nothing to merge. Main thread. Cached
      * per pack and per what it was merged with.
      *
@@ -118,7 +121,9 @@ public final class ShaderClashWatch {
      * @param out    where the merged pack is written
      */
     public BuiltPack merged(BuiltPack ours, String label, String bundle, Path out) {
-        if (ours == null || !watch.canMerge() || !shadersOf(ours).contains("rendertype_text")) {
+        // A pack with no shader of its own still takes in those of our other
+        // plugins under it, which the merge itself finds.
+        if (ours == null || !watch.canMerge() || shadersOf(ours).isEmpty() && !watch.hasBelow()) {
             return ours;
         }
         String key = ours.sha1() + "|" + watch.fingerprint() + "|" + out;
@@ -191,6 +196,32 @@ public final class ShaderClashWatch {
             }
         }
         watch.check(ourSide);
+    }
+
+    /**
+     * Whether a pack of ours carries another pack's shaders, and so has to
+     * reach a player after it. See {@link ShaderWatch#aboveOthers}.
+     */
+    public boolean aboveOthers() {
+        return watch.aboveOthers();
+    }
+
+    /**
+     * Whether our packs, above {@code plugin}'s, leave it drawing: one of our
+     * own plugins that sits under this one. See {@link ShaderWatch#carries}.
+     */
+    public boolean carries(String plugin) {
+        return watch.carries(plugin);
+    }
+
+    /** Every pack ours took shaders from, by plugin name. See {@link ShaderWatch#mergedWithAll}. */
+    public Set<String> mergedWithAll() {
+        return watch.mergedWithAll();
+    }
+
+    /** Whether a pack of ours took {@code plugin}'s shaders in, and so belongs above its pack. */
+    public boolean mergedWith(String plugin) {
+        return watch.mergedWith(plugin);
     }
 
     /** Tells somebody who has just joined about every standing line, if they are staff. */
