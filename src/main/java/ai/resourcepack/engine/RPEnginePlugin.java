@@ -3426,7 +3426,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private ai.resourcepack.engine.core.bedrock.VanillaTextures vanillaTextures;
 
     private void buildBedrockContent(Path output) {
-        if (!bedrock.available()) {
+        // Built for Geyser on this server, or for one on the proxy, which takes
+        // the pack and the item mappings as files (bedrock-export).
+        boolean export = getConfig().getBoolean("bedrock-export.enabled", false);
+        if (!bedrock.available() && !export) {
             return;
         }
         if (vanillaTextures == null) {
@@ -3442,6 +3445,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         if (main == null) {
             bedrock.serverContent(null);
+            if (export) {
+                exportBedrock(null);
+            }
             return;
         }
         boolean numbered = compatibility.itemEra().needsNumbers();
@@ -3516,6 +3522,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                         + result.models() + " models, " + result.sounds() + " sounds, "
                         + result.icons() + " icons, " + result.armour() + " armour pieces.");
             }
+            if (export) {
+                exportBedrock(result);
+            }
             // A model that paints with the game's own textures needs them baked
             // in, and the first build had only what was on disk. Fetched off
             // the main thread, then built once more.
@@ -3531,11 +3540,33 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /** Writes the Bedrock build where bedrock-export says, for a Geyser on the proxy. */
+    private void exportBedrock(ai.resourcepack.engine.core.bedrock.BedrockContent.Result result) {
+        Path data = getDataFolder().toPath();
+        Path packs = data.resolve(getConfig().getString("bedrock-export.packs", "bedrock-export/packs"));
+        Path mappings = data.resolve(getConfig().getString("bedrock-export.mappings", "bedrock-export/custom_mappings"));
+        try {
+            ai.resourcepack.engine.core.bedrock.BedrockExport.Written written =
+                    ai.resourcepack.engine.core.bedrock.BedrockExport.write(result, packs, mappings, defaultBundle);
+            if (written.pack() != null) {
+                getLogger().info("Bedrock export: " + written.pack()
+                        + (written.mappings() != null ? " and " + written.mappings() : "")
+                        + ". Geyser reads them from its packs/ and custom_mappings/ folders; a change to the"
+                        + " item list needs Geyser restarted.");
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            getLogger().warning("Could not write the Bedrock export: " + e.getMessage());
+        }
+    }
+
     /** An item's name without its colour codes, or its id made readable. */
     private static String bedrockName(ItemInfo info) {
         String raw = info.name().orElse(null);
         if (raw != null) {
-            String plain = raw.replaceAll("(?i)&#[0-9a-f]{6}", "").replaceAll("(?i)[&§][0-9a-fk-or]", "").trim();
+            // Legacy codes and MiniMessage tags (<red>, <#ff0000>, <gradient:...>):
+            // a Bedrock item name is plain text.
+            String plain = raw.replaceAll("(?i)&#[0-9a-f]{6}", "").replaceAll("(?i)[&§][0-9a-fk-or]", "")
+                    .replaceAll("</?[a-zA-Z#!][^<>]*>", "").trim();
             if (!plain.isEmpty()) {
                 return plain;
             }

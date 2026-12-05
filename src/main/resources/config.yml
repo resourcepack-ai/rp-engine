@@ -2,7 +2,7 @@
 
 # Which of RP Engine's config updates this file has had. The plugin
 # sets it; leave it alone.
-config-version: 10
+config-version: 11
 
 # How players download the packs this server builds.
 host:
@@ -430,6 +430,20 @@ send:
 # https://resourcepack.ai/docs/rp-engine/proxy
 proxy:
   enabled: false
+
+# Geyser on the proxy rather than on this server? With Geyser on this server,
+# RP Engine hands it the Bedrock pack and the item mappings itself. A Geyser on
+# a proxy cannot be reached from here, so turn this on and RP Engine writes
+# both as files on every build: the .mcpack for Geyser's packs/ folder and the
+# item mappings for its custom_mappings/ folder. Copy them across (or point
+# these at Geyser's own folders when it shares the machine). Geyser reads new
+# item mappings only when it starts. Placed models are drawn for Bedrock
+# players only by a Geyser on this server. Paths are inside plugins/RPEngine
+# unless absolute. https://resourcepack.ai/docs/rp-engine/bedrock
+bedrock-export:
+  enabled: false
+  packs: "bedrock-export/packs"
+  mappings: "bedrock-export/custom_mappings"
 
 # HUD overlays.
 overlays:

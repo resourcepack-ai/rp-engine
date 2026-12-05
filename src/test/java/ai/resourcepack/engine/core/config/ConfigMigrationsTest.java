@@ -215,6 +215,20 @@ class ConfigMigrationsTest {
     }
 
     @Test
+    void addsTheBedrockExportOff() throws Exception {
+        String old = "config-version: 10\nproxy:\n  enabled: true\n";
+        YamlConfiguration after = yaml(ConfigMigrations.migrate(old).text());
+        assertEquals(ConfigMigrations.latest(), after.getInt("config-version"));
+        assertFalse(after.getBoolean("bedrock-export.enabled", true));
+        assertEquals("bedrock-export/packs", after.getString("bedrock-export.packs"));
+        assertEquals("bedrock-export/custom_mappings", after.getString("bedrock-export.mappings"));
+        assertTrue(after.getBoolean("proxy.enabled"));
+
+        String on = "config-version: 10\nbedrock-export:\n  enabled: true\n";
+        assertTrue(yaml(ConfigMigrations.migrate(on).text()).getBoolean("bedrock-export.enabled"));
+    }
+
+    @Test
     void addsPackSquashOffUnderPack() throws Exception {
         String old = "config-version: 6\npack:\n  description: \"Mine\"\n\nsync:\n  enabled: true\n";
         YamlConfiguration after = yaml(ConfigMigrations.migrate(old).text());

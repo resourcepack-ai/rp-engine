@@ -72,7 +72,10 @@ public final class ConfigMigrations {
                     ConfigMigrations::proxy),
             new Migration(10, "added models.protection-check, which asks protection plugins before a model is"
                     + " placed or broken",
-                    ConfigMigrations::protectionCheck)
+                    ConfigMigrations::protectionCheck),
+            new Migration(11, "added bedrock-export, which writes the Bedrock pack and Geyser item mappings as"
+                    + " files for a Geyser on the proxy",
+                    ConfigMigrations::bedrockExport)
     );
 
     /** The version a fully migrated file says it is at. */
@@ -484,6 +487,30 @@ public final class ConfigMigrations {
         String indent = childIndent(text, models.end());
         String rest = text.startsWith("\n", models.end()) ? text.substring(models.end() + 1) : text.substring(models.end());
         return text.substring(0, models.end()) + "\n" + indent(block, indent) + "\n" + rest;
+    }
+
+    /** 11: {@code bedrock-export:}, off, at the end of the file. */
+    static String bedrockExport(String text, YamlConfiguration parsed) {
+        if (parsed.contains("bedrock-export")) {
+            return text;
+        }
+        String section = String.join("\n",
+                "",
+                "# Geyser on the proxy rather than on this server? With Geyser on this server,",
+                "# RP Engine hands it the Bedrock pack and the item mappings itself. A Geyser on",
+                "# a proxy cannot be reached from here, so turn this on and RP Engine writes",
+                "# both as files on every build: the .mcpack for Geyser's packs/ folder and the",
+                "# item mappings for its custom_mappings/ folder. Copy them across (or point",
+                "# these at Geyser's own folders when it shares the machine). Geyser reads new",
+                "# item mappings only when it starts. Placed models are drawn for Bedrock",
+                "# players only by a Geyser on this server. Paths are inside plugins/RPEngine",
+                "# unless absolute. https://resourcepack.ai/docs/rp-engine/bedrock",
+                "bedrock-export:",
+                "  enabled: false",
+                "  packs: \"bedrock-export/packs\"",
+                "  mappings: \"bedrock-export/custom_mappings\"",
+                "");
+        return (text.endsWith("\n") || text.isEmpty() ? text : text + "\n") + section;
     }
 
     /** The indentation of the first key under the section whose line ends at {@code from}. */
