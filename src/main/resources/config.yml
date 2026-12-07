@@ -141,7 +141,7 @@ distribution:
 # Anonymous usage counting, and the only telemetry RP Engine has. It is ON
 # unless you turn it off here.
 #
-# Every 5 minutes, from a background thread, it POSTs one small JSON message
+# Every 30 minutes, from a background thread, it POSTs one small JSON message
 # to https://studio.resourcepack.ai/api/rp-engine/heartbeat holding three
 # things, and nothing else:
 #   - id: a random id it made up the first time it started, kept in the

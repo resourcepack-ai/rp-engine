@@ -52,7 +52,7 @@ import java.util.UUID;
 public final class Heartbeat {
 
     /** The far end's active window is three of these; change both together. */
-    public static final long INTERVAL_SECONDS = 300;
+    public static final long INTERVAL_SECONDS = 1800;
 
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
@@ -158,7 +158,7 @@ public final class Heartbeat {
             Thread.currentThread().interrupt();
         } catch (IOException | RuntimeException ignored) {
             // Offline, firewalled, studio down: none of it is the server
-            // owner's concern, and a log line every five minutes would be.
+            // owner's concern, and a log line every thirty minutes would be.
         }
     }
 
