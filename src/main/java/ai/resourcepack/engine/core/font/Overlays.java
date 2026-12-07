@@ -368,6 +368,205 @@ public final class Overlays {
         // between two pushes would otherwise be drawn twice — once on the bar
         // nothing is updating any more, and once where it now lives.
         clear(viewer);
+        sendActionBar(viewer, info, filled);
+    }
+
+    /**
+     * Draws everything a player is wearing, in the order they put it on.
+     *
+     * <p>What {@link OverlayRuntime}'s loop calls. <b>Every boss-bar overlay is
+     * drawn, together, on the one boss bar</b> (see {@link #showBossBars}), and
+     * the most recently shown action-bar overlay is drawn on the action bar
+     * beside them: the action bar takes one line, so there the last one shown
+     * still wins and the rest wait underneath. Before 0.3.2 the last overlay
+     * shown won outright, whichever surface it was on, so a second boss-bar
+     * HUD took the first one off the screen.
+     *
+     * <p>A Bedrock player gets the words of the last one shown, as before: none
+     * of the pictures exist on that client.
+     */
+    public void drawAll(Player viewer, java.util.List<OverlayInfo> worn, java.util.Map<String, String> values) {
+        if (viewer == null || !viewer.isOnline() || worn == null) {
+            return;
+        }
+        java.util.List<OverlayInfo> shown = new java.util.ArrayList<>();
+        for (OverlayInfo info : worn) {
+            if (info != null && visible(viewer, info)) {
+                shown.add(info);
+            }
+        }
+        if (shown.isEmpty()) {
+            return;
+        }
+        java.util.Map<String, String> filled = values == null ? java.util.Map.of() : values;
+        if (onBedrock(viewer)) {
+            send(viewer, shown.get(shown.size() - 1), filled);
+            return;
+        }
+        OverlayInfo action = null;
+        java.util.List<OverlayInfo> boss = new java.util.ArrayList<>();
+        for (OverlayInfo info : shown) {
+            if (info.slot() == OverlayInfo.Slot.BOSS_BAR) {
+                boss.add(info);
+            } else {
+                action = info;
+            }
+        }
+        if (boss.isEmpty()) {
+            clear(viewer);
+        } else {
+            showBossBars(viewer, boss, filled);
+        }
+        if (action != null) {
+            sendActionBar(viewer, action, filled);
+            onActionBar.add(viewer.getUniqueId());
+        } else if (onActionBar.remove(viewer.getUniqueId())) {
+            // The action-bar overlay came off while a boss-bar one stayed:
+            // wiped now rather than left to fade for three seconds, for the
+            // reason OverlayRuntime.hide gives.
+            viewer.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR, new TextComponent(""));
+        }
+    }
+
+    /** Who {@link #drawAll} last drew an action-bar overlay for. */
+    private final java.util.Set<java.util.UUID> onActionBar = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Several boss-bar overlays on the one boss bar, as one title.
+     *
+     * <p><b>One bar, not one bar each</b>, because the client stacks boss bars
+     * about nineteen pixels apart and every shader object's pack is built to
+     * find its picture on the FIRST bar's title row: a second bar would draw
+     * every object on it nineteen pixels low, and the pack cannot tell which
+     * row an object landed on. On one title they share the row and each
+     * object's own branch in the pack moves it from there, exactly as when it
+     * is alone.
+     *
+     * <p>Only overlays that say where their picture leaves the cursor can be
+     * placed side by side ({@link OverlayInfo#positionsRuns()}, every Studio
+     * shader object from a current Studio). When any worn one cannot, the
+     * last one shown is drawn alone, as before.
+     */
+    private void showBossBars(Player viewer, java.util.List<OverlayInfo> boss, java.util.Map<String, String> filled) {
+        OverlayInfo top = boss.get(boss.size() - 1);
+        if (boss.size() == 1 || !boss.stream().allMatch(OverlayInfo::positionsRuns)) {
+            showBossBar(viewer, top, filled);
+            return;
+        }
+        int[] offsets = sharedOffsets(boss);
+        int line = sharedWidth(boss);
+        if (adventure != null) {
+            com.google.gson.JsonArray extra = new com.google.gson.JsonArray();
+            int cursor = 0;
+            for (int i = 0; i < boss.size(); i++) {
+                OverlayInfo info = boss.get(i);
+                addShift(extra, info, offsets[i] - cursor);
+                String json = dropsShadows(info)
+                        ? composeJson(info, filled, viewer)
+                        : withHeads(net.md_5.bungee.chat.ComponentSerializer.toString(compose(info, filled, viewer)));
+                extra.add(asComponent(com.google.gson.JsonParser.parseString(json)));
+                cursor = offsets[i] + info.advance();
+            }
+            addShift(extra, top, line - cursor);
+            com.google.gson.JsonObject title = new com.google.gson.JsonObject();
+            title.addProperty("text", "");
+            title.add("extra", extra);
+            if (adventure.show(viewer, title.toString())) {
+                BossBar stale = bars.remove(viewer.getUniqueId());
+                if (stale != null) {
+                    stale.removeAll();
+                }
+                return;
+            }
+            adventure.clear(viewer);
+        }
+        BossBar bar = bars.computeIfAbsent(viewer.getUniqueId(),
+                key -> Bukkit.createBossBar("", BarColor.WHITE, BarStyle.SOLID));
+        bar.setTitle(Heads.flat(legacySharedLine(boss, filled, viewer)));
+        bar.setProgress(0d);
+        bar.addPlayer(viewer);
+        bar.setVisible(true);
+    }
+
+    /** The shared line as a legacy string, for a server without component boss bars. */
+    static String legacySharedLine(java.util.List<OverlayInfo> boss, java.util.Map<String, String> filled,
+                                   Player viewer) {
+        int[] offsets = sharedOffsets(boss);
+        StringBuilder out = new StringBuilder();
+        int cursor = 0;
+        for (int i = 0; i < boss.size(); i++) {
+            OverlayInfo info = boss.get(i);
+            out.append(shiftTo(info, offsets[i] - cursor));
+            out.append(legacyComposed(info, filled, viewer));
+            cursor = offsets[i] + info.advance();
+        }
+        out.append(shiftTo(boss.get(boss.size() - 1), sharedWidth(boss) - cursor));
+        return out.toString();
+    }
+
+    /**
+     * How wide the shared line is: the widest overlay's advance.
+     *
+     * <p>The client centres a boss bar's title on the screen, and each shader
+     * object's pack expects its picture where the client puts it when that
+     * object's line is the only one. So the line is made exactly as wide as
+     * its widest member and every member is set inside it where centring would
+     * have put it alone. See {@link #sharedOffsets}.
+     */
+    static int sharedWidth(java.util.List<OverlayInfo> boss) {
+        int widest = 0;
+        for (OverlayInfo info : boss) {
+            widest = Math.max(widest, info.advance());
+        }
+        return widest;
+    }
+
+    /**
+     * Where each overlay starts on the shared line, from its left end.
+     *
+     * <p>The client starts a title of width {@code w} at
+     * {@code screen / 2 - w / 2}, in integer pixels. An overlay of advance
+     * {@code a} alone would start at {@code screen / 2 - a / 2}; on a line of
+     * width {@code W} it starts at {@code screen / 2 - W / 2 + offset}. Equal
+     * when {@code offset = W / 2 - a / 2}, the same integer halves, at every
+     * screen width: so every object lands on the pixel it would have alone.
+     */
+    static int[] sharedOffsets(java.util.List<OverlayInfo> boss) {
+        int line = sharedWidth(boss);
+        int[] offsets = new int[boss.size()];
+        for (int i = 0; i < offsets.length; i++) {
+            offsets[i] = line / 2 - boss.get(i).advance() / 2;
+        }
+        return offsets;
+    }
+
+    /** A cursor move as a component in that overlay's font, added only when there is one. */
+    private static void addShift(com.google.gson.JsonArray extra, OverlayInfo info, int pixels) {
+        String move = shiftTo(info, pixels);
+        if (move.isEmpty()) {
+            return;
+        }
+        com.google.gson.JsonObject shift = new com.google.gson.JsonObject();
+        shift.addProperty("text", move);
+        if (!info.font().isEmpty()) {
+            shift.addProperty("font", info.font());
+        }
+        extra.add(shift);
+    }
+
+    /** A serialised line as one component: an array becomes the extra of an empty one. */
+    private static com.google.gson.JsonElement asComponent(com.google.gson.JsonElement json) {
+        if (!json.isJsonArray()) {
+            return json;
+        }
+        com.google.gson.JsonObject wrapped = new com.google.gson.JsonObject();
+        wrapped.addProperty("text", "");
+        wrapped.add("extra", json);
+        return wrapped;
+    }
+
+    /** One overlay on the action bar, without touching the boss bar. */
+    private void sendActionBar(Player viewer, OverlayInfo info, java.util.Map<String, String> filled) {
         // A run without its shadow needs a field Spigot's components cannot
         // carry, so that overlay goes through Adventure as JSON. Every other
         // overlay is sent exactly as before.

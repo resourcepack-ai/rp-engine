@@ -33,18 +33,15 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link #show} adds to a set, {@link #hide} takes away, and the loop draws
  * whatever is in the set. Nothing here is a one-shot.
  *
- * <h2>Why the top one wins</h2>
+ * <h2>Who is drawn</h2>
  *
- * There is one action bar. Two overlays cannot both have it, and merging them
- * would mean recomputing every negative-space shift in both runs — which is
- * arithmetic Studio did when it built them and which this engine deliberately
- * does not repeat (see {@code OverlayInfo.title()}). So the most recently shown
- * overlay is the one drawn, and the rest wait underneath: a caller that shows a
- * second one gets the second one, and hiding it uncovers the first.
- *
- * <p>That is a real limitation rather than a resting place. Merging is what a
- * composed run would need, and it belongs with the font-glyph backend that can
- * compute shifts, not here.
+ * Every boss-bar overlay a player wears is drawn, together on the one boss bar
+ * (see {@code Overlays.drawAll}): each Studio shader object is placed on the
+ * shared line exactly where it would sit alone, so none of the pack's
+ * arithmetic is redone. On the action bar the most recently shown overlay wins
+ * and the rest wait underneath: a caller that shows a second one gets the
+ * second one, and hiding it uncovers the first. Before 0.3.2 that rule covered
+ * both surfaces.
  *
  * <h2>Values</h2>
  *
@@ -357,20 +354,19 @@ public final class OverlayRuntime {
      * showing the health somebody had when they put it on.
      */
     public void draw(Player viewer) {
-        top(viewer).flatMap(id -> overlays.hud(viewer, id)).ifPresent(info -> overlays.send(viewer, info, valuesOf(viewer)));
-    }
-
-    /** The overlay actually on screen — the last one shown. */
-    private Optional<ContentId> top(Player viewer) {
         Set<ContentId> set = worn.get(viewer.getUniqueId());
         if (set == null || set.isEmpty()) {
-            return Optional.empty();
+            return;
         }
-        ContentId last = null;
-        for (ContentId id : set) {
-            last = id;
+        List<ContentId> ids;
+        synchronized (set) {
+            ids = new ArrayList<>(set);
         }
-        return Optional.ofNullable(last);
+        List<OverlayInfo> infos = new ArrayList<>(ids.size());
+        for (ContentId id : ids) {
+            overlays.hud(viewer, id).ifPresent(infos::add);
+        }
+        overlays.drawAll(viewer, infos, valuesOf(viewer));
     }
 
     public boolean show(Player viewer, ContentId id) {

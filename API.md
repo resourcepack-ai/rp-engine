@@ -890,6 +890,11 @@ Held rather than sent, so there is a `hide` rather than a duration: a caller who
 wants one for five seconds schedules the hide, and one who wants it until a
 fight ends hides it when the fight ends.
 
+A player can wear several at once. Every boss-bar overlay they wear is drawn,
+together on the one boss bar, each where it would be on its own (since 0.3.2).
+The action bar holds one line, so there the last one shown is drawn and hiding
+it uncovers the one before.
+
 ### Feeding it values
 
 An overlay's text and its progress bars can print `{name}` placeholders. **Any
