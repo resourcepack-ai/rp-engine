@@ -2129,6 +2129,7 @@ hatchback:
   model: mypack:hatchback_item  # an item id, whose model it wears - not this id, which is taken
   name: "&bHatchback"
   medium: land              # land | water | air
+  handling: car             # optional - car | boat. See "Boat handling" below
   speed: 18                 # top speed, blocks per second
   acceleration: 7.5         # how fast it gets there
   turn-speed: 140           # degrees per second the body swings round
@@ -2276,6 +2277,44 @@ to. Set `turn-in-place: true` for the things that genuinely pivot on the spot
 `turn-speed` from a standstill. An aircraft that is off the ground always
 steers, whatever this says, because a hovering helicopter has nothing to push
 against and pointing itself is the whole of its steering.
+
+### Boat handling
+
+`handling: boat` makes a vehicle move like a Minecraft boat instead of a car,
+on land or on water: an ice-racing kart, or a boat of your own that behaves
+exactly like the game's.
+
+- **It keeps going the way it was going.** Nothing pulls a slide back in line
+  with the nose, so turning changes where it points and the old momentum
+  carries on underneath until the surface wears it off.
+- **Left and right spin it**, standing still as well, and the spin carries
+  too. Forward pushes it along the nose; back pushes it backwards, an eighth
+  as hard. There is no brake.
+- **The block under it decides how far a slide carries**, using the game's own
+  slipperiness: water and most blocks hold it, ice lets it run five times
+  faster than on water, and blue ice nine times (up to the 60 blocks a second
+  every vehicle is held to). On ordinary ground it crawls at a quarter of its
+  water speed, as a boat does on grass.
+- **`speed` is its top speed on water and `turn-speed` its fastest spin on
+  water.** A vanilla boat is `speed: 8` and `turn-speed: 200`, which gives 40
+  on ice and 60 on blue ice. `acceleration` is not read: how quickly it gets
+  going is the surface's to decide, as it is for a boat. `turn-in-place` is
+  not needed.
+
+`medium` still decides what holds it up: a `land` vehicle with boat handling
+drives on blocks and floods in water, a `water` one floats. In the air it falls
+like any other vehicle and keeps its momentum.
+
+```yaml
+ice_kart:
+  model: mypack:kart_item
+  medium: land
+  handling: boat
+  speed: 8          # 40 on ice, 60 on blue ice
+  turn-speed: 200
+  seats:
+    - {role: driver, y: 0.4}
+```
 
 ### Making something bigger than three blocks
 

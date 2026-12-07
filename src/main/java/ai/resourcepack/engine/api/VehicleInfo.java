@@ -64,6 +64,8 @@ public final class VehicleInfo {
     private final String steering;
     /** Configuration blocks owned by addons, keyed by addon id. */
     private final Map<String, DefinitionNode> addons;
+    /** How it handles. Carried across every rebuild the way {@link #addons} is. */
+    private final VehicleHandling handling;
 
     private VehicleInfo(ContentId id, String model, String carrier, String name, VehicleMedium medium,
                         double weight, double speed, double acceleration, double turnSpeed,
@@ -101,10 +103,14 @@ public final class VehicleInfo {
         this.sounds = sounds;
         this.capes = capes;
         this.addons = Collections.emptyMap();
+        this.handling = VehicleHandling.CAR;
     }
 
-    /** Copy constructor used only when attaching addon-owned configuration. */
-    private VehicleInfo(VehicleInfo source, Map<String, DefinitionNode> addons) {
+    /**
+     * Copy constructor used only when attaching what the full constructor
+     * cannot see: addon-owned configuration and the handling.
+     */
+    private VehicleInfo(VehicleInfo source, Map<String, DefinitionNode> addons, VehicleHandling handling) {
         this.id = source.id;
         this.model = source.model;
         this.carrier = source.carrier;
@@ -133,6 +139,7 @@ public final class VehicleInfo {
         this.bail = source.bail;
         this.steering = source.steering;
         this.addons = copyAddons(addons);
+        this.handling = handling == null ? VehicleHandling.CAR : handling;
     }
 
     private static Map<String, DefinitionNode> copyAddons(Map<String, DefinitionNode> addons) {
@@ -168,11 +175,31 @@ public final class VehicleInfo {
     /** The same vehicle with addon-owned configuration attached. */
     public VehicleInfo withAddons(Map<String, DefinitionNode> addons) {
         Map<String, DefinitionNode> copy = copyAddons(addons);
-        return copy.equals(this.addons) ? this : new VehicleInfo(this, copy);
+        return copy.equals(this.addons) ? this : new VehicleInfo(this, copy, handling);
     }
 
     /**
-     * Carries this vehicle's addon blocks onto a rebuilt copy.
+     * How it handles: like a car, or like a boat. See {@link VehicleHandling}.
+     *
+     * <p>Not a medium. The medium decides what holds the vehicle UP (the
+     * ground, the water, nothing); this decides what moves it ALONG, and the
+     * two are independent - a car that handles like a boat is the ice-racing
+     * kart, and a boat that handles like a boat is a vanilla boat with
+     * somebody's model on it.
+     */
+    public VehicleHandling handling() {
+        return handling;
+    }
+
+    /** The same vehicle, handling like that. See {@link #handling()}. */
+    public VehicleInfo withHandling(VehicleHandling handling) {
+        VehicleHandling next = handling == null ? VehicleHandling.CAR : handling;
+        return next == this.handling ? this : new VehicleInfo(this, addons, next);
+    }
+
+    /**
+     * Carries this vehicle's addon blocks, and its handling, onto a rebuilt
+     * copy.
      *
      * <p>**Every {@code with*} below goes through this**, because the
      * constructor they rebuild through cannot see the addon map and leaves it
@@ -182,7 +209,9 @@ public final class VehicleInfo {
      * nothing and quietly stop working, with no error at either end.
      */
     private VehicleInfo keepAddons(VehicleInfo rebuilt) {
-        return addons.isEmpty() || rebuilt == this ? rebuilt : new VehicleInfo(rebuilt, addons);
+        return (addons.isEmpty() && handling == VehicleHandling.CAR) || rebuilt == this
+                ? rebuilt
+                : new VehicleInfo(rebuilt, addons, handling);
     }
 
     /**

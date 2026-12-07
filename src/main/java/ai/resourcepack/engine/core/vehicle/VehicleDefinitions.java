@@ -11,6 +11,7 @@ import ai.resourcepack.engine.api.VehicleFlight;
 import ai.resourcepack.engine.api.VehicleHitbox;
 import ai.resourcepack.engine.api.VehicleBail;
 import ai.resourcepack.engine.api.VehicleInfo;
+import ai.resourcepack.engine.api.VehicleHandling;
 import ai.resourcepack.engine.api.VehicleMedium;
 import ai.resourcepack.engine.api.VehicleSeat;
 import ai.resourcepack.engine.api.VehicleState;
@@ -126,6 +127,22 @@ public final class VehicleDefinitions {
                 return Optional.empty();
             }
             medium = parsed.get();
+        }
+
+        // Absent is a car, which is every vehicle written before this key
+        // existed. See VehicleHandling: independent of the medium, so a land
+        // vehicle may handle like a boat (an ice-racing kart) and a water one
+        // like the game's own boat.
+        VehicleHandling handling = VehicleHandling.CAR;
+        Optional<String> declaredHandling = body.string("handling");
+        if (declaredHandling.isPresent()) {
+            Optional<VehicleHandling> parsed = VehicleHandling.parse(declaredHandling.get());
+            if (parsed.isEmpty()) {
+                diagnostics.add(Diagnostic.error(origin, where,
+                        "handling: " + declaredHandling.get() + " is not car or boat."));
+                return Optional.empty();
+            }
+            handling = parsed.get();
         }
 
         double weight = number(body, "weight", 10, MIN_WEIGHT, MAX_WEIGHT, origin, where, diagnostics);
@@ -315,7 +332,8 @@ public final class VehicleDefinitions {
                 .withSpeedometer(speedometer)
                 .withSounds(sounds(body, origin, where, diagnostics))
                 .withCapes(capes)
-                .withAddons(addons(body)));
+                .withAddons(addons(body))
+                .withHandling(handling));
     }
 
     /**

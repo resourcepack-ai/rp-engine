@@ -78,6 +78,7 @@ class VehicleYamlTest {
         assertEquals(a.acceleration(), b.acceleration(), 0.001);
         assertEquals(a.turnSpeed(), b.turnSpeed(), 0.001);
         assertEquals(a.turnInPlace(), b.turnInPlace());
+        assertEquals(a.handling(), b.handling());
         assertEquals(a.capes(), b.capes());
         assertEquals(a.sounds(), b.sounds());
         assertEquals(a.scale(), b.scale(), 0.001);
@@ -257,6 +258,33 @@ class VehicleYamlTest {
         assertSame(original, back);
         assertTrue(back.seats().get(0).hidden());
         assertTrue(!back.seats().get(1).hidden());
+    }
+
+    /** An ice-racing kart comes home handling like a boat, and a car's file gains no line. */
+    @Test
+    void aBoatHandledVehicleKeepsItsHandling() throws IOException {
+        write("mypack/vehicles/cars.yml", String.join("\n",
+                "kart:",
+                "  model: mypack:kart",
+                "  handling: boat",
+                "  seats:",
+                "    - {role: driver, y: 0.5}",
+                "car:",
+                "  model: mypack:car",
+                "  seats:",
+                "    - {role: driver, y: 0.5}",
+                ""));
+
+        VehicleInfo kart = parse("mypack:kart");
+        assertNotNull(kart);
+        assertEquals(ai.resourcepack.engine.api.VehicleHandling.BOAT, kart.handling());
+        String block = VehicleYaml.write("kart", "mypack:kart", EditTargets.wire(kart));
+        assertTrue(block.contains("handling: boat"), block);
+        assertSame(kart, roundTrip(kart));
+
+        VehicleInfo car = parse("mypack:car");
+        assertEquals(ai.resourcepack.engine.api.VehicleHandling.CAR, car.handling());
+        assertTrue(!VehicleYaml.write("car", "mypack:car", EditTargets.wire(car)).contains("handling"));
     }
 
     /**

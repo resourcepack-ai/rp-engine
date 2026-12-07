@@ -15,6 +15,7 @@ import ai.resourcepack.engine.api.VehicleEmitter;
 import ai.resourcepack.engine.api.VehicleFlight;
 import ai.resourcepack.engine.api.VehicleHitbox;
 import ai.resourcepack.engine.api.VehicleInfo;
+import ai.resourcepack.engine.api.VehicleHandling;
 import ai.resourcepack.engine.api.VehicleMedium;
 import ai.resourcepack.engine.api.VehicleSeat;
 import ai.resourcepack.engine.api.VehicleState;
@@ -1199,7 +1200,9 @@ public final class StudioContent {
                 // rider's cape is theirs, and a manifest that predates the
                 // field is not a manifest asking for it to be taken off.
                 .withCapes(!Boolean.FALSE.equals(vehicle.capes))
-                .withAddons(addons(vehicle.addons)));
+                .withAddons(addons(vehicle.addons))
+                // Absent is a car: every manifest pushed before the field.
+                .withHandling(VehicleHandling.parse(vehicle.handling).orElse(VehicleHandling.CAR)));
     }
 
     /**
@@ -1815,6 +1818,7 @@ public final class StudioContent {
         out.turnSpeed = info.turnSpeed();
         out.jump = info.jumps() ? Boolean.TRUE : null;
         out.turnInPlace = info.turnInPlace();
+        out.handling = info.handling() == VehicleHandling.CAR ? null : info.handling().key();
         out.capes = info.capes();
         out.hitboxWidth = info.hitbox().width();
         out.hitboxHeight = info.hitbox().height();

@@ -13,6 +13,7 @@ import ai.resourcepack.engine.api.VehicleInput;
 import ai.resourcepack.engine.api.VehicleCorner;
 import ai.resourcepack.engine.api.VehicleDamage;
 import ai.resourcepack.engine.api.VehicleImpactArea;
+import ai.resourcepack.engine.api.VehicleHandling;
 import ai.resourcepack.engine.api.VehicleMedium;
 import ai.resourcepack.engine.api.VehicleSeat;
 import ai.resourcepack.engine.api.VehicleState;
@@ -4196,7 +4197,12 @@ public final class VehicleRuntime implements Listener {
             double[] wheels = info.medium() == VehicleMedium.LAND && supported ? wheelHeights() : null;
             if (!water) {
                 submersion = 0;
-                return new VehiclePhysics.Surroundings(supported, false, 0, wheels, wall);
+                VehiclePhysics.Surroundings dry = new VehiclePhysics.Surroundings(supported, false, 0, wheels, wall);
+                // Only a boat cares how slippery the ground is, and only on
+                // it: five block reads a tick nothing else would use.
+                return info.handling() == VehicleHandling.BOAT && supported
+                        ? dry.withFriction(groundFriction())
+                        : dry;
             }
             // Fully under is a full block of push; otherwise the hull settles
             // with its base a little below the top of the WATER in the block
@@ -4213,6 +4219,34 @@ public final class VehicleRuntime implements Listener {
             double under = deep ? 1 : Math.max(-1, Math.min(1, (here.getY() + waterTop(here)) - at.getY()));
             submersion = Math.max(0, under);
             return new VehiclePhysics.Surroundings(supported, true, under, wheels, wall);
+        }
+
+        /**
+         * How slippery the ground under the footprint is, the way the game's
+         * own boat asks: the mean of what the blocks under it say, the air
+         * between them left out. A boat with one corner on ice and the rest
+         * on stone gets a fifth of the ice, which is what makes the edge of
+         * an ice track something to keep off rather than a cliff.
+         *
+         * <p>{@code Material#getSlipperiness} rather than a table of our own,
+         * because it IS the game's table, and a block some later version makes
+         * slippery comes with it.
+         */
+        @SuppressWarnings("deprecation")
+        private double groundFriction() {
+            double below = at.getY() - 0.01;
+            double sum = 0;
+            int counted = 0;
+            for (double[] offset : footprint(info.hitbox(), state.yaw())) {
+                Material type = world.getBlockAt(
+                        new Location(world, at.getX() + offset[0], below, at.getZ() + offset[1])).getType();
+                if (type.isAir()) {
+                    continue;
+                }
+                sum += type.getSlipperiness();
+                counted++;
+            }
+            return counted == 0 ? VehiclePhysics.BOAT_GROUND_FRICTION : sum / counted;
         }
 
         /**

@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.vehicle;
 
 import ai.resourcepack.engine.api.Vehicle;
 import ai.resourcepack.engine.api.VehicleDamage;
+import ai.resourcepack.engine.api.VehicleHandling;
 import ai.resourcepack.engine.api.VehicleHitbox;
 import ai.resourcepack.engine.api.VehicleInfo;
 import ai.resourcepack.engine.api.VehicleInput;
@@ -729,6 +730,49 @@ public final class VehiclePhysics {
     /** No axle is closer together than this, whatever the box says. A tiny box is a trolley, not a car that spins on a point. */
     public static final double MIN_WHEELBASE = 1.0;
 
+    /**
+     * How much of its speed a boat-handled vehicle keeps each tick on water:
+     * the game's own boat figure, and the surface every other one is quoted
+     * against. See {@link VehicleHandling#BOAT}.
+     */
+    public static final double BOAT_WATER_FRICTION = 0.9;
+
+    /**
+     * The same on a block that says nothing about it, and in the air between
+     * two: the game's default block friction, which is what makes a boat on
+     * grass crawl at a quarter of its water speed.
+     */
+    public static final double BOAT_GROUND_FRICTION = 0.6;
+
+    /**
+     * The most of its speed any surface lets it keep per tick. Blue ice is
+     * 0.989; this only stops a block some plugin made frictionless from
+     * leaving a vehicle sliding for ever.
+     */
+    public static final double BOAT_MAX_FRICTION = 0.995;
+
+    /** The back key pushes an eighth as hard as the forward one: the game's 0.005 against 0.04. */
+    public static final double BOAT_REVERSE = 0.125;
+
+    /**
+     * A boat spun with neither forward nor back held creeps forward this much
+     * of a full push, which is the game's again (0.005), and why a boat can
+     * be turned round in a corner without anybody touching W.
+     */
+    public static final double BOAT_TURN_CREEP = 0.125;
+
+    /**
+     * The fastest a boat-handled vehicle may go, blocks per second, whatever
+     * the surface says. The ceiling every vehicle already has: collision is
+     * tested at the destination rather than swept, and past three blocks a
+     * tick a thin wall can be stepped over. A vanilla boat on blue ice does
+     * 73; this one does 60.
+     */
+    public static final double BOAT_MAX_SPEED = 60;
+
+    /** And the fastest it may spin, degrees per second: a boat on ice can otherwise wind up past anything drawable. */
+    public static final double BOAT_MAX_YAW_RATE = 1440;
+
     private VehiclePhysics() {
     }
 
@@ -867,251 +911,271 @@ public final class VehiclePhysics {
                 + (wantedSteer - state.steer())
                 * Math.min(1, (returning ? STEER_RETURN : STEER_RATE) * harm.steerRate() * dt);
 
-        // --- steering: the body ---------------------------------------
-
         double wheelbase = wheelbase(info.hitbox());
-        boolean handbrake = demand.braking() && !air;
-        boolean rearSliding = !air && (handbrake || Math.abs(state.slip()) > SLIDE_THRESHOLD);
-        double grip = water ? WATER_GRIP : GRIP;
+        double groundPitch = around.groundPitch(wheelbase);
+        double wasYaw = state.yaw();
+        double yaw;
+        double yawRate;
+        double speed;
+        double slip;
+        double wasSpeed = state.speed();
 
-        double wantedYawRate;
-        double response;
-        if (flying) {
-            // An aircraft points itself: no wheels, no grip, the pack's rate.
-            wantedYawRate = steerInput * info.turnSpeed();
-            response = YAW_RESPONSE;
-        } else if (airborne) {
-            // A jump keeps whatever spin it left the ground with, and the
-            // driver may ADD to it — see AIR_CONTROL. Never against it: a
-            // steering key may build a rotation up to its own authority and
-            // can never drag a bigger one down, so a trick thrown into the air
-            // by a plugin's own `spin` is not quietly cancelled by a rider
-            // leaning on a key.
-            double authority = steerInput * info.turnSpeed() * AIR_CONTROL;
-            boolean commanding = authority != 0 && Math.abs(state.yawRate()) < Math.abs(authority);
-            wantedYawRate = commanding ? authority : 0;
-            response = commanding ? AIR_CONTROL_RESPONSE : YAW_RESPONSE_AIRBORNE;
-        } else {
-            // The bicycle model: the front wheels at angle δ drag a body of
-            // length L round at v tan δ / L. In degrees, and capped at the
-            // pack's turn-speed, which is what that number now means: the most
-            // the body will swing however hard it is asked.
-            double kinematic = Math.toDegrees(state.speed() * Math.tan(Math.toRadians(steer)) / wheelbase);
-            kinematic = clampMagnitude(kinematic, info.turnSpeed());
-            // The front tyres can only pull the nose round so hard. Beyond
-            // this they slide and the car goes wide — understeer, which is
-            // what keeps a fast car from spinning every time it turns.
+        if (boatHandled(info, around, wall)) {
+            // --- a boat: momentum, and the surface ----------------------
             //
-            // `frontTyres` is where braking into a corner shows up: the nose
-            // is loaded, so there is MORE limit here than there was coasting —
-            // and the rear pays for it below.
-            double frontLimit = Math.toDegrees(
-                    grip * harm.frontGrip() * frontTyres * (handbrake ? HANDBRAKE_TURN : 1)
-                    / Math.max(Math.abs(state.speed()), 0.5));
-            kinematic = clampMagnitude(kinematic, frontLimit);
+            // Everything a car's tyres do below is replaced, and nothing else
+            // is: the vertical rule, the body's springs and the move are the
+            // same code for both. See boat().
+            double[] boat = boat(info, state, demand, around, dt, harm.power() * (1 - flooded));
+            yaw = boat[0];
+            yawRate = boat[1];
+            speed = boat[2];
+            slip = boat[3];
+        } else {
+            // --- steering: the body ---------------------------------------
 
-            // Something that pivots on the spot turns at its full rate from
-            // a standstill and blends into the wheel model as it gets going.
-            if (info.turnInPlace()) {
-                double still = 1 - Math.min(1, Math.abs(state.speed()) / 3);
-                double pivot = steerInput * info.turnSpeed() * still;
-                if (Math.abs(pivot) > Math.abs(kinematic)) {
-                    kinematic = pivot;
+            boolean handbrake = demand.braking() && !air;
+            boolean rearSliding = !air && (handbrake || Math.abs(state.slip()) > SLIDE_THRESHOLD);
+            double grip = water ? WATER_GRIP : GRIP;
+
+            double wantedYawRate;
+            double response;
+            if (flying) {
+                // An aircraft points itself: no wheels, no grip, the pack's rate.
+                wantedYawRate = steerInput * info.turnSpeed();
+                response = YAW_RESPONSE;
+            } else if (airborne) {
+                // A jump keeps whatever spin it left the ground with, and the
+                // driver may ADD to it — see AIR_CONTROL. Never against it: a
+                // steering key may build a rotation up to its own authority and
+                // can never drag a bigger one down, so a trick thrown into the air
+                // by a plugin's own `spin` is not quietly cancelled by a rider
+                // leaning on a key.
+                double authority = steerInput * info.turnSpeed() * AIR_CONTROL;
+                boolean commanding = authority != 0 && Math.abs(state.yawRate()) < Math.abs(authority);
+                wantedYawRate = commanding ? authority : 0;
+                response = commanding ? AIR_CONTROL_RESPONSE : YAW_RESPONSE_AIRBORNE;
+            } else {
+                // The bicycle model: the front wheels at angle δ drag a body of
+                // length L round at v tan δ / L. In degrees, and capped at the
+                // pack's turn-speed, which is what that number now means: the most
+                // the body will swing however hard it is asked.
+                double kinematic = Math.toDegrees(state.speed() * Math.tan(Math.toRadians(steer)) / wheelbase);
+                kinematic = clampMagnitude(kinematic, info.turnSpeed());
+                // The front tyres can only pull the nose round so hard. Beyond
+                // this they slide and the car goes wide — understeer, which is
+                // what keeps a fast car from spinning every time it turns.
+                //
+                // `frontTyres` is where braking into a corner shows up: the nose
+                // is loaded, so there is MORE limit here than there was coasting —
+                // and the rear pays for it below.
+                double frontLimit = Math.toDegrees(
+                        grip * harm.frontGrip() * frontTyres * (handbrake ? HANDBRAKE_TURN : 1)
+                        / Math.max(Math.abs(state.speed()), 0.5));
+                kinematic = clampMagnitude(kinematic, frontLimit);
+
+                // Something that pivots on the spot turns at its full rate from
+                // a standstill and blends into the wheel model as it gets going.
+                if (info.turnInPlace()) {
+                    double still = 1 - Math.min(1, Math.abs(state.speed()) / 3);
+                    double pivot = steerInput * info.turnSpeed() * still;
+                    if (Math.abs(pivot) > Math.abs(kinematic)) {
+                        kinematic = pivot;
+                    }
+                }
+
+                wantedYawRate = kinematic;
+                if (handbrake || Math.abs(state.slip()) > DRIFT_THRESHOLD) {
+                    // The back has let go and steps out, so the nose comes round
+                    // further than the wheels asked. Slip is positive when the
+                    // velocity lies to the RIGHT of the nose, which is a car that
+                    // has turned LEFT harder than it is travelling — so the extra
+                    // rotation is to the left, which in this yaw (clockwise
+                    // positive) is negative.
+                    wantedYawRate -= DRIFT_YAW * state.slip();
+                    wantedYawRate = clampMagnitude(wantedYawRate, 1.5 * info.turnSpeed());
+                }
+                if (harm.any()) {
+                    // A rear corner scraping the road is a yaw the front wheels
+                    // have no answer to — unlike a front one, which arrives as
+                    // steering the driver can hold against. That asymmetry is the
+                    // whole difference between a vehicle that wanders and one that
+                    // spins, and it is why the two halves enter in different
+                    // places. Bounded by the same figure a drift is, so a wreck
+                    // cannot out-rotate a handbrake turn.
+                    wantedYawRate = clampMagnitude(wantedYawRate + harm.yawPull(state.speed()),
+                            1.5 * info.turnSpeed());
+                }
+                boolean easing = Math.abs(wantedYawRate) < Math.abs(state.yawRate())
+                        || Math.signum(wantedYawRate) != Math.signum(state.yawRate());
+                response = water ? WATER_YAW_RESPONSE
+                        : rearSliding && easing ? YAW_RESPONSE_SLIDING
+                        : YAW_RESPONSE;
+                // A heavy vehicle swings more slowly. Around the nominal weight,
+                // and softly: a bus is not a battleship.
+                response /= Math.sqrt(Math.max(0.5, heaviness));
+            }
+            yawRate = state.yawRate() + (wantedYawRate - state.yawRate()) * Math.min(1, response * dt);
+            yaw = wrap360(wasYaw + yawRate * dt);
+
+            // A wall straightens what is riding it. The steering above still ran,
+            // because a rider leaning off the wall is what ends a ride early; this
+            // is on top of it, and it is why an approach only has to be roughly
+            // right (WALL_RIDE_MAX_ANGLE) to become exactly right.
+            if (wall != null) {
+                double off = wrap180(wall.yaw() - yaw);
+                yaw = wrap360(yaw + off * Math.min(1, WALL_RIDE_ALIGN * dt));
+                yawRate = 0;
+            }
+
+            // --- the velocity, now the body has turned under it -------------
+
+            // The velocity is a world vector; the body turned and it did not. So
+            // read it back in the new frame, and the difference is slip.
+            double[] velocity = worldVelocity(wasYaw, state.speed(), state.slip());
+            speed = dot(velocity, forward(yaw));
+            slip = air ? 0 : dot(velocity, right(yaw));
+
+            // --- along the heading ------------------------------------------
+
+            double target = throttle >= 0
+                    ? throttle * top
+                    : throttle * top * REVERSE_FRACTION;
+
+            // <strong>The back key brakes before it reverses.</strong> Holding it at
+            // speed used to aim straight at the reverse target, so a vehicle doing
+            // 20 forward crawled down through zero at ordinary acceleration and
+            // then kept going — which reads as a car that will not stop rather
+            // than one changing direction. Now it stops the way a brake does and
+            // only engages reverse once it is actually stationary, which is also
+            // what a real gearbox makes you do.
+            boolean stopping = throttle < 0 && speed > REVERSE_THRESHOLD;
+            if (stopping) {
+                target = 0;
+            }
+
+            // Braking beats the throttle rather than being averaged with it: a
+            // driver holding both is asking to stop, and half of each would be a
+            // vehicle that neither accelerates nor stops.
+            // Slowing down never falls below the floors — see COAST_FLOOR. The
+            // acceleration-relative rates still apply to a vehicle that is quick
+            // enough for them to exceed the floor, so a sports car brakes harder
+            // than a cart; a tractor just no longer slides.
+            //
+            // The drive itself is strongest off the line and tails off toward top
+            // speed — five quarters of the stated acceleration at a standstill,
+            // half of it at the top — because a constant rate reads as an
+            // escalator, and every engine anybody has driven pulls hardest low
+            // down.
+            double fraction = Math.min(1, Math.abs(speed) / Math.max(top, 1e-6));
+            // The drive and ONLY the drive: a damaged engine is not damaged brakes,
+            // and the braking rate below reads the undamaged figure deliberately.
+            // A flooded engine is the same kind of fact and enters the same way.
+            double drive = accel * (1.25 - 0.75 * fraction) * harm.power() * (1 - flooded);
+
+            // Wheelspin, which ARISES rather than being decided: what the drive
+            // asks for beyond what the loaded rear tyres can put down is delivered
+            // at WHEELSPIN_KEEP and steps the back out below. An ordinary
+            // vehicle's drive is a quarter of a tyre's grip and never gets here.
+            double spilled = 0;
+            if (tyres && wall == null && drive > 0) {
+                double traction = grip * TYRE_SHARE * rearLoad;
+                if (drive > traction) {
+                    spilled = drive - traction;
+                    drive = traction + spilled * WHEELSPIN_KEEP;
                 }
             }
 
-            wantedYawRate = kinematic;
-            if (handbrake || Math.abs(state.slip()) > DRIFT_THRESHOLD) {
-                // The back has let go and steps out, so the nose comes round
-                // further than the wheels asked. Slip is positive when the
-                // velocity lies to the RIGHT of the nose, which is a car that
-                // has turned LEFT harder than it is travelling — so the extra
-                // rotation is to the left, which in this yaw (clockwise
-                // positive) is negative.
-                wantedYawRate -= DRIFT_YAW * state.slip();
-                wantedYawRate = clampMagnitude(wantedYawRate, 1.5 * info.turnSpeed());
+            double rate = demand.braking() || stopping
+                    ? Math.max(BRAKE_FLOOR, accel * BRAKE_MULTIPLIER) * (handbrake && !stopping ? HANDBRAKE_BRAKING : 1)
+                    : throttle == 0
+                            // An aircraft off the ground coasts on drag alone — see
+                            // AIR_COAST_FRACTION. This is what keeps a plane's
+                            // momentum through a dive rather than braking it to a
+                            // hover: pressing the back key up there sets the
+                            // throttle to nothing and turns the key into a descent,
+                            // so whatever this rate is IS what "let go" feels like.
+                            // A vehicle that says how freely it rolls replaces
+                            // the FLOOR with its own - see VehicleInfo.coast. The
+                            // acceleration-relative rate still applies over the
+                            // top, so a quick vehicle still slows faster than a
+                            // slow one; what a skateboard is escaping is a floor
+                            // written for something with an engine in it.
+                            ? flying ? accel * AIR_COAST_FRACTION
+                                    : Math.max(info.coast() > 0 ? info.coast() : COAST_FLOOR,
+                                            accel * COAST_FRACTION)
+                            : drive;
+            if (demand.braking()) {
+                target = 0;
             }
-            if (harm.any()) {
-                // A rear corner scraping the road is a yaw the front wheels
-                // have no answer to — unlike a front one, which arrives as
-                // steering the driver can hold against. That asymmetry is the
-                // whole difference between a vehicle that wanders and one that
-                // spins, and it is why the two halves enter in different
-                // places. Bounded by the same figure a drift is, so a wreck
-                // cannot out-rotate a handbrake turn.
-                wantedYawRate = clampMagnitude(wantedYawRate + harm.yawPull(state.speed()),
-                        1.5 * info.turnSpeed());
+            if (airborne) {
+                // Nothing to push against. The wheels spin; the car does not care.
+                target = speed;
+                rate = 0;
             }
-            boolean easing = Math.abs(wantedYawRate) < Math.abs(state.yawRate())
-                    || Math.signum(wantedYawRate) != Math.signum(state.yawRate());
-            response = water ? WATER_YAW_RESPONSE
-                    : rearSliding && easing ? YAW_RESPONSE_SLIDING
-                    : YAW_RESPONSE;
-            // A heavy vehicle swings more slowly. Around the nominal weight,
-            // and softly: a bus is not a battleship.
-            response /= Math.sqrt(Math.max(0.5, heaviness));
-        }
-        double yawRate = state.yawRate() + (wantedYawRate - state.yawRate()) * Math.min(1, response * dt);
-        double wasYaw = state.yaw();
-        double yaw = wrap360(wasYaw + yawRate * dt);
-
-        // A wall straightens what is riding it. The steering above still ran,
-        // because a rider leaning off the wall is what ends a ride early; this
-        // is on top of it, and it is why an approach only has to be roughly
-        // right (WALL_RIDE_MAX_ANGLE) to become exactly right.
-        if (wall != null) {
-            double off = wrap180(wall.yaw() - yaw);
-            yaw = wrap360(yaw + off * Math.min(1, WALL_RIDE_ALIGN * dt));
-            yawRate = 0;
-        }
-
-        // --- the velocity, now the body has turned under it -------------
-
-        // The velocity is a world vector; the body turned and it did not. So
-        // read it back in the new frame, and the difference is slip.
-        double[] velocity = worldVelocity(wasYaw, state.speed(), state.slip());
-        double speed = dot(velocity, forward(yaw));
-        double slip = air ? 0 : dot(velocity, right(yaw));
-
-        // --- along the heading ------------------------------------------
-
-        double target = throttle >= 0
-                ? throttle * top
-                : throttle * top * REVERSE_FRACTION;
-
-        // <strong>The back key brakes before it reverses.</strong> Holding it at
-        // speed used to aim straight at the reverse target, so a vehicle doing
-        // 20 forward crawled down through zero at ordinary acceleration and
-        // then kept going — which reads as a car that will not stop rather
-        // than one changing direction. Now it stops the way a brake does and
-        // only engages reverse once it is actually stationary, which is also
-        // what a real gearbox makes you do.
-        boolean stopping = throttle < 0 && speed > REVERSE_THRESHOLD;
-        if (stopping) {
-            target = 0;
-        }
-
-        // Braking beats the throttle rather than being averaged with it: a
-        // driver holding both is asking to stop, and half of each would be a
-        // vehicle that neither accelerates nor stops.
-        // Slowing down never falls below the floors — see COAST_FLOOR. The
-        // acceleration-relative rates still apply to a vehicle that is quick
-        // enough for them to exceed the floor, so a sports car brakes harder
-        // than a cart; a tractor just no longer slides.
-        //
-        // The drive itself is strongest off the line and tails off toward top
-        // speed — five quarters of the stated acceleration at a standstill,
-        // half of it at the top — because a constant rate reads as an
-        // escalator, and every engine anybody has driven pulls hardest low
-        // down.
-        double fraction = Math.min(1, Math.abs(speed) / Math.max(top, 1e-6));
-        // The drive and ONLY the drive: a damaged engine is not damaged brakes,
-        // and the braking rate below reads the undamaged figure deliberately.
-        // A flooded engine is the same kind of fact and enters the same way.
-        double drive = accel * (1.25 - 0.75 * fraction) * harm.power() * (1 - flooded);
-
-        // Wheelspin, which ARISES rather than being decided: what the drive
-        // asks for beyond what the loaded rear tyres can put down is delivered
-        // at WHEELSPIN_KEEP and steps the back out below. An ordinary
-        // vehicle's drive is a quarter of a tyre's grip and never gets here.
-        double spilled = 0;
-        if (tyres && wall == null && drive > 0) {
-            double traction = grip * TYRE_SHARE * rearLoad;
-            if (drive > traction) {
-                spilled = drive - traction;
-                drive = traction + spilled * WHEELSPIN_KEEP;
+            wasSpeed = speed;
+            speed = approach(speed, target, rate * dt);
+            if (wall != null) {
+                // Wood on brick, but barely: a wall ride is meant to be DRIVEN
+                // along, not endured. It was three blocks a second of drag and it
+                // turned every ride into a two-second slide with no say in it.
+                speed = Math.max(0, Math.abs(speed) - WALL_RIDE_DRAG * dt) * Math.signum(speed);
+                // And the throttle still works up there. The wall carries the
+                // vehicle; the driver decides how fast along it - which is what
+                // makes it a ride rather than a cutscene.
+                if (demand.throttle() > 0) {
+                    speed = approach(speed, top * WALL_RIDE_DRIVE, accel * WALL_RIDE_PUSH * dt);
+                }
             }
-        }
 
-        double rate = demand.braking() || stopping
-                ? Math.max(BRAKE_FLOOR, accel * BRAKE_MULTIPLIER) * (handbrake && !stopping ? HANDBRAKE_BRAKING : 1)
-                : throttle == 0
-                        // An aircraft off the ground coasts on drag alone — see
-                        // AIR_COAST_FRACTION. This is what keeps a plane's
-                        // momentum through a dive rather than braking it to a
-                        // hover: pressing the back key up there sets the
-                        // throttle to nothing and turns the key into a descent,
-                        // so whatever this rate is IS what "let go" feels like.
-                        // A vehicle that says how freely it rolls replaces
-                        // the FLOOR with its own - see VehicleInfo.coast. The
-                        // acceleration-relative rate still applies over the
-                        // top, so a quick vehicle still slows faster than a
-                        // slow one; what a skateboard is escaping is a floor
-                        // written for something with an engine in it.
-                        ? flying ? accel * AIR_COAST_FRACTION
-                                : Math.max(info.coast() > 0 ? info.coast() : COAST_FLOOR,
-                                        accel * COAST_FRACTION)
-                        : drive;
-        if (demand.braking()) {
-            target = 0;
-        }
-        if (airborne) {
-            // Nothing to push against. The wheels spin; the car does not care.
-            target = speed;
-            rate = 0;
-        }
-        double wasSpeed = speed;
-        speed = approach(speed, target, rate * dt);
-        if (wall != null) {
-            // Wood on brick, but barely: a wall ride is meant to be DRIVEN
-            // along, not endured. It was three blocks a second of drag and it
-            // turned every ride into a two-second slide with no say in it.
-            speed = Math.max(0, Math.abs(speed) - WALL_RIDE_DRAG * dt) * Math.signum(speed);
-            // And the throttle still works up there. The wall carries the
-            // vehicle; the driver decides how fast along it - which is what
-            // makes it a ride rather than a cutscene.
-            if (demand.throttle() > 0) {
-                speed = approach(speed, top * WALL_RIDE_DRIVE, accel * WALL_RIDE_PUSH * dt);
+            // A hill. Only once the vehicle is going or the driver is asking it
+            // to: a car left on a slope holds, because a parked car has a
+            // handbrake, and an empty vehicle quietly rolling into the lake is
+            // not the realism anybody wanted.
+            if (!air && around.supported() && groundPitch != 0
+                    && (Math.abs(speed) > MOVING_THRESHOLD || throttle != 0)) {
+                speed -= GRAVITY * Math.sin(Math.toRadians(groundPitch)) * SLOPE_FACTOR * dt;
             }
-        }
 
-        // A hill. Only once the vehicle is going or the driver is asking it
-        // to: a car left on a slope holds, because a parked car has a
-        // handbrake, and an empty vehicle quietly rolling into the lake is
-        // not the realism anybody wanted.
-        double groundPitch = around.groundPitch(wheelbase);
-        if (!air && around.supported() && groundPitch != 0
-                && (Math.abs(speed) > MOVING_THRESHOLD || throttle != 0)) {
-            speed -= GRAVITY * Math.sin(Math.toRadians(groundPitch)) * SLOPE_FACTOR * dt;
-        }
-
-        // Tyres dragging sideways are tyres not rolling.
-        if (!air && !airborne && slip != 0) {
-            speed = approach(speed, 0, SCRUB * Math.abs(slip) * dt);
-        }
-
-        // And something bent, rubbing on something turning. On the ground only,
-        // for exactly the reason the scrub above is: a dragging corner needs a
-        // road to drag on, and a wreck thrown off a ramp falls like anything
-        // else. Enough of it stops a vehicle outright, which is what a car on
-        // three hubs should do and is left to arise rather than special-cased.
-        if (harm.any() && !air && !airborne && harm.drag() != 0) {
-            speed = approach(speed, 0, harm.drag() * dt);
-        }
-
-        // And water, on something with wheels. It wallows to a halt: see
-        // FLOOD_DRAG. Not on the airborne arm, because a car falling INTO a
-        // lake is still falling until it gets there.
-        if (flooded > 0 && !airborne) {
-            speed = approach(speed, 0, FLOOD_DRAG * flooded * dt);
-        }
-
-        // --- across the heading -----------------------------------------
-
-        if (!air) {
-            double hold = airborne ? 0
-                    : grip * harm.rearGrip() * REAR_GRIP * rearTyres
-                    * (handbrake ? HANDBRAKE_GRIP : Math.abs(slip) > SLIDE_THRESHOLD ? SLIDING_GRIP : 1);
-            slip = approach(slip, 0, hold * dt);
-            // The spinning rear, toward the outside of whatever it is being
-            // steered into. Slip is positive when the velocity lies to the
-            // right of the nose, which is a car that has turned LEFT harder
-            // than it is travelling — so a left-hand steer steps the tail out
-            // positive. Applied after the tyres have had their say, because
-            // this is the tyre that has given up.
-            if (spilled > 0 && steer != 0) {
-                slip -= Math.signum(steer) * spilled * WHEELSPIN_SLIP * dt;
+            // Tyres dragging sideways are tyres not rolling.
+            if (!air && !airborne && slip != 0) {
+                speed = approach(speed, 0, SCRUB * Math.abs(slip) * dt);
             }
+
+            // And something bent, rubbing on something turning. On the ground only,
+            // for exactly the reason the scrub above is: a dragging corner needs a
+            // road to drag on, and a wreck thrown off a ramp falls like anything
+            // else. Enough of it stops a vehicle outright, which is what a car on
+            // three hubs should do and is left to arise rather than special-cased.
+            if (harm.any() && !air && !airborne && harm.drag() != 0) {
+                speed = approach(speed, 0, harm.drag() * dt);
+            }
+
+            // And water, on something with wheels. It wallows to a halt: see
+            // FLOOD_DRAG. Not on the airborne arm, because a car falling INTO a
+            // lake is still falling until it gets there.
+            if (flooded > 0 && !airborne) {
+                speed = approach(speed, 0, FLOOD_DRAG * flooded * dt);
+            }
+
+            // --- across the heading -----------------------------------------
+
+            if (!air) {
+                double hold = airborne ? 0
+                        : grip * harm.rearGrip() * REAR_GRIP * rearTyres
+                        * (handbrake ? HANDBRAKE_GRIP : Math.abs(slip) > SLIDE_THRESHOLD ? SLIDING_GRIP : 1);
+                slip = approach(slip, 0, hold * dt);
+                // The spinning rear, toward the outside of whatever it is being
+                // steered into. Slip is positive when the velocity lies to the
+                // right of the nose, which is a car that has turned LEFT harder
+                // than it is travelling — so a left-hand steer steps the tail out
+                // positive. Applied after the tyres have had their say, because
+                // this is the tyre that has given up.
+                if (spilled > 0 && steer != 0) {
+                    slip -= Math.signum(steer) * spilled * WHEELSPIN_SLIP * dt;
+                }
+            }
+
         }
 
         // --- up and down ------------------------------------------------
@@ -1405,7 +1469,8 @@ public final class VehiclePhysics {
      * wheel is still there while it brakes to a halt.
      */
     static boolean steers(VehicleInfo info, State state, Surroundings around) {
-        if (info.turnInPlace() || Math.abs(state.speed()) > MOVING_THRESHOLD) {
+        if (info.turnInPlace() || Math.abs(state.speed()) > MOVING_THRESHOLD
+                || info.handling() == VehicleHandling.BOAT) {
             return true;
         }
         return info.medium() == VehicleMedium.AIR && !around.supported();
@@ -1415,6 +1480,112 @@ public final class VehiclePhysics {
     public static boolean airborneEnough(VehicleInfo info, double speed) {
         return info.medium() != VehicleMedium.AIR
                 || info.flight().flies(speed);
+    }
+
+    /**
+     * Whether this tick is a boat's: the pack asked for boat handling and
+     * there is something under it to push against. Off the ground and out of
+     * the water it falls and flies like anything else - the car arm already
+     * keeps a jump's momentum and spin, which is all a boat in the air has
+     * - and a vehicle riding a wall is on the wall's rules.
+     */
+    static boolean boatHandled(VehicleInfo info, Surroundings around, Wall wall) {
+        return info.handling() == VehicleHandling.BOAT
+                && info.medium() != VehicleMedium.AIR
+                && wall == null
+                && (around.supported() || around.inWater());
+    }
+
+    /**
+     * How much of its speed a boat keeps per tick here: water's figure in
+     * water, the block's own slipperiness on land.
+     */
+    static double boatFriction(Surroundings around) {
+        double friction = around.inWater() ? BOAT_WATER_FRICTION : around.friction();
+        return Math.max(0, Math.min(BOAT_MAX_FRICTION, friction));
+    }
+
+    /**
+     * One tick of a Minecraft boat: yaw, yaw rate, speed and slip, in that
+     * order.
+     *
+     * <p><strong>The game's own arithmetic, per tick, scaled.</strong> Each
+     * tick a boat keeps {@code friction} of its velocity and of its spin
+     * (0.9 on water, the block's slipperiness on land: 0.6 for most, 0.98
+     * ice, 0.989 blue ice), then a held key adds a fixed push along the nose
+     * or a fixed turn. Nothing pulls the velocity back in line with the nose,
+     * which is the whole of what makes it a boat: a turn changes where it is
+     * pointing and the old momentum carries on under it until the surface
+     * wears it off. The steady state of that is {@code push / (1 - friction)},
+     * so the pushes are sized here to land exactly on the pack's speed and
+     * turn speed on water, and every other surface comes out in the game's
+     * proportions - five times on ice, nine on blue ice, a quarter on grass.
+     *
+     * <p>Velocity stays a world vector between ticks, read back as speed and
+     * slip against the new heading, which is how a car's slide is held as
+     * well - so a wall, another vehicle and every plugin call that pushes a
+     * vehicle about act on a boat without knowing it is one.
+     *
+     * <p>A driver who steers by LOOK has no key to let go of, and adding a
+     * turn every tick toward where they are looking winds an ice boat up
+     * into a spin it can never stop; that arm chases the steady rate instead,
+     * the way the car's body does.
+     *
+     * @param power what the engine has to give, 1 undamaged and dry
+     */
+    static double[] boat(VehicleInfo info, State state, Demand demand, Surroundings around,
+                         double dt, double power) {
+        double ticks = dt * 20;
+        double friction = boatFriction(around);
+        double keep = Math.pow(friction, ticks);
+        // Per tick, the game's units: blocks per tick added per tick, and
+        // degrees per tick added per tick. A vanilla boat (8 and 200) gets
+        // exactly the game's 0.04 and 1.
+        double thrust = info.speed() / 20 * (1 - BOAT_WATER_FRICTION);
+        double impulse = info.turnSpeed() / 20 * (1 - BOAT_WATER_FRICTION);
+
+        double steer = steerInput(state, demand);
+        double spin = state.yawRate() / 20 * keep;
+        if (demand.steersByKeys()) {
+            spin += steer * impulse * ticks;
+        } else {
+            double steady = impulse / Math.max(1e-3, 1 - friction);
+            spin += (steer * steady - spin) * Math.min(1, YAW_RESPONSE * dt);
+        }
+        spin = clampMagnitude(spin, BOAT_MAX_YAW_RATE / 20);
+        double yaw = wrap360(state.yaw() + spin * ticks);
+
+        double push;
+        if (demand.throttle() > 0) {
+            push = demand.throttle();
+        } else if (demand.throttle() < 0) {
+            push = demand.throttle() * BOAT_REVERSE;
+        } else {
+            // Keys only: a look is always steering a little, and a boat that
+            // crept forward whenever its driver looked away would never stay
+            // where it was left.
+            push = demand.steersByKeys() ? Math.abs(steer) * BOAT_TURN_CREEP : 0;
+        }
+
+        double[] velocity = worldVelocity(state.yaw(), state.speed(), state.slip());
+        double vx = velocity[0] * keep;
+        double vz = velocity[1] * keep;
+        double[] ahead = forward(yaw);
+        double added = push * thrust * 20 * ticks * Math.max(0, power);
+        vx += ahead[0] * added;
+        vz += ahead[1] * added;
+        double magnitude = Math.hypot(vx, vz);
+        if (magnitude > BOAT_MAX_SPEED) {
+            vx *= BOAT_MAX_SPEED / magnitude;
+            vz *= BOAT_MAX_SPEED / magnitude;
+        }
+        double[] side = right(yaw);
+        return new double[] {
+            yaw,
+            spin * 20,
+            vx * ahead[0] + vz * ahead[1],
+            vx * side[0] + vz * side[1],
+        };
     }
 
     /** A hull out of the water. */
@@ -2034,6 +2205,7 @@ public final class VehiclePhysics {
         private final double submersion;
         private final double[] wheels;
         private final Wall wall;
+        private final double friction;
 
         public Surroundings(boolean supported, boolean inWater, double submersion) {
             this(supported, inWater, submersion, null);
@@ -2045,11 +2217,31 @@ public final class VehiclePhysics {
 
         public Surroundings(boolean supported, boolean inWater, double submersion, double[] wheels,
                             Wall wall) {
+            this(supported, inWater, submersion, wheels, wall, Double.NaN);
+        }
+
+        private Surroundings(boolean supported, boolean inWater, double submersion, double[] wheels,
+                             Wall wall, double friction) {
             this.supported = supported;
             this.inWater = inWater;
             this.submersion = submersion;
             this.wheels = wheels == null || wheels.length != 4 ? null : wheels.clone();
             this.wall = wall;
+            this.friction = friction;
+        }
+
+        /**
+         * The same, standing on a block this slippery: the game's block
+         * friction, 0.6 for most, 0.98 ice, 0.989 blue ice. Only a boat reads
+         * it, so only a boat's runtime asks the world for it.
+         */
+        public Surroundings withFriction(double friction) {
+            return new Surroundings(supported, inWater, submersion, wheels, wall, friction);
+        }
+
+        /** How slippery the ground is, {@link #BOAT_GROUND_FRICTION} when nobody said. */
+        public double friction() {
+            return Double.isFinite(friction) ? friction : BOAT_GROUND_FRICTION;
         }
 
         /**

@@ -294,6 +294,8 @@ final class EditTargets {
         out.scale = info.scale();
         out.jump = info.jumps() ? Boolean.TRUE : null;
         out.turnInPlace = info.turnInPlace();
+        out.handling = info.handling() == ai.resourcepack.engine.api.VehicleHandling.CAR
+                ? null : info.handling().key();
         out.capes = info.capes();
         out.hitboxWidth = info.hitbox().width();
         out.hitboxHeight = info.hitbox().height();

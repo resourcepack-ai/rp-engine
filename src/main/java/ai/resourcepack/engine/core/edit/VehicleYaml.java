@@ -63,6 +63,10 @@ final class VehicleYaml {
         if (Boolean.TRUE.equals(vehicle.turnInPlace)) {
             out.append(INDENT).append("turn-in-place: true").append('\n');
         }
+        // Only for a boat, the same way: absent is a car.
+        if ("boat".equalsIgnoreCase(vehicle.handling)) {
+            out.append(INDENT).append("handling: boat").append('\n');
+        }
         // The other way round from every optional above, because the default
         // is true: what is worth writing is the vehicle that takes a cape OFF.
         if (Boolean.FALSE.equals(vehicle.capes)) {

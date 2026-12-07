@@ -145,6 +145,12 @@ final class EditWire {
         double acceleration;
         double turnSpeed;
         /**
+         * How it moves along, {@code car} or {@code boat} — see
+         * {@code VehicleInfo.handling()}. Absent is a car, which is every
+         * manifest pushed before this existed.
+         */
+        String handling;
+        /**
          * Whether it turns while standing still — see
          * {@code VehicleInfo.turnInPlace}.
          *
