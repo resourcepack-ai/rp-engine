@@ -3800,6 +3800,11 @@ players `stop` and `skip` without `play`.
 
 An icon is a picture that behaves like a letter.
 
+Icons (with screens, HUDs and scoreboards) are given characters from U+E000 in
+id order. `glyphs.first` in config.yml moves the start, which is for Bedrock
+players: Bedrock draws its own controller and keyboard buttons with U+E000 to
+U+E1FF, so a server with Bedrock players sets it to `E200`.
+
 ```yaml
 # fonts/icons.yml
 sword:

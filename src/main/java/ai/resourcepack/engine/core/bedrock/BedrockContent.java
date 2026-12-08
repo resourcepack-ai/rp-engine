@@ -165,8 +165,12 @@ public final class BedrockContent {
      * @param modelSlots  a model's content id to its entity slot
      * @param modelScales a model's content id to the size it is placed at
      */
+    /**
+     * What was built. {@code version} is the pack's manifest version as
+     * {@code 1.x.y}, null when nothing was built.
+     */
     public record Result(Path file, List<Registration> items, int sounds, int icons, int armour,
-                         Map<String, Integer> modelSlots, Map<String, Float> modelScales) {
+                         Map<String, Integer> modelSlots, Map<String, Float> modelScales, String version) {
         public boolean empty() {
             return file == null;
         }
@@ -191,6 +195,19 @@ public final class BedrockContent {
 
     public static Result build(Path javaZip, Inputs inputs, Path out, String bundle,
                                String description) throws IOException {
+        return build(javaZip, inputs, out, bundle, description, null);
+    }
+
+    /**
+     * As {@link #build(Path, Inputs, Path, String, String)}, numbering the
+     * pack's version with {@code numbering}: handed a hash of the pack's
+     * contents, it answers a number that goes up by one each time the hash is
+     * new and stays put while it is not. Null derives the version from the hash
+     * itself, which changes with the contents but in no order.
+     */
+    public static Result build(Path javaZip, Inputs inputs, Path out, String bundle,
+                               String description, java.util.function.IntUnaryOperator numbering)
+            throws IOException {
         List<Item> items = inputs.items();
         List<Icon> icons = inputs.icons();
         Map<String, byte[]> files = new TreeMap<>();
@@ -387,7 +404,7 @@ public final class BedrockContent {
         boolean anything = !registrations.isEmpty() || sounds > 0 || glyphs > 0 || !modelSlots.isEmpty();
         if (!anything) {
             Files.deleteIfExists(target);
-            return new Result(null, List.of(), 0, 0, 0, Map.of(), Map.of());
+            return new Result(null, List.of(), 0, 0, 0, Map.of(), Map.of(), null);
         }
 
         // The version has to change when the content does — a Bedrock client
@@ -398,8 +415,16 @@ public final class BedrockContent {
         int hash = files.entrySet().stream()
                 .mapToInt(f -> f.getKey().hashCode() * 31 + java.util.Arrays.hashCode(f.getValue()))
                 .reduce(17, (a, b) -> a * 31 + b);
-        int minor = Math.floorMod(hash >>> 16, 1000);
-        int patch = Math.floorMod(hash, 1000);
+        int minor;
+        int patch;
+        if (numbering != null) {
+            int n = Math.max(0, numbering.applyAsInt(hash));
+            minor = (n / 1000) % 1000;
+            patch = n % 1000;
+        } else {
+            minor = Math.floorMod(hash >>> 16, 1000);
+            patch = Math.floorMod(hash, 1000);
+        }
         files.put("manifest.json", json(manifest(bundle, description, minor, patch)));
 
         DeterministicZip zipOut = new DeterministicZip();
@@ -407,7 +432,8 @@ public final class BedrockContent {
         Files.createDirectories(out);
         zipOut.writeTo(target);
         return new Result(target, List.copyOf(registrations), sounds, glyphs, armour,
-                java.util.Collections.unmodifiableMap(modelSlots), java.util.Collections.unmodifiableMap(modelScales));
+                java.util.Collections.unmodifiableMap(modelSlots), java.util.Collections.unmodifiableMap(modelScales),
+                "1." + minor + "." + patch);
     }
 
     // --- Pieces ---------------------------------------------------------------

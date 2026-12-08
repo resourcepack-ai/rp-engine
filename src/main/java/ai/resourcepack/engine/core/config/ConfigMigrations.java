@@ -75,7 +75,10 @@ public final class ConfigMigrations {
                     ConfigMigrations::protectionCheck),
             new Migration(11, "added bedrock-export, which writes the Bedrock pack and Geyser item mappings as"
                     + " files for a Geyser on the proxy",
-                    ConfigMigrations::bedrockExport)
+                    ConfigMigrations::bedrockExport),
+            new Migration(12, "added glyphs.first, which moves icons out of the characters Bedrock draws its own"
+                    + " buttons with",
+                    ConfigMigrations::glyphs)
     );
 
     /** The version a fully migrated file says it is at. */
@@ -509,6 +512,25 @@ public final class ConfigMigrations {
                 "  enabled: false",
                 "  packs: \"bedrock-export/packs\"",
                 "  mappings: \"bedrock-export/custom_mappings\"",
+                "");
+        return (text.endsWith("\n") || text.isEmpty() ? text : text + "\n") + section;
+    }
+
+    static String glyphs(String text, YamlConfiguration parsed) {
+        if (parsed.contains("glyphs")) {
+            return text;
+        }
+        String section = String.join("\n",
+                "",
+                "# Where icons, screens, HUDs and scoreboards start in the font: a character in",
+                "# the Private Use Area, E000 to F8FF. Bedrock draws its own controller and",
+                "# keyboard buttons at E000 to E1FF, so with Bedrock players (Geyser, here or on",
+                "# the proxy) set this to E200 and those buttons stay theirs. Changing it moves",
+                "# every icon to another character: anything that shows one by name or",
+                "# placeholder follows, and a character somebody pasted somewhere does not.",
+                "# https://resourcepack.ai/docs/rp-engine/icons",
+                "glyphs:",
+                "  first: \"E000\"",
                 "");
         return (text.endsWith("\n") || text.isEmpty() ? text : text + "\n") + section;
     }

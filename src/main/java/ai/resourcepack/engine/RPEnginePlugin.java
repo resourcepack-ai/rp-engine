@@ -2988,6 +2988,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         report(to, "music", parsedMusic.diagnostics());
         music.replace(parsedMusic);
 
+        // Before anything takes a glyph: scoreboards, icons, screens and HUDs
+        // share one number line, and this is where it starts.
+        ai.resourcepack.engine.core.font.GlyphAllocator.start(glyphStart());
         ai.resourcepack.engine.core.scoreboard.ScoreboardDefinitions.Result parsedScoreboards =
                 ai.resourcepack.engine.core.scoreboard.ScoreboardDefinitions.parse(loaded);
         report(to, "scoreboards", parsedScoreboards.diagnostics());
@@ -3532,6 +3535,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     /** The game's own textures, for Bedrock models that paint with them. */
     private ai.resourcepack.engine.core.bedrock.VanillaTextures vanillaTextures;
 
+    /** Bedrock's own button glyphs fill the pages E0 and E1; a pack that ships either replaces them. */
+    private static final int BEDROCK_OWN_GLYPHS_END = 0xE200;
+
     private void buildBedrockContent(Path output) {
         // Built for Geyser on this server, or for one on the proxy, which takes
         // the pack and the item mappings as files (bedrock-export).
@@ -3622,8 +3628,17 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     ai.resourcepack.engine.core.bedrock.BedrockContent.build(main.file(),
                             new ai.resourcepack.engine.core.bedrock.BedrockContent.Inputs(bedrockItems, bedrockIcons,
                                     bedrockModels, vanillaTextures::cached, bedrock.soundAlias()),
-                            output, defaultBundle, getConfig().getString("pack.description", "RP Engine"));
+                            output, defaultBundle, getConfig().getString("pack.description", "RP Engine"),
+                            new ai.resourcepack.engine.core.bedrock.BedrockVersions(getDataFolder().toPath()
+                                    .resolve("cache").resolve("bedrock-version-" + defaultBundle + ".txt")));
             bedrock.serverContent(result);
+            long onButtons = bedrockIcons.stream().filter(icon -> icon.codepoint() < BEDROCK_OWN_GLYPHS_END).count();
+            if (onButtons > 0) {
+                getLogger().warning(plural((int) onButtons, "icon") + " in the Bedrock pack "
+                        + (onButtons == 1 ? "is" : "are") + " on U+E000 to U+E1FF, where Bedrock draws its own"
+                        + " controller and keyboard buttons: Bedrock players see ours in their place. Set glyphs.first"
+                        + " to E200 in config.yml to move them.");
+            }
             if (!result.empty()) {
                 getLogger().info("Bedrock pack built: " + result.items().size() + " items, "
                         + result.models() + " models, " + result.sounds() + " sounds, "
@@ -3647,6 +3662,27 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
     }
 
+    /** glyphs.first: where the content folder's glyphs start, the start of the Private Use Area unless moved. */
+    private int glyphStart() {
+        Object raw = getConfig().get("glyphs.first");
+        int first = ai.resourcepack.engine.core.font.GlyphAllocator.FIRST_CODEPOINT;
+        if (raw == null) {
+            return first;
+        }
+        // 0xE200 unquoted is a number to YAML; E200 is a string.
+        java.util.OptionalInt parsed = raw instanceof Number number
+                && number.intValue() >= first
+                && number.intValue() <= ai.resourcepack.engine.core.font.GlyphAllocator.LAST_CODEPOINT
+                ? java.util.OptionalInt.of(number.intValue())
+                : ai.resourcepack.engine.core.font.GlyphAllocator.parseStart(String.valueOf(raw));
+        if (parsed.isEmpty()) {
+            getLogger().warning("glyphs.first in config.yml is \"" + raw + "\", which is not a character from E000 to"
+                    + " F8FF. Using E000.");
+            return first;
+        }
+        return parsed.getAsInt();
+    }
+
     /** Writes the Bedrock build where bedrock-export says, for a Geyser on the proxy. */
     private void exportBedrock(ai.resourcepack.engine.core.bedrock.BedrockContent.Result result) {
         Path data = getDataFolder().toPath();
@@ -3655,12 +3691,15 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         try {
             ai.resourcepack.engine.core.bedrock.BedrockExport.Written written =
                     ai.resourcepack.engine.core.bedrock.BedrockExport.write(result, packs, mappings, defaultBundle);
-            if (written.pack() != null) {
+            if (written.pack() != null && (written.packChanged() || written.mappingsChanged())) {
                 getLogger().info("Bedrock export: " + written.pack()
                         + (written.mappings() != null ? " and " + written.mappings() : "")
-                        + ". Geyser reads them from its packs/ and custom_mappings/ folders; a change to the"
-                        + " item list needs Geyser restarted.");
+                        + (result != null && result.version() != null ? ", version " + result.version() : "")
+                        + ". Geyser reads both from its packs/ and custom_mappings/ folders when it starts.");
             }
+            getServer().getPluginManager().callEvent(new ai.resourcepack.engine.api.event.BedrockExportEvent(
+                    written.pack(), written.mappings(), result == null ? null : result.version(),
+                    written.packChanged(), written.mappingsChanged()));
         } catch (java.io.IOException | RuntimeException e) {
             getLogger().warning("Could not write the Bedrock export: " + e.getMessage());
         }

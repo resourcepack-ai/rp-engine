@@ -229,6 +229,18 @@ class ConfigMigrationsTest {
     }
 
     @Test
+    void addsGlyphsFirstAtTheStartOfThePrivateUseArea() throws Exception {
+        String old = "config-version: 11\nbedrock-export:\n  enabled: true\n";
+        YamlConfiguration after = yaml(ConfigMigrations.migrate(old).text());
+        assertEquals(ConfigMigrations.latest(), after.getInt("config-version"));
+        assertEquals("E000", after.getString("glyphs.first"));
+        assertTrue(after.getBoolean("bedrock-export.enabled"));
+
+        String moved = "config-version: 11\nglyphs:\n  first: E200\n";
+        assertEquals("E200", yaml(ConfigMigrations.migrate(moved).text()).getString("glyphs.first"));
+    }
+
+    @Test
     void addsPackSquashOffUnderPack() throws Exception {
         String old = "config-version: 6\npack:\n  description: \"Mine\"\n\nsync:\n  enabled: true\n";
         YamlConfiguration after = yaml(ConfigMigrations.migrate(old).text());

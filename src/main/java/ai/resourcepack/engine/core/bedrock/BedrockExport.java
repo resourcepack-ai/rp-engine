@@ -22,8 +22,11 @@ public final class BedrockExport {
     private BedrockExport() {
     }
 
-    /** What was written: the two files, either null when there was nothing to write. */
-    public record Written(Path pack, Path mappings) {
+    /**
+     * What was written: the two files, either null when there was nothing to
+     * write, and whether each was written, replaced or removed by this call.
+     */
+    public record Written(Path pack, Path mappings, boolean packChanged, boolean mappingsChanged) {
     }
 
     public static Written write(BedrockContent.Result result, Path packsDir, Path mappingsDir, String bundle)
@@ -33,28 +36,29 @@ public final class BedrockExport {
         Path mappings = mappingsDir.resolve(name + ".json");
 
         if (result == null || result.empty()) {
-            Files.deleteIfExists(pack);
-            Files.deleteIfExists(mappings);
-            return new Written(null, null);
+            boolean packGone = Files.deleteIfExists(pack);
+            boolean mappingsGone = Files.deleteIfExists(mappings);
+            return new Written(null, null, packGone, mappingsGone);
         }
 
         Files.createDirectories(packsDir);
-        if (!sameBytes(result.file(), pack)) {
+        boolean packChanged = !sameBytes(result.file(), pack);
+        if (packChanged) {
             Path temp = packsDir.resolve(name + ".mcpack.tmp");
             Files.copy(result.file(), temp, StandardCopyOption.REPLACE_EXISTING);
             Files.move(temp, pack, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         }
 
         if (result.items().isEmpty()) {
-            Files.deleteIfExists(mappings);
-            return new Written(pack, null);
+            return new Written(pack, null, packChanged, Files.deleteIfExists(mappings));
         }
         Files.createDirectories(mappingsDir);
         byte[] text = GeyserMappings.json(result.items()).getBytes(StandardCharsets.UTF_8);
-        if (!Files.isRegularFile(mappings) || !Arrays.equals(Files.readAllBytes(mappings), text)) {
+        boolean mappingsChanged = !Files.isRegularFile(mappings) || !Arrays.equals(Files.readAllBytes(mappings), text);
+        if (mappingsChanged) {
             Files.write(mappings, text);
         }
-        return new Written(pack, mappings);
+        return new Written(pack, mappings, packChanged, mappingsChanged);
     }
 
     private static boolean sameBytes(Path a, Path b) throws IOException {

@@ -44,6 +44,47 @@ public final class GlyphAllocator {
     public static final int FIRST_CODEPOINT = 0xE000;
     public static final int LAST_CODEPOINT = 0xF8FF;
 
+    /**
+     * Where numbering starts: {@link #FIRST_CODEPOINT} unless the owner moved
+     * it ({@code glyphs.first} in config.yml), which is for Bedrock players.
+     * Bedrock draws its own controller and keyboard buttons at U+E000 to
+     * U+E1FF, and an icon of ours on those pages replaces them there.
+     */
+    private static volatile int start = FIRST_CODEPOINT;
+
+    /** Sets where numbering starts, kept inside the Private Use Area. Read before every load. */
+    public static void start(int codepoint) {
+        start = Math.max(FIRST_CODEPOINT, Math.min(LAST_CODEPOINT, codepoint));
+    }
+
+    /** Where numbering starts. */
+    public static int start() {
+        return start;
+    }
+
+    /** How many glyphs there is room for, from {@link #start()}. */
+    public static int capacity() {
+        return LAST_CODEPOINT - start + 1;
+    }
+
+    /**
+     * {@code glyphs.first} as written: {@code E200}, {@code U+E200} or
+     * {@code 0xE200}. Empty when it is not a character in the Private Use Area.
+     */
+    public static java.util.OptionalInt parseStart(String text) {
+        if (text == null) {
+            return java.util.OptionalInt.empty();
+        }
+        String hex = text.trim().replaceFirst("(?i)^(u\\+|0x|\\\\u)", "");
+        try {
+            int codepoint = Integer.parseInt(hex, 16);
+            return codepoint >= FIRST_CODEPOINT && codepoint <= LAST_CODEPOINT
+                    ? java.util.OptionalInt.of(codepoint) : java.util.OptionalInt.empty();
+        } catch (NumberFormatException e) {
+            return java.util.OptionalInt.empty();
+        }
+    }
+
     /** Every kind that becomes a picture in the font, in allocation order. */
     static final ContentKind[] GLYPH_KINDS = {ContentKind.SCREEN, ContentKind.HUD, ContentKind.SCOREBOARD, ContentKind.FONT};
 
@@ -93,7 +134,7 @@ public final class GlyphAllocator {
         // font (a Studio pack's icons start at U+E000 too): one font holds
         // both, so a glyph of ours there would hide one of theirs.
         java.util.Set<Integer> taken = loaded.takenCodepoints();
-        int next = FIRST_CODEPOINT;
+        int next = start;
         for (ContentKind kind : GLYPH_KINDS) {
             Map<ContentId, ContentDefinition> sorted = new TreeMap<>();
             for (ContentDefinition definition : loaded.definitions(kind)) {
@@ -135,10 +176,10 @@ public final class GlyphAllocator {
             wanted += loaded.definitions(kind).size() * (kind == ContentKind.SCOREBOARD ? SCOREBOARD_GLYPHS : 1);
         }
         for (int codepoint : loaded.takenCodepoints()) {
-            if (codepoint >= FIRST_CODEPOINT && codepoint <= LAST_CODEPOINT) {
+            if (codepoint >= start && codepoint <= LAST_CODEPOINT) {
                 wanted++;
             }
         }
-        return wanted > LAST_CODEPOINT - FIRST_CODEPOINT + 1;
+        return wanted > capacity();
     }
 }

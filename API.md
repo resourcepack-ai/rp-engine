@@ -1531,6 +1531,7 @@ All cancellable unless the row says otherwise.
 | Event | When |
 |---|---|
 | `ContentLoadEvent` | Content finished loading and the packs are built. **Listen to this before anything else** — a reload replaces every definition. Not cancellable |
+| `BedrockExportEvent` | The Bedrock export (`bedrock-export` in config.yml) was written, after every build while it is on. `pack()` and `mappings()` are the files, empty when there was nothing to write; `version()` is the pack's version, one higher each time its contents change; `changed()` says whether either file changed and `mappingsChanged()` whether the item mappings did, which is what needs the proxy's Geyser restarted. Not cancellable |
 | `PackSendEvent` | A pack went out to a player. `pack()` is the built pack: its `uuid()` is the id Bukkit's `PlayerResourcePackStatusEvent` reports (1.20.3+), so the two can be matched. Not cancellable |
 | `RigPackBuildEvent` | The emote rigs (one per player skin) were baked again: on every content load, and on their own when a new skin arrives or a plugin calls `reloadRigs()`. `alone()` says no content was reloaded; `separate()` says the rigs are a pack of their own stacked on the bundle (1.20.3+). Not cancellable |
 | `PackBuildEvent` | The packs were built again (startup, a reload, the rigs alone, a shader re-merge) and are on disk, before players online are sent them. `packs()` is `Packs.all()`; `changed()` the bundles whose SHA-1 moved. Not cancellable |

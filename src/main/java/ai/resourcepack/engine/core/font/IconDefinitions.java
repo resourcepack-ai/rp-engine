@@ -83,8 +83,10 @@ public final class IconDefinitions {
             if (codepoint == null) {
                 diagnostics.add(Diagnostic.error(definition.origin(), definition.id().path(),
                         "There is no room left in the Private Use Area: "
-                                + (GlyphAllocator.LAST_CODEPOINT - GlyphAllocator.FIRST_CODEPOINT + 1)
-                                + " glyphs is the limit, across icons (one per frame), screens and HUDs together."));
+                                + GlyphAllocator.capacity()
+                                + " glyphs is the limit, across icons (one per frame), screens and HUDs together"
+                                + (GlyphAllocator.start() > GlyphAllocator.FIRST_CODEPOINT
+                                        ? ", from glyphs.first in config.yml." : ".")));
                 continue;
             }
             Motion motion = motions.getOrDefault(definition.id(), Motion.STILL);

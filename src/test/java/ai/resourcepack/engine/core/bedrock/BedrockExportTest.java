@@ -31,7 +31,7 @@ class BedrockExportTest {
     private BedrockContent.Result result(List<BedrockContent.Registration> items) throws Exception {
         Path pack = root.resolve("main.mcpack");
         Files.write(pack, new byte[]{1, 2, 3});
-        return new BedrockContent.Result(pack, items, 0, 0, 0, Map.of(), Map.of());
+        return new BedrockContent.Result(pack, items, 0, 0, 0, Map.of(), Map.of(), "1.0.1");
     }
 
     @Test
@@ -64,11 +64,15 @@ class BedrockExportTest {
         assertEquals(packs.resolve("rpengine-main.mcpack"), written.pack());
         assertEquals(mappings.resolve("rpengine-main.json"), written.mappings());
         assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(written.pack()));
+        assertTrue(written.packChanged());
+        assertTrue(written.mappingsChanged());
 
         FileTime stamp = FileTime.fromMillis(1_000_000L);
         Files.setLastModifiedTime(written.pack(), stamp);
         Files.setLastModifiedTime(written.mappings(), stamp);
-        BedrockExport.write(result(List.of(RUBY)), packs, mappings, "main");
+        BedrockExport.Written again = BedrockExport.write(result(List.of(RUBY)), packs, mappings, "main");
+        assertFalse(again.packChanged());
+        assertFalse(again.mappingsChanged());
         assertEquals(stamp, Files.getLastModifiedTime(written.pack()));
         assertEquals(stamp, Files.getLastModifiedTime(written.mappings()));
     }
@@ -83,8 +87,22 @@ class BedrockExportTest {
         assertTrue(Files.exists(noItems.pack()));
         assertNull(noItems.mappings());
         assertFalse(Files.exists(mappings.resolve("rpengine-main.json")));
+        assertFalse(noItems.packChanged());
+        assertTrue(noItems.mappingsChanged());
 
         BedrockExport.write(null, packs, mappings, "main");
         assertFalse(Files.exists(packs.resolve("rpengine-main.mcpack")));
+    }
+
+    @Test
+    void theVersionGoesUpByOneOnlyWhenTheContentsChange() {
+        BedrockVersions versions = new BedrockVersions(root.resolve("cache/bedrock-version.txt"));
+        assertEquals(1, versions.applyAsInt(111));
+        assertEquals(1, versions.applyAsInt(111));
+        assertEquals(2, versions.applyAsInt(222));
+        assertEquals(3, versions.applyAsInt(111));
+        // Kept across restarts.
+        assertEquals(3, new BedrockVersions(root.resolve("cache/bedrock-version.txt")).applyAsInt(111));
+        assertEquals(4, new BedrockVersions(root.resolve("cache/bedrock-version.txt")).applyAsInt(333));
     }
 }

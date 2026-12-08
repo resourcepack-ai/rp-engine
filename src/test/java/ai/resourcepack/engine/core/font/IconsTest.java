@@ -91,6 +91,31 @@ class IconsTest {
     }
 
     @Test
+    void glyphsFirstMovesWhereNumberingStarts() throws IOException {
+        write("mypack/fonts/a.yml", "apple: {}\ncoin: {}\n");
+        GlyphAllocator.start(0xE200);
+        try {
+            IconDefinitions.Result result = parse();
+            assertEquals(0xE200, one(result, "mypack:apple").codepoint());
+            assertEquals(0xE201, one(result, "mypack:coin").codepoint());
+            assertEquals(0xF8FF - 0xE200 + 1, GlyphAllocator.capacity());
+        } finally {
+            GlyphAllocator.start(GlyphAllocator.FIRST_CODEPOINT);
+        }
+    }
+
+    @Test
+    void glyphsFirstIsReadAsHexInThePrivateUseArea() {
+        assertEquals(0xE200, GlyphAllocator.parseStart("E200").getAsInt());
+        assertEquals(0xE200, GlyphAllocator.parseStart("U+E200").getAsInt());
+        assertEquals(0xE200, GlyphAllocator.parseStart("0xe200").getAsInt());
+        assertEquals(0xE200, GlyphAllocator.parseStart("\\uE200").getAsInt());
+        assertTrue(GlyphAllocator.parseStart("41").isEmpty());
+        assertTrue(GlyphAllocator.parseStart("F900").isEmpty());
+        assertTrue(GlyphAllocator.parseStart("nope").isEmpty());
+    }
+
+    @Test
     void allocationIsTheSameEveryTime() throws IOException {
         write("mypack/fonts/a.yml", "sword: {}\napple: {}\n");
 

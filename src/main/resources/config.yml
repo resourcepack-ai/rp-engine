@@ -2,7 +2,7 @@
 
 # Which of RP Engine's config updates this file has had. The plugin
 # sets it; leave it alone.
-config-version: 11
+config-version: 12
 
 # How players download the packs this server builds.
 host:
@@ -444,6 +444,16 @@ bedrock-export:
   enabled: false
   packs: "bedrock-export/packs"
   mappings: "bedrock-export/custom_mappings"
+
+# Where icons, screens, HUDs and scoreboards start in the font: a character in
+# the Private Use Area, E000 to F8FF. Bedrock draws its own controller and
+# keyboard buttons at E000 to E1FF, so with Bedrock players (Geyser, here or on
+# the proxy) set this to E200 and those buttons stay theirs. Changing it moves
+# every icon to another character: anything that shows one by name or
+# placeholder follows, and a character somebody pasted somewhere does not.
+# https://resourcepack.ai/docs/rp-engine/icons
+glyphs:
+  first: "E000"
 
 # HUD overlays.
 overlays:
