@@ -244,8 +244,8 @@ if (marker == ivec4(12,34,56,255)) {
                 vec3(r02, r12, r22)
             );
             // sz = slotTextureSize = baked 1-block placeholder edge (corners 0->1).
-            float slotSize = distance(subgroupQuadBroadcast(Pos, 0),
-                                      subgroupQuadBroadcast(Pos, 1));
+            float slotSize = distance(rpaiQuadRead(Pos, 0),
+                                      rpaiQuadRead(Pos, 1));
             // Rotate the GUI display about guiPivot, supplied by the export dialog
             // (GUI Pivot X/Y/Z, BB units -> blocks in the decoded frame). This lets
             // the user dial the exact pivot to match BB's model-centre rotation
@@ -263,7 +263,7 @@ if (marker == ivec4(12,34,56,255)) {
             // for the atlas pass):
             //   translate(slotCenter) * scale(sz,-sz,sz) * display.gui * translate(-0.5)
             // with sz = slotTextureSize = 16*guiScale. The subgroup anchor (corner 2,
-            // read at line `Pos = subgroupQuadBroadcast(Pos,2)+posoffset`) is the baked
+            // read at line `Pos = rpaiQuadRead(Pos,2)+posoffset`) is the baked
             // placeholder corner 2, so it ALREADY carries translate(slotCenter) and
             // scale(sz,-sz,sz). We only owe the per-vertex offset from that anchor.
             //
@@ -302,9 +302,9 @@ if (marker == ivec4(12,34,56,255)) {
             // at scale 1, so each baked edge length IS display.scale on that axis. Apply
             // scale in model space then the orthonormal rotation. Translation still rides
             // the baked anchor (corner 2); the hand pose still rides gl_Position's ModelView.
-            vec3 hp0 = subgroupQuadBroadcast(Pos, 0);
-            vec3 hex = hp0 - subgroupQuadBroadcast(Pos, 1);
-            vec3 hey = hp0 - subgroupQuadBroadcast(Pos, 3);
+            vec3 hp0 = rpaiQuadRead(Pos, 0);
+            vec3 hex = hp0 - rpaiQuadRead(Pos, 1);
+            vec3 hey = hp0 - rpaiQuadRead(Pos, 3);
             float hsx = length(hex), hsy = length(hey);
             vec3 hux = normalize(hex);
             vec3 huy = normalize(hey - dot(hey, hux) * hux);
@@ -325,7 +325,7 @@ if (marker == ivec4(12,34,56,255)) {
             // firstperson matches the same vanilla model exactly, rotations included;
             // an extra -0.5 fold sat every hand slot half a block low).
             ivec4 hflags = ivec4(texelFetch(Sampler0, topleft + ivec2(5,1), 0) * 255.0 + 0.5);
-            float humid = (subgroupQuadBroadcast(UV0.x, 0) + subgroupQuadBroadcast(UV0.x, 2))
+            float humid = (rpaiQuadRead(UV0.x, 0) + rpaiQuadRead(UV0.x, 2))
                           * 0.5 * float(atlasSize.x);
             float handsz = min(hsx, hsy);
             if (hflags.b == 1) {
@@ -350,9 +350,9 @@ if (marker == ivec4(12,34,56,255)) {
             // reached the model at all — and the centre re-anchor below must
             // rotate/scale with the display to match vanilla.
             //normal estimated rotation calculation from The Der Discohund
-            vec3 vPos0 = subgroupQuadBroadcast(Pos, 0);
-            vec3 vPos1 = subgroupQuadBroadcast(Pos, 1);
-            vec3 vPos2 = subgroupQuadBroadcast(Pos, 3);
+            vec3 vPos0 = rpaiQuadRead(Pos, 0);
+            vec3 vPos1 = rpaiQuadRead(Pos, 1);
+            vec3 vPos2 = rpaiQuadRead(Pos, 3);
             // Baked carrier edges carry display ROTATION *and* SCALE (MC 26.1.2 bakes
             // display into the vertices). The 1-block placeholder edge is 1.0 in block
             // units at scale 1, so each baked edge length IS display.scale on that axis.
@@ -379,7 +379,7 @@ if (marker == ivec4(12,34,56,255)) {
             // pixels: ids 1..4 at row-1 x=0..3, ids 5..8 AFTER the atlas bands.
             // Legacy exports (no v2 flag at x=5.b) keep the old 0.65-mid rule.
             ivec4 vflags = ivec4(texelFetch(Sampler0, topleft + ivec2(5,1), 0) * 255.0 + 0.5);
-            float umid = (subgroupQuadBroadcast(UV0.x, 0) + subgroupQuadBroadcast(UV0.x, 2))
+            float umid = (rpaiQuadRead(UV0.x, 0) + rpaiQuadRead(UV0.x, 2))
                          * 0.5 * float(atlasSize.x);
             float mfrac = fract(umid);
             int slotid = (vflags.b == 1)
@@ -402,7 +402,12 @@ if (marker == ivec4(12,34,56,255)) {
     }
 #endif
     //final pos and uv
-    Pos = subgroupQuadBroadcast(Pos, 2) + posoffset;
+    Pos = rpaiQuadRead(Pos, 2) + posoffset;
+#ifdef RPAI_NO_LANE_READ
+    // This driver cannot read the quad's other corners (objmc_tools.glsl):
+    // drop the vertex rather than draw it at its own corner.
+    Pos = vec3(uintBitsToFloat(0x7fc00000u));
+#endif
     //per-corner jitter so faces with identical uv begin/end still render
     vec2 uvjit = vec2(onepixel.x*0.0001*corner, onepixel.y*0.0001*((corner+1)%4));
     //texCoord*size is the per-frame uv (in pixels) inside one frame region.
@@ -437,7 +442,7 @@ if (marker == ivec4(12,34,56,255)) {
             // per-vertex row: a face mapped exactly onto one frame has corners ON
             // both band edges, and a per-vertex test tears the quad (some corners
             // step to the next frame, others stay) — smeared UVs on animated faces.
-            float vmid = (subgroupQuadBroadcast(texCoord.y, 0) + subgroupQuadBroadcast(texCoord.y, 2))
+            float vmid = (rpaiQuadRead(texCoord.y, 0) + rpaiQuadRead(texCoord.y, 2))
                          * 0.5 * float(size.y);
             float dy = 0.0, dy2 = 0.0;
             bool inBand = false;
@@ -510,7 +515,7 @@ if (marker == ivec4(12,34,56,255)) {
 
     // ---- A3: anchor (subgroupQuadBroadcast Pos[2]) only ----
     // RANGE_HINT = 32. Decode: (byte/255)*64 - 32.
-    // vec3 dbg_anchor = subgroupQuadBroadcast(Pos - posoffset, 2);
+    // vec3 dbg_anchor = rpaiQuadRead(Pos - posoffset, 2);
     // OC_DBG_COLOR(vec4(
     //     clamp((dbg_anchor.x + 32.0) / 64.0, 0.0, 1.0),
     //     clamp((dbg_anchor.y + 32.0) / 64.0, 0.0, 1.0),
@@ -828,7 +833,7 @@ if (isCustom == 0) {
                     ivec4 am4 = ivec4(texelFetch(Sampler0, ao + ivec2(4,1), 0)*255.0+0.5);
                     float aft = max(float(am4.r*65536 + am4.g*256 + am4.b), 1.0);
                     float atexTime = GameTime * 24000.0;
-                    float avmid = (subgroupQuadBroadcast(auv.y, 0) + subgroupQuadBroadcast(auv.y, 2))
+                    float avmid = (rpaiQuadRead(auv.y, 0) + rpaiQuadRead(auv.y, 2))
                                   * 0.5 * float(as.y);
                     float ady = 0.0, ady2 = 0.0;
                     bool aInBand = false;

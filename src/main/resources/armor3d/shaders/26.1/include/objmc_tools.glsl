@@ -3,6 +3,36 @@
 
 #define PI 3.1415926535897932
 
+// Reading another corner of this vertex's quad. obj³ calls
+// subgroupQuadBroadcast for it, which not every driver has in a VERTEX shader
+// (Mesa's llvmpipe has quad operations in fragment and compute shaders only),
+// and a call to a function the driver lacks fails the compile, which fails
+// the client's whole resource reload, every pack with it. So the read is the
+// best of these the driver has, all three the same answer (a quad is the four
+// lanes from a multiple of four):
+//   quad     subgroupQuadBroadcast(v, k)
+//   shuffle  subgroupShuffle(v, base + k): one read, the lane need not be constant
+//   ballot   subgroupBroadcast of every lane, keeping base + k (the 26.3 port's
+//            way): up to 64 reads, since the lane there must be a constant
+// With none of them the decode cannot see the rest of its face, so
+// RPAI_NO_LANE_READ drops every encoded vertex instead (NaN, as an unreadable
+// quad already is): the pack loads and the 3D armour is not drawn.
+#if defined(GL_KHR_shader_subgroup_quad)
+#define rpaiQuadRead(v, k) subgroupQuadBroadcast(v, k)
+#elif defined(GL_KHR_shader_subgroup_shuffle)
+#define rpaiQuadRead(v, k) subgroupShuffle(v, (gl_SubgroupInvocationID & ~3u) + uint(k))
+#elif defined(GL_KHR_shader_subgroup_ballot)
+#define RPAI_LANE(T, K) if (K < gl_SubgroupSize) { T x = subgroupBroadcast(v, K); if (from == K) got = x; }
+#define RPAI_LANE_READ(T) T rpaiLaneRead(T v, uint from) { T got = v; RPAI_LANE(T, 0u) RPAI_LANE(T, 1u) RPAI_LANE(T, 2u) RPAI_LANE(T, 3u) RPAI_LANE(T, 4u) RPAI_LANE(T, 5u) RPAI_LANE(T, 6u) RPAI_LANE(T, 7u) RPAI_LANE(T, 8u) RPAI_LANE(T, 9u) RPAI_LANE(T, 10u) RPAI_LANE(T, 11u) RPAI_LANE(T, 12u) RPAI_LANE(T, 13u) RPAI_LANE(T, 14u) RPAI_LANE(T, 15u) RPAI_LANE(T, 16u) RPAI_LANE(T, 17u) RPAI_LANE(T, 18u) RPAI_LANE(T, 19u) RPAI_LANE(T, 20u) RPAI_LANE(T, 21u) RPAI_LANE(T, 22u) RPAI_LANE(T, 23u) RPAI_LANE(T, 24u) RPAI_LANE(T, 25u) RPAI_LANE(T, 26u) RPAI_LANE(T, 27u) RPAI_LANE(T, 28u) RPAI_LANE(T, 29u) RPAI_LANE(T, 30u) RPAI_LANE(T, 31u) RPAI_LANE(T, 32u) RPAI_LANE(T, 33u) RPAI_LANE(T, 34u) RPAI_LANE(T, 35u) RPAI_LANE(T, 36u) RPAI_LANE(T, 37u) RPAI_LANE(T, 38u) RPAI_LANE(T, 39u) RPAI_LANE(T, 40u) RPAI_LANE(T, 41u) RPAI_LANE(T, 42u) RPAI_LANE(T, 43u) RPAI_LANE(T, 44u) RPAI_LANE(T, 45u) RPAI_LANE(T, 46u) RPAI_LANE(T, 47u) RPAI_LANE(T, 48u) RPAI_LANE(T, 49u) RPAI_LANE(T, 50u) RPAI_LANE(T, 51u) RPAI_LANE(T, 52u) RPAI_LANE(T, 53u) RPAI_LANE(T, 54u) RPAI_LANE(T, 55u) RPAI_LANE(T, 56u) RPAI_LANE(T, 57u) RPAI_LANE(T, 58u) RPAI_LANE(T, 59u) RPAI_LANE(T, 60u) RPAI_LANE(T, 61u) RPAI_LANE(T, 62u) RPAI_LANE(T, 63u) return got; }
+RPAI_LANE_READ(float)
+RPAI_LANE_READ(vec2)
+RPAI_LANE_READ(vec3)
+#define rpaiQuadRead(v, k) rpaiLaneRead(v, (gl_SubgroupInvocationID & ~3u) + uint(k))
+#else
+#define RPAI_NO_LANE_READ
+#define rpaiQuadRead(v, k) (v)
+#endif
+
 ivec4 getmeta(ivec2 topleft, int offset) {
     return ivec4(texelFetch(Sampler0, topleft + ivec2(offset,0), 0) * 255.0 + 0.5);
 }
@@ -144,11 +174,16 @@ bool oc_quad_order(vec3 p[4], vec2 t[4], out vec3 c[4], out vec2 u[4]) {
     return length(c[0] + c[2] - c[1] - c[3]) <= size * 2e-3 + 1e-5;
 }
 bool oc_gather_quad(vec3 pos, vec2 uv, out vec3 c[4], out vec2 u[4]) {
+#ifdef RPAI_NO_LANE_READ
+    // No way to see the rest of the face: the caller drops this vertex.
+    for (int k = 0; k < 4; k++) { c[k] = pos; u[k] = uv; }
+    return false;
+#else
     vec3 p[4]; vec2 t[4];
-    p[0] = subgroupQuadBroadcast(pos, 0); p[1] = subgroupQuadBroadcast(pos, 1);
-    p[2] = subgroupQuadBroadcast(pos, 2); p[3] = subgroupQuadBroadcast(pos, 3);
-    t[0] = subgroupQuadBroadcast(uv, 0);  t[1] = subgroupQuadBroadcast(uv, 1);
-    t[2] = subgroupQuadBroadcast(uv, 2);  t[3] = subgroupQuadBroadcast(uv, 3);
+    p[0] = rpaiQuadRead(pos, 0); p[1] = rpaiQuadRead(pos, 1);
+    p[2] = rpaiQuadRead(pos, 2); p[3] = rpaiQuadRead(pos, 3);
+    t[0] = rpaiQuadRead(uv, 0);  t[1] = rpaiQuadRead(uv, 1);
+    t[2] = rpaiQuadRead(uv, 2);  t[3] = rpaiQuadRead(uv, 3);
     bool ok = oc_quad_order(p, t, c, u);
 #ifdef GL_KHR_shader_subgroup_shuffle
     // Every lane shuffles, whether or not it needs to: a lane that skipped
@@ -178,4 +213,5 @@ bool oc_gather_quad(vec3 pos, vec2 uv, out vec3 c[4], out vec2 u[4]) {
     }
 #endif
     return ok;
+#endif
 }

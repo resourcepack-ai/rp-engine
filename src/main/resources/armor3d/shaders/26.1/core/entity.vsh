@@ -2,6 +2,7 @@
 #extension GL_KHR_shader_subgroup_quad: enable
 #extension GL_KHR_shader_subgroup_basic: enable
 #extension GL_KHR_shader_subgroup_shuffle: enable
+#extension GL_KHR_shader_subgroup_ballot: enable
 
 // 26.2 validates shader-declared uniforms against the pipeline: variants with
 // NO_CARDINAL_LIGHTING (energy_swirl, eyes, ...) do not provide the Lighting
