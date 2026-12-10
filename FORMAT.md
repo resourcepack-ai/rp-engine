@@ -3262,9 +3262,12 @@ never renumbered, so adding a pack cannot disturb one already placed.
 
 **Vanilla note blocks are hijacked.** On a server with note-block-based custom
 blocks, the pack has repainted every state, so a plain note block still looks
-right but a custom one does not play a note. `mushroom_stem` has none of this
-— nothing in vanilla ever changes one — which makes it the better base for
-anything that does not need the bigger pool.
+right but a custom one does not play a note. A plain note block still works:
+right-click tunes it, a left-click or redstone plays it, and the plugin keeps
+its note for it, because the tuned states are the ones your blocks live in. One
+tuned BEFORE the server had custom blocks is whatever block now owns that note.
+`mushroom_stem` has none of this — nothing in vanilla ever changes one — which
+makes it the better base for anything that does not need the bigger pool.
 
 **A placed model is still the right answer for furniture.** It has no pool, no
 limit, no mapping to lose, and any shape you like. A custom block is for the

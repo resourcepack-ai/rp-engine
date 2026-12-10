@@ -353,6 +353,11 @@ public final class BlockStates {
         return Map.copyOf(mapFor(base));
     }
 
+    /** Whether a base has ever had a state given out, which is for good. */
+    public boolean used(BlockInfo.Base base) {
+        return !mapFor(base).isEmpty();
+    }
+
     /** How many are left. */
     public int remaining(BlockInfo.Base base) {
         return capacity(base) - mapFor(base).size();

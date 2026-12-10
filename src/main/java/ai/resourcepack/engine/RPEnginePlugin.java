@@ -931,6 +931,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // Waxed copper of a kind a shaped block took over stays the builder's.
         getServer().getPluginManager().registerEvents(
                 new ai.resourcepack.engine.core.block.VanillaCopper(this, items, blocks), this);
+        // And a real note block stays one, beside the custom blocks made of them.
+        getServer().getPluginManager().registerEvents(
+                new ai.resourcepack.engine.core.block.VanillaNoteBlocks(this, blocks, blockStates), this);
         // Crops and saplings: blocks with grow:, remembered in their chunks.
         blockGrowth = new ai.resourcepack.engine.core.block.BlockGrowth(this, blocks);
         getServer().getPluginManager().registerEvents(blockGrowth, this);
