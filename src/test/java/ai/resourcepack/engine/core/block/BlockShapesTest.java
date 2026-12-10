@@ -225,14 +225,24 @@ class BlockShapesTest {
                 built.diagnostics().toString());
         Map<String, String> zip = read(built);
 
-        JsonObject noteBlock = JsonParser.parseString(zip.get("assets/minecraft/blockstates/note_block.json"))
-                .getAsJsonObject().getAsJsonObject("variants");
+        // By note and powered flag, never by instrument: a part that does not
+        // name one covers a mob head's and copper's, which a variants map
+        // would have had to list.
+        com.google.gson.JsonArray noteBlock = JsonParser.parseString(
+                zip.get("assets/minecraft/blockstates/note_block.json")).getAsJsonObject().getAsJsonArray("multipart");
+        assertEquals(50, noteBlock.size(), "every note, powered and not");
+        assertFalse(zip.get("assets/minecraft/blockstates/note_block.json").contains("instrument"));
         int kilnEast = states.existing(BlockDefinitions.parse(report).blocks().get(id("mypack:kiln")), "facing=east")
                 .orElseThrow();
-        JsonObject east = noteBlock.getAsJsonObject("instrument=harp," + BlockStates.identityOf(
-                BlockInfo.Base.NOTE_BLOCK, kilnEast));
+        JsonObject part = noteBlock.get(kilnEast).getAsJsonObject();
+        assertEquals(String.valueOf(kilnEast % 25), part.getAsJsonObject("when").get("note").getAsString());
+        assertEquals(String.valueOf(kilnEast >= 25), part.getAsJsonObject("when").get("powered").getAsString());
+        JsonObject east = part.getAsJsonObject("apply");
         assertEquals("mypack:block/kiln", east.get("model").getAsString());
         assertEquals(90, east.get("y").getAsInt());
+        // The one state left to the game is still the game's own note block.
+        assertEquals("minecraft:block/note_block", noteBlock.get(0).getAsJsonObject()
+                .getAsJsonObject("apply").get("model").getAsString());
         // An unturned block is written exactly as it always was.
         assertTrue(zip.get("assets/minecraft/blockstates/note_block.json")
                 .contains("{ \"model\": \"minecraft:block/note_block\" }"));

@@ -30,7 +30,8 @@ import java.util.Optional;
  * player placing an ordinary note block would see nothing at all. So the
  * unallocated ones are pointed at vanilla's own model, which is also what makes
  * a plain note block still look like a note block on a server with custom
- * blocks.
+ * blocks. A note block's are listed by note and powered flag alone, as a
+ * multipart, so that whatever instrument the game gives it is covered.
  *
  * <p>A mushroom stem is the exception: vanilla draws it as a multipart, one
  * single-faced model per side, and {@code block/mushroom_stem} is that ONE
@@ -295,8 +296,43 @@ public final class BlockAssets implements PackContributor {
                 state.contains("south=true"), state.contains("west=true"));
     }
 
+    /**
+     * A note block's states, by note and powered flag and never by instrument.
+     *
+     * <p>A multipart rather than a variants map, because a variants map has to
+     * spell every instrument out and the game keeps adding them: a mob head on
+     * top gives seven, and copper underneath gives four more on 26.3. One that
+     * is not listed has no model, so a custom block stood on copper drew as
+     * the missing-model cube, and so did every ordinary note block there. A
+     * part that does not mention the instrument matches all of them, on every
+     * version, including the ones not written yet.
+     */
+    private static byte[] noteBlockStates(Map<String, String> variants) {
+        BlockInfo.Base base = BlockInfo.Base.NOTE_BLOCK;
+        String vanilla = variant(baseModel(base), 0, 0, false);
+        StringBuilder json = new StringBuilder("{\n  \"multipart\": [\n");
+        int count = BlockStates.capacity(base) + 1;
+        for (int number = 0; number < count; number++) {
+            String drawn = variants.get(BlockStates.statesFor(base, number).get(0));
+            String[] identity = BlockStates.identityOf(base, number).split(",");
+            json.append("    { \"when\": { ");
+            for (int i = 0; i < identity.length; i++) {
+                String[] pair = identity[i].split("=");
+                json.append(i == 0 ? "" : ", ").append('"').append(pair[0]).append("\": \"")
+                        .append(pair[1]).append('"');
+            }
+            json.append(" }, \"apply\": ").append(drawn == null ? vanilla : drawn).append(" }");
+            json.append(number == count - 1 ? "\n" : ",\n");
+        }
+        json.append("  ]\n}\n");
+        return json.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
     /** Every state of a base, ours pointed at our models and the rest at vanilla's. */
     private static byte[] blockstates(BlockInfo.Base base, Map<String, String> variants, Contribution into) {
+        if (base == BlockInfo.Base.NOTE_BLOCK) {
+            return noteBlockStates(variants);
+        }
         // Written exactly as before blocks could turn - { "model": "..." } -
         // so a pack with no turned blocks builds the same bytes it always did.
         String vanilla = variant(baseModel(base), 0, 0, false);
