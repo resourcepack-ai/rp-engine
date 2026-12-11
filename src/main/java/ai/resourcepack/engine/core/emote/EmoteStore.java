@@ -560,6 +560,12 @@ public final class EmoteStore {
      * in a pack of their own (see {@link RigAssets#self}). The next
      * {@link #setNativeRigs} replaces it with the same rig from the build.
      */
+    public void addProfileRig(String key) {
+        if (key != null) {
+            addNativeRig(key, ProfileRigs.rigOf(key));
+        }
+    }
+
     public void addNativeRig(String key, PlayerRig rig) {
         if (key != null && rig != null && rig.item != null) {
             nativePlayers.put(key.toLowerCase(Locale.ROOT), rig);

@@ -2189,11 +2189,14 @@ public final class EmoteDirector implements Listener {
                 continue;
             }
             final int index = i;
-            ItemStack item = boneItem(EmoteStore.boneItemId(rig, bone.key, variant, jointed));
+            final String boneId = EmoteStore.boneItemId(rig, bone.key, variant, jointed);
+            ItemStack item = boneItem(boneId);
             final boolean carried = session.stance();
             ItemDisplay display = ai.resourcepack.engine.core.version.Spawning.spawn(base.getWorld(), base, ItemDisplay.class, d -> {
                 d.setItemStack(item);
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                // A bone drawn from its player's own skin is a head, standing off by its part's step.
+                ProfileRigs.dress(d, item, boneId);
                 // Never chunk-saved: an emote is a moment, and a rig that
                 // outlived the server going down would be litter nobody can
                 // remove — unlike a placed model, which is meant to persist.
@@ -4286,7 +4289,7 @@ public final class EmoteDirector implements Listener {
             m.scale(PLAYER_SCALE);
             m.mul(RigMath.toItemDisplaySpace(animation));
 
-            Transformation next = RigMath.toTransformation(m);
+            Transformation next = ProfileRigs.shifted(display, RigMath.toTransformation(m));
             if (next.equals(display.getTransformation())) continue;
             // Toggling re-arms the client's interpolation; an unchanged delay
             // value is deduplicated out of the packet and playback then steps

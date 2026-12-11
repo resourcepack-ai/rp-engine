@@ -41,6 +41,9 @@ final class NativeRigItems {
     }
 
     static ItemStack item(String modelId) {
+        if (ProfileRigs.enabled() && ProfileRigs.known(RigBaker.keyOf(modelId))) {
+            return profileItem(modelId);
+        }
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
@@ -49,6 +52,50 @@ final class NativeRigItems {
             data.setStrings(List.of(RigBaker.keyOf(modelId)));
             meta.setCustomModelDataComponent(data);
             item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /**
+     * A bone of a rig drawn from its player's own skin: a player head carrying
+     * their profile, so the client fetches the skin itself, wearing the bone's
+     * shared definition. The cape is the exception: a cape is not on a skin
+     * sheet, so it stays paper, choosing its design's texture by id. See
+     * {@link ProfileRigs}.
+     */
+    private static ItemStack profileItem(String modelId) {
+        String key = RigBaker.keyOf(modelId);
+        NamespacedKey model = new NamespacedKey(RigBaker.NAMESPACE, RigBaker.definitionFor(modelId));
+        if (ProfileRigs.part(RigBaker.suffixOf(modelId)) < 0) {
+            ItemStack item = new ItemStack(Material.PAPER);
+            ItemMeta meta = item.getItemMeta();
+            if (meta != null) {
+                meta.setItemModel(model);
+                CustomModelDataComponent data = meta.getCustomModelDataComponent();
+                data.setStrings(List.of(ProfileRigs.capeOf(key)));
+                meta.setCustomModelDataComponent(data);
+                item.setItemMeta(meta);
+            }
+            return item;
+        }
+        ItemStack item = new ItemStack(Material.PLAYER_HEAD);
+        ItemMeta meta = item.getItemMeta();
+        if (meta instanceof org.bukkit.inventory.meta.SkullMeta) {
+            org.bukkit.inventory.meta.SkullMeta skull = (org.bukkit.inventory.meta.SkullMeta) meta;
+            String url = ProfileRigs.skinUrl(key);
+            if (url != null) {
+                try {
+                    org.bukkit.profile.PlayerProfile profile = org.bukkit.Bukkit.createPlayerProfile(ProfileRigs.uuidOf(key), "rig");
+                    profile.getTextures().setSkin(java.net.URI.create(url).toURL(), ProfileRigs.slim(key)
+                            ? org.bukkit.profile.PlayerTextures.SkinModel.SLIM
+                            : org.bukkit.profile.PlayerTextures.SkinModel.CLASSIC);
+                    skull.setOwnerProfile(profile);
+                } catch (java.io.IOException | RuntimeException ignored) {
+                    // No profile is the default skin, which is what a rig nobody could be found for wears.
+                }
+            }
+            skull.setItemModel(model);
+            item.setItemMeta(skull);
         }
         return item;
     }

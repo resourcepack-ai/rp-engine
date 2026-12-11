@@ -811,6 +811,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             offerOwnRig(player);
             rebakeSoon();
         });
+        // A rig drawn from the player's own skin exists the moment their profile is read.
+        skinCache.onSeen(player -> {
+            if (ai.resourcepack.engine.core.emote.ProfileRigs.enabled()) {
+                emoteStore.addProfileRig(SkinCache.keyOf(player.getUniqueId()));
+            }
+        });
         // A pushed screen's player heads are drawn from the same kept skins.
         overlays.faces(skinCache::face);
         // What a pushed pack holds that a command can name. Loaded here rather
@@ -1792,6 +1798,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
     /** {@code emotes.bake-on-join}. See {@link #rebakeSoon}. */
     private volatile boolean bakeOnJoin = true;
+    private boolean warnedRigSkins;
 
     /** When the last rebuild for a new skin ran, epoch milliseconds. See {@link #rebakeSoon}. */
     private long lastRebake = Long.MIN_VALUE / 2;
@@ -1959,10 +1966,29 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * Bakes every kept skin into rigs and hands them to the emote store, on
      * any server new enough to name an item model; see RigAssets.
      */
+    /**
+     * Whether a player's emote rig is a copy of their skin in the pack, which
+     * a client only has once it has loaded a pack built after they joined.
+     * False when rigs are drawn from each player's own skin
+     * ({@code emotes.rig-skins: player}): then everybody's rig is there for
+     * everybody from the moment they join, and nothing waits on a pack.
+     */
+    public boolean rigSkinsInPack() {
+        return !ai.resourcepack.engine.core.emote.ProfileRigs.enabled();
+    }
+
     private RigAssets bakeRigs() {
-        RigAssets rigAssets = RigAssets.bake(skinCache,
-                getConfig().getBoolean("emotes.rigs", true)
-                        && compatibility.has(ai.resourcepack.engine.api.Feature.BAKED_EMOTE_RIGS));
+        boolean rigsOn = getConfig().getBoolean("emotes.rigs", true)
+                && compatibility.has(ai.resourcepack.engine.api.Feature.BAKED_EMOTE_RIGS);
+        boolean fromPlayers = "player".equalsIgnoreCase(getConfig().getString("emotes.rig-skins", "pack"));
+        boolean drawable = ai.resourcepack.engine.core.emote.ProfileRigs.supports(compatibility.packFormat());
+        if (rigsOn && fromPlayers && !drawable && !warnedRigSkins) {
+            warnedRigSkins = true;
+            getLogger().warning("emotes.rig-skins is 'player', but this Minecraft version has no shader to draw "
+                    + "rigs from players' own skins yet (26.1 and 26.2 do). Rigs are baked into the pack instead.");
+        }
+        ai.resourcepack.engine.core.emote.ProfileRigs.enable(rigsOn && fromPlayers && drawable);
+        RigAssets rigAssets = RigAssets.bake(skinCache, rigsOn);
         emoteStore.setNativeRigs(rigAssets.players());
         currentRigs = rigAssets;
         // Somebody whose own rig pack was keeping them company until now
@@ -3962,6 +3988,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         announcePresence(joined, true);
         if (skin == SkinCache.Noticed.FETCHING && currentRigs != null && currentRigs.count() > 0
                 && !currentRigs.has(SkinCache.keyOf(joined.getUniqueId()))
+                && rigSkinsInPack()
                 && delivery.stacks() && !bedrock.isBedrock(joined.getUniqueId())) {
             Tasks.onLater(this, joined, () -> releasePacks(joined), JOIN_SKIN_WAIT_TICKS);
         } else {

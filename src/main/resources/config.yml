@@ -360,6 +360,23 @@ emotes:
   # rigs work as before.
   rigs: true
 
+  # Where a rig's skin comes from.
+  #
+  #   pack    A copy of each player's skin is baked into the rigs pack. Works
+  #           everywhere, but a newcomer's rig is only seen by a client that
+  #           has loaded a pack built after they joined.
+  #   player  Each bone is a player head carrying the player's own profile, so
+  #           the client fetches the skin itself, as it does for the player.
+  #           Nothing about any player is in the pack: a newcomer's rig is
+  #           there for everybody at once, and nobody reloads anything.
+  #
+  # 'player' draws the rig with a core shader, so it is for 26.1 and 26.2
+  # (anywhere else it falls back to 'pack' and says so), a client running a
+  # shader mod's own shaders draws the bones as heads, and a skin has to be
+  # one Mojang's texture host serves. Capes stay pack textures, one per
+  # design rather than per player.
+  rig-skins: pack
+
   # Which of those players get a rig: the ones seen in the last rig-days days,
   # newest first, at most rig-players of them. Everybody else wears the
   # default until they come back, which bakes theirs again. Every rig is about

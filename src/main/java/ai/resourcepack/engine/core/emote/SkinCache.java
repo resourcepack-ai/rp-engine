@@ -86,6 +86,7 @@ public final class SkinCache {
      * whose. See {@link #tellIfUnbaked}.
      */
     private volatile java.util.function.Consumer<Player> onNewSkin = player -> { };
+    private volatile java.util.function.Consumer<Player> onSeen = player -> { };
 
     public SkinCache(Plugin plugin) {
         this.plugin = plugin;
@@ -100,6 +101,11 @@ public final class SkinCache {
      * a whole pack rebuild and the decision to spend that belongs to the
      * plugin, not to the thing that fetches PNGs.
      */
+    /** Called for every joining player whose profile names a skin, before anything is fetched. */
+    public void onSeen(java.util.function.Consumer<Player> action) {
+        this.onSeen = action == null ? player -> { } : action;
+    }
+
     public void onNewSkin(java.util.function.Consumer<Player> action) {
         this.onNewSkin = action == null ? player -> { } : action;
     }
@@ -154,6 +160,9 @@ public final class SkinCache {
         }
 
         String key = keyOf(player.getUniqueId());
+        // Where the skin is, for a rig the client draws from it: known the moment they join.
+        ProfileRigs.learn(key, url, variant, capeUrl);
+        onSeen.accept(player);
         Path png = folder.resolve(key + ".png");
         Path capePng = folder.resolve(key + "_cape.png");
         Path meta = folder.resolve(key + ".txt");
@@ -210,6 +219,11 @@ public final class SkinCache {
     /** @return whether they were unbaked, and so told about */
     private boolean tellIfUnbaked(Player player, String key) {
         if (baked.contains(key)) {
+            return false;
+        }
+        // A rig drawn from the player's own skin has nothing to wait for, unless
+        // they came in a cape design the pack has never held.
+        if (ProfileRigs.enabled() && ProfileRigs.ready(key)) {
             return false;
         }
         // The rebuild is asked for on EVERY arrival of an unbaked skin, not
@@ -353,9 +367,14 @@ public final class SkinCache {
             String variant = RigGeometry.WIDE;
             Path meta = folder.resolve(key + ".txt");
             if (Files.isRegularFile(meta)) {
-                String first = Files.readString(meta, StandardCharsets.UTF_8).split("\n", 2)[0].trim();
-                if (RigGeometry.SLIM.equals(first)) {
+                String[] lines = Files.readString(meta, StandardCharsets.UTF_8).split("\n", -1);
+                if (RigGeometry.SLIM.equals(lines[0].trim())) {
                     variant = RigGeometry.SLIM;
+                }
+                // Kept from their last visit: where their skin and cape are served, for a rig
+                // the client draws from them. A pinned skin is nobody's profile and is baked.
+                if (lines.length > 1 && !Files.isRegularFile(folder.resolve(key + ".pin"))) {
+                    ProfileRigs.learn(key, lines[1].trim(), variant, lines.length > 2 ? lines[2].trim() : "");
                 }
             }
             return new RigBaker.Skin(key, png, variant, cape);

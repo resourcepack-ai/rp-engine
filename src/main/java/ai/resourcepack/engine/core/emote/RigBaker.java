@@ -129,6 +129,9 @@ final class RigBaker {
      * definition per bone for all of them - see {@link #definitions}.
      */
     static Baked bake(List<Skin> skins) {
+        if (ProfileRigs.enabled()) {
+            return ProfileRigs.bake(skins);
+        }
         Baked out = new Baked();
         for (Skin skin : skins) {
             Part part = part(skin);

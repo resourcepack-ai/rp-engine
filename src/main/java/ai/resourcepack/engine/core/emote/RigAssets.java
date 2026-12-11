@@ -62,6 +62,13 @@ public final class RigAssets implements PackContributor {
         for (Map.Entry<String, byte[]> file : baked.files.entrySet()) {
             into.add(file.getKey(), file.getValue());
         }
+        // Rigs drawn from players' own skins need the entity shader that draws them.
+        for (ProfileRigs.Range range : ProfileRigs.ranges()) {
+            for (Map.Entry<String, byte[]> file : ProfileRigs.shaderFiles(range).entrySet()) {
+                into.add(file.getKey(), file.getValue());
+            }
+            into.overlay(range.directory(), range.minFormat(), range.maxFormat());
+        }
     }
 
     /** Every file the bake produced: the sheets, the bone models and the shared definitions. */
@@ -88,7 +95,17 @@ public final class RigAssets implements PackContributor {
         if (baked.files.isEmpty()) {
             return null;
         }
-        return write(baked.files, BUNDLE, file, packFormat, description);
+        Map<String, byte[]> files = new java.util.LinkedHashMap<>(baked.files);
+        com.google.gson.JsonArray overlays = new com.google.gson.JsonArray();
+        for (ProfileRigs.Range range : ProfileRigs.ranges()) {
+            files.putAll(ProfileRigs.shaderFiles(range));
+            com.google.gson.JsonObject overlay = new com.google.gson.JsonObject();
+            overlay.addProperty("directory", range.directory());
+            overlay.addProperty("min_format", range.minFormat());
+            overlay.addProperty("max_format", range.maxFormat());
+            overlays.add(overlay);
+        }
+        return write(files, BUNDLE, file, packFormat, description, overlays);
     }
 
     /**
@@ -97,13 +114,18 @@ public final class RigAssets implements PackContributor {
      */
     public static BuiltPack write(Map<String, byte[]> files, String bundle, Path file, int packFormat,
                                   String description) throws IOException {
+        return write(files, bundle, file, packFormat, description, new com.google.gson.JsonArray());
+    }
+
+    private static BuiltPack write(Map<String, byte[]> files, String bundle, Path file, int packFormat,
+                                   String description, com.google.gson.JsonArray overlays) throws IOException {
         DeterministicZip zip = new DeterministicZip();
         for (Map.Entry<String, byte[]> entry : files.entrySet()) {
             zip.add(entry.getKey(), entry.getValue());
         }
         // The bundle's rule (PackBuilder), so a newer client reads it without a
         // parse warning.
-        zip.add("pack.mcmeta", PackBuilder.packMeta(packFormat, description, new com.google.gson.JsonArray())
+        zip.add("pack.mcmeta", PackBuilder.packMeta(packFormat, description, overlays)
                 .getBytes(StandardCharsets.UTF_8));
         Path parent = file.toAbsolutePath().getParent();
         if (parent != null) {
@@ -133,7 +155,8 @@ public final class RigAssets implements PackContributor {
             return null;
         }
         String key = SkinCache.keyOf(player);
-        if (has(key)) {
+        // Somebody whose rig the client draws from their own skin needs no pack of their own.
+        if (has(key) || (ProfileRigs.enabled() && ProfileRigs.known(key))) {
             return null;
         }
         RigBaker.Part part = RigBaker.part(skins.skin(player));

@@ -291,10 +291,12 @@ public final class PuppetRuntime implements Puppets, Listener {
             Location base = base(feet);
             for (int i = 0; i < bones.size(); i++) {
                 EmoteStore.Bone bone = bones.get(i);
-                ItemStack item = EmoteDirector.boneItem(EmoteStore.boneItemId(rig, bone.key, variant, jointed));
+                String boneId = EmoteStore.boneItemId(rig, bone.key, variant, jointed);
+                ItemStack item = EmoteDirector.boneItem(boneId);
                 parts.add(spawnDisplay(base, ItemDisplay.class, d -> {
                     d.setItemStack(item);
                     d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                    ProfileRigs.dress(d, item, boneId);
                 }));
             }
             name(o.name());
@@ -702,7 +704,7 @@ public final class PuppetRuntime implements Puppets, Listener {
         }
 
         private void apply(ItemDisplay display, Matrix4f m, int interpolation) {
-            Transformation next = RigMath.toTransformation(m);
+            Transformation next = ProfileRigs.shifted(display, RigMath.toTransformation(m));
             if (next.equals(display.getTransformation())) {
                 return;
             }
