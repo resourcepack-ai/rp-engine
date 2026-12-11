@@ -370,11 +370,19 @@ emotes:
   #           Nothing about any player is in the pack: a newcomer's rig is
   #           there for everybody at once, and nobody reloads anything.
   #
-  # 'player' draws the rig with a core shader, so it is for 26.1 and 26.2
-  # (anywhere else it falls back to 'pack' and says so), a client running a
-  # shader mod's own shaders draws the bones as heads, and a skin has to be
-  # one Mojang's texture host serves. Capes stay pack textures, one per
-  # design rather than per player.
+  # 'player' draws the rig with a core shader, so:
+  #   - it is for a 26.1, 26.2 or 26.3 server (anywhere else it falls back to
+  #     'pack' and says so), and EVERY client has to be on one of those too.
+  #     With ViaVersion letting other versions in, block them or stay on
+  #     'pack': a client outside them does not see the rigs at all.
+  #   - a client running a shader mod's own shaders (Iris, OptiFine) does not
+  #     draw them either.
+  #   - a skin has to be one Mojang's texture host serves; any other is baked
+  #     as before.
+  #   - the outer skin layer (hats, jackets) sits a fraction of a pixel closer
+  #     to the body than a baked rig's.
+  # Capes stay pack textures, one per design rather than per player, so a
+  # cape design this server has never seen appears after the next rebuild.
   rig-skins: pack
 
   # Which of those players get a rig: the ones seen in the last rig-days days,

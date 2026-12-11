@@ -1700,6 +1700,12 @@ rather than `ContentLoadEvent`; the bundle stays byte-identical and clients
 keep it cached. Anywhere else the rigs are inside the bundle and `reloadRigs()`
 is `reload()`.
 
+On a server with `emotes.rig-skins: player` none of that is needed: a rig is
+drawn from the player's own skin, which every client fetches itself, so a
+newcomer's rig is there for everybody at once. `engine.rigSkinsInPack()`
+answers `false` there; check it before calling `reloadRigs()`, which would
+reload every client for nothing.
+
 ## Threading
 
 Reads that ask what the server **holds** — `ids`, `info`, the whole of

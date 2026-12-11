@@ -234,6 +234,12 @@ public final class SkinCache {
         if (!told.add(player.getUniqueId())) {
             return true;
         }
+        if (ProfileRigs.enabled() && ProfileRigs.known(key)) {
+            // Their rig is drawn from their own skin already; only the cape is the pack's.
+            log.info(player.getName() + " wears a cape design the rigs pack has not held before. Their rig "
+                    + "shows it to everybody who is sent a pack after the next rebuild; until then it has no cape.");
+            return true;
+        }
         log.info(player.getName() + "'s skin is kept for their emote rig. They see it straight away; "
                 + "everybody else does once a rebuild has run and their client has the new pack.");
         return true;

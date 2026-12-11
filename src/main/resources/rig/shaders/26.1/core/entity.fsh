@@ -80,17 +80,17 @@ int rig_map(out vec2 uv) {
     vec2 at = (px - vec2(cell) * 8.0) / 8.0;
 
     int limb = 0;
-    int half = 0; // 0 the whole limb, 1 its upper half, 2 its lower half
+    int cut = 0; // 0 the whole limb, 1 its upper half, 2 its lower half
     float w = 4.0;
     if (rigPart == 1) {
         w = 8.0;
     } else if (rigPart <= 5) {
         limb = 3 + (rigPart - 2) % 2;
-        half = 1 + (rigPart - 2) / 2;
+        cut = 1 + (rigPart - 2) / 2;
     } else if (rigPart <= 13) {
         int q = rigPart - 6;
         limb = 1 + q % 2;
-        half = 1 + (q / 2) % 2;
+        cut = 1 + (q / 2) % 2;
         if (q >= 4) w = 3.0;
     } else if (rigPart <= 15) {
         limb = 3 + (rigPart - 14);
@@ -105,8 +105,8 @@ int rig_map(out vec2 uv) {
     const float h = 12.0;
     const float d = 4.0;
     vec2 o = rigOrigins[limb * 2 + layer];
-    float r0 = half == 2 ? 6.0 : 0.0;
-    float r1 = half == 1 ? 6.0 : h;
+    float r0 = cut == 2 ? 6.0 : 0.0;
+    float r1 = cut == 1 ? 6.0 : h;
     vec4 rect; // x, y, width, height on the sheet
     if (face == 0) {
         // The top of a lower half is a cut, not the limb's top: the row of

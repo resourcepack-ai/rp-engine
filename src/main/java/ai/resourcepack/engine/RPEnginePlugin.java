@@ -1985,7 +1985,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         if (rigsOn && fromPlayers && !drawable && !warnedRigSkins) {
             warnedRigSkins = true;
             getLogger().warning("emotes.rig-skins is 'player', but this Minecraft version has no shader to draw "
-                    + "rigs from players' own skins yet (26.1 and 26.2 do). Rigs are baked into the pack instead.");
+                    + "rigs from players' own skins yet (26.1 to 26.3 do). Rigs are baked into the pack instead.");
         }
         ai.resourcepack.engine.core.emote.ProfileRigs.enable(rigsOn && fromPlayers && drawable);
         RigAssets rigAssets = RigAssets.bake(skinCache, rigsOn);

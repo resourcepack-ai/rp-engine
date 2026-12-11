@@ -76,7 +76,8 @@ public final class ProfileRigs {
      * range is only here once it has been looked at.
      */
     static final List<Range> RANGES = List.of(
-            new Range("rpengine_rig_26_1", 84, 88, "26.1", "26.1"));
+            new Range("rpengine_rig_26_1", 84, 88, "26.1", "26.1"),
+            new Range("rpengine_rig_26_3", 97, 97, "26.3", "26.3"));
 
     private static final List<String> SHADER_FILES = List.of("core/entity.fsh", "core/entity.vsh");
     private static final List<String> ARMOUR_INCLUDES = List.of(
