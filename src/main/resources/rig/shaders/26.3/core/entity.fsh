@@ -74,14 +74,21 @@ const vec2[] rigOrigins = vec2[](
 // whole legs; 16-17 the whole wide arms, 18-19 the whole slim ones; 20 the
 // head.
 // 1 is mapped, 0 is not a rig bone, -1 is a rig pixel with nothing to draw.
-int rig_map(out vec2 uv) {
+// under is the inner layer's pixel behind a pixel of an outer layer, or
+// negative where there is none.
+int rig_map(out vec2 uv, out vec2 under) {
     uv = texCoord;
+    under = vec2(-1.0);
     if (rigPart == 0) return 0;
     // A baked bone has no inside: the game draws a head from both sides, and
     // a wearer in first person would look at the back of their own face.
     if (!gl_FrontFacing) return -1;
     // The head is drawn as the head it is.
-    if (rigPart == 20) return 0;
+    if (rigPart == 20) {
+        // The hat is the right half of the head's strip, the face the left.
+        if (texCoord.x >= 0.5 && texCoord.y < 0.25) under = texCoord - vec2(0.5, 0.0);
+        return 0;
+    }
 
     vec2 px = rigHeadUV * 64.0;
     int layer = px.x >= 32.0 ? 1 : 0;
@@ -139,6 +146,7 @@ int rig_map(out vec2 uv) {
         rect = vec4(x, o.y + d + r0, across, r1 - r0);
     }
     uv = (rect.xy + at * rect.zw) / 64.0;
+    if (layer == 1) under = uv - (o - rigOrigins[limb * 2]) / 64.0;
     return 1;
 }
 
@@ -188,11 +196,22 @@ void main() {
     // rpai-rig: a rig bone draws its own part of the skin, and nothing where
     // the skin has nothing (an outer layer is mostly empty).
     vec2 rigUV;
-    int rigMapped = rig_map(rigUV);
+    vec2 rigUnder;
+    int rigMapped = rig_map(rigUV, rigUnder);
     if (rigMapped != 0) {
         if (rigMapped < 0) discard;
         color = texture(Sampler0, rigUV);
         if (color.a <= 0.0) discard;
+    }
+    // A partly see-through pixel of an outer layer (the lens of a pair of
+    // glasses) is drawn here over the inner layer's pixel behind it, solid.
+    // Blended by the game it depends on the inner layer being drawn first,
+    // and the game orders a see-through model's faces by how far they are
+    // from the camera: a bone stands thousands of blocks off (its part
+    // number), so the two layers of one face tie and swap from frame to
+    // frame, and the lens drawn first leaves a hole through the head.
+    if (rigUnder.x >= 0.0 && color.a >= 0.1 && color.a < 1.0) {
+        color = vec4(mix(texture(Sampler0, rigUnder).rgb, color.rgb, color.a), 1.0);
     }
 
     #ifdef OIT_ADDITIVE

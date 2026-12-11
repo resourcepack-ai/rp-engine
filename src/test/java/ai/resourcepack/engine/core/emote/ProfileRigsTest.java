@@ -93,6 +93,11 @@ class ProfileRigsTest {
             for (String name : List.of("core/entity.vsh", "core/entity.fsh")) {
                 String source = new String(files.get(shaders + name), StandardCharsets.UTF_8);
                 assertTrue(source.contains("rigPart"), range.directory() + " " + name + " has no rig branch");
+                // A see-through pixel of an outer layer is blended over the inner one here, never by the game:
+                // the game's own order of the two layers is not stable on a bone (holes through a pair of glasses).
+                if (name.endsWith(".fsh")) {
+                    assertTrue(source.contains("rigUnder"), range.directory() + " " + name + " blends outer layers itself");
+                }
                 // The armour's own branch has to still be there: the two features replace the same file.
                 assertTrue(source.contains("objmc"), range.directory() + " " + name + " lost 3D armour");
                 // 26.3 compiles for Vulkan too, where 'half' is a reserved word and one use costs the whole pack.
