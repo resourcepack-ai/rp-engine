@@ -44,6 +44,23 @@ public final class FontAssets implements PackContributor {
     static final int FIRST_SPACE_CODEPOINT = 0xF900;
     static final int SPACE_STEPS = 10;
 
+    /** The version overlay the faster copy of the default font is written in. */
+    static final String FAST_OVERLAY = "rpe_fast_fonts";
+    /** The first resource pack format with version overlays (1.20.2); font references are older. */
+    static final int FAST_MIN_FORMAT = 18;
+    static final int FAST_MAX_FORMAT = 9999;
+
+    private final boolean fast;
+
+    public FontAssets() {
+        this(false);
+    }
+
+    /** @param fast {@code pack.fast-fonts}: also write the default font in the order that loads fast */
+    public FontAssets(boolean fast) {
+        this.fast = fast;
+    }
+
     @Override
     public void contribute(Bundle bundle, LoadReport loaded, Contribution into) {
         List<String> providers = new ArrayList<>();
@@ -126,10 +143,107 @@ public final class FontAssets implements PackContributor {
         }
         into.add(DEFAULT_FONT, ("{\n  \"providers\": [\n" + String.join(",\n", providers)
                 + "\n  ]\n}\n").getBytes(StandardCharsets.UTF_8));
+        if (fast) {
+            List<String> reordered = vanillaFirst(providers);
+            if (reordered != null) {
+                into.overlay(FAST_OVERLAY, FAST_MIN_FORMAT, FAST_MAX_FORMAT);
+                into.add(FAST_OVERLAY + '/' + DEFAULT_FONT, ("{\n  \"providers\": [\n"
+                        + String.join(",\n", reordered) + "\n  ]\n}\n").getBytes(StandardCharsets.UTF_8));
+            }
+        }
 
         if (anyScreen) {
             hideInventoryLabel(bundle, into);
         }
+    }
+
+    /**
+     * The same providers in the order a client loads fast: the game's own
+     * letters in front of every provider that only draws Private Use Area
+     * characters.
+     *
+     * <p>When a pack loads, the game asks the default font's providers about
+     * every character the font has, in order, until one answers, and the font
+     * has the game's own sixty thousand. With our providers first, each of
+     * those is asked of every icon sheet before the game's own provider says
+     * yes: a pack of 1,737 providers spent four and a half seconds of a ten
+     * second load on it. Referencing the game's providers ahead of ours means
+     * an ordinary letter is answered at once and never reaches them; ours are
+     * still the only ones that answer for their own characters, so nothing is
+     * drawn differently.
+     *
+     * <p>What stays in front, in its place: a provider that declares any
+     * character outside the Private Use Area (the negative spaces are one),
+     * one of a kind this cannot read, everything before such a one, and a
+     * provider sharing a character with any of those that came after it, which
+     * it has to keep beating.
+     *
+     * <p>The one thing that changes is another resource pack under this one
+     * that redraws ordinary letters in its own {@code font/default.json}: the
+     * game's letters now come before it. That is why this is an option.
+     *
+     * @return null when nothing would move
+     */
+    static List<String> vanillaFirst(List<String> providers) {
+        int count = providers.size();
+        List<java.util.Set<Integer>> declared = new ArrayList<>(count);
+        boolean[] front = new boolean[count];
+        int lastUnknown = -1;
+        for (int i = 0; i < count; i++) {
+            java.util.Set<Integer> codepoints = new java.util.HashSet<>();
+            boolean known = false;
+            try {
+                com.google.gson.JsonObject provider = com.google.gson.JsonParser.parseString(providers.get(i))
+                        .getAsJsonObject();
+                String type = provider.get("type").getAsString();
+                known = type.equals("bitmap") || type.equals("space");
+                if (known) {
+                    codepointsOf(provider, codepoints);
+                    // A bitmap's empty cells.
+                    codepoints.remove(0);
+                }
+            } catch (RuntimeException ignored) {
+                // Not one this can read: it stays where it is.
+            }
+            declared.add(codepoints);
+            if (!known) {
+                lastUnknown = i;
+            }
+            front[i] = !known || !codepoints.stream().allMatch(FontAssets::privateUse);
+        }
+        for (int i = 0; i <= lastUnknown; i++) {
+            front[i] = true;
+        }
+        java.util.Set<Integer> later = new java.util.HashSet<>();
+        for (int i = count - 1; i >= 0; i--) {
+            if (!front[i] && !java.util.Collections.disjoint(declared.get(i), later)) {
+                front[i] = true;
+            }
+            if (front[i]) {
+                later.addAll(declared.get(i));
+            }
+        }
+        List<String> reordered = new ArrayList<>(count + 3);
+        List<String> behind = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            (front[i] ? reordered : behind).add(providers.get(i));
+        }
+        if (behind.isEmpty()) {
+            return null;
+        }
+        // The game's own default font, as its font/default.json lists it.
+        reordered.add("    {\"type\": \"reference\", \"id\": \"minecraft:include/space\"}");
+        reordered.add("    {\"type\": \"reference\", \"id\": \"minecraft:include/default\", "
+                + "\"filter\": {\"uniform\": false}}");
+        reordered.add("    {\"type\": \"reference\", \"id\": \"minecraft:include/unifont\"}");
+        reordered.addAll(behind);
+        return reordered;
+    }
+
+    private static boolean privateUse(int codepoint) {
+        return codepoint >= 0xE000 && codepoint <= 0xF8FF
+                || codepoint >= 0xF0000 && codepoint <= 0xFFFFD
+                || codepoint >= 0x100000 && codepoint <= 0x10FFFD;
     }
 
     /**

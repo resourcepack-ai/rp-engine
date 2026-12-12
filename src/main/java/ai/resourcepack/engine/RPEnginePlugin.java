@@ -3141,7 +3141,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 getConfig().getString("pack.description", "RP Engine"))
                 .with(itemAssets)
                 .with(new SoundAssets())
-                .with(new FontAssets())
+                .with(new FontAssets(getConfig().getBoolean("pack.fast-fonts", false)))
                 .with(new BlockAssets(blockStates))
                 .merging(merging.packs());
         if (!rigsApart) {

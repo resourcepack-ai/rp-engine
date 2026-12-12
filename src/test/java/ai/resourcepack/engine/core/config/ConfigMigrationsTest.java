@@ -253,4 +253,16 @@ class ConfigMigrationsTest {
         String noPack = "config-version: 6\nhost:\n  mode: upload\n";
         assertFalse(yaml(ConfigMigrations.migrate(noPack).text()).getBoolean("pack.packsquash.enabled", true));
     }
+
+    @Test
+    void fastFontsIsAddedOffUnderPack() throws Exception {
+        YamlConfiguration after = yaml(ConfigMigrations.migrate(resource("/config-migrations/0.2.12.yml")).text());
+        assertTrue(after.isSet("pack.fast-fonts"));
+        assertFalse(after.getBoolean("pack.fast-fonts"));
+        YamlConfiguration kept = yaml(ConfigMigrations.migrate(
+                "config-version: 12\npack:\n  fast-fonts: true\n").text());
+        assertTrue(kept.getBoolean("pack.fast-fonts"));
+        YamlConfiguration none = yaml(ConfigMigrations.migrate("config-version: 12\nhost:\n  mode: none\n").text());
+        assertFalse(none.getBoolean("pack.fast-fonts", true));
+    }
 }

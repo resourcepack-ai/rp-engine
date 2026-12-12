@@ -78,7 +78,10 @@ public final class ConfigMigrations {
                     ConfigMigrations::bedrockExport),
             new Migration(12, "added glyphs.first, which moves icons out of the characters Bedrock draws its own"
                     + " buttons with",
-                    ConfigMigrations::glyphs)
+                    ConfigMigrations::glyphs),
+            new Migration(13, "added pack.fast-fonts, which orders the default font so a pack with many icons"
+                    + " loads faster on clients",
+                    ConfigMigrations::fastFonts)
     );
 
     /** The version a fully migrated file says it is at. */
@@ -534,6 +537,33 @@ public final class ConfigMigrations {
                 "");
         return (text.endsWith("\n") || text.isEmpty() ? text : text + "\n") + section;
     }
+
+    /** 13: {@code pack.fast-fonts}, off, first under {@code pack:}. */
+    static String fastFonts(String text, YamlConfiguration parsed) {
+        if (parsed.contains("pack.fast-fonts")) {
+            return text;
+        }
+        String block = String.join("\n", FAST_FONTS);
+        Matcher pack = Pattern.compile("(?m)^pack:[ \t]*(#[^\n]*)?$").matcher(text);
+        if (!pack.find()) {
+            String section = "\npack:\n" + indent(block, "  ") + "\n";
+            return text.endsWith("\n") || text.isEmpty() ? text + section.substring(1) : text + section;
+        }
+        String indent = childIndent(text, pack.end());
+        String rest = text.startsWith("\n", pack.end()) ? text.substring(pack.end() + 1) : text.substring(pack.end());
+        return text.substring(0, pack.end()) + "\n" + indent(block, indent) + "\n\n" + rest;
+    }
+
+    private static final String[] FAST_FONTS = {
+            "# Make the pack load faster on players' clients when it has many icons, HUDs",
+            "# or screens: the game's own letters are put in front of them in the default",
+            "# font, so the game stops asking every icon about every letter it has. On a",
+            "# pack with a thousand icons that is seconds off every join, and nothing of",
+            "# yours is drawn differently. Off by default because of one case: a second",
+            "# resource pack, under this one, that redraws ordinary letters in its own",
+            "# font/default.json loses them to the game's. Minecraft 1.20.2 and newer;",
+            "# older clients read the font as before.",
+            "fast-fonts: false"};
 
     /** The indentation of the first key under the section whose line ends at {@code from}. */
     private static String childIndent(String text, int from) {
