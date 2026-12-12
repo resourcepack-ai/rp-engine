@@ -653,6 +653,15 @@ public final class DialogsImpl implements Dialogs {
      * first.
      */
     void remember(Player viewer, Shown shown, boolean followed) {
+        Entry replaced = followed ? null : lastShown.get(viewer);
+        rememberOnly(viewer, shown, followed);
+        // Opened afresh over a different dialog: that one has left the screen.
+        if (replaced != null && !replaced.shown().id().equals(shown.id())) {
+            closed(viewer, replaced, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason.REPLACED, shown.id());
+        }
+    }
+
+    private void rememberOnly(Player viewer, Shown shown, boolean followed) {
         Set<String> gates = new LinkedHashSet<>();
         if (followed) {
             Entry before = currentEntry(viewer);
@@ -732,7 +741,52 @@ public final class DialogsImpl implements Dialogs {
     private void forget(Player viewer, Entry entry) {
         if (lastShown.remove(viewer, entry)) {
             slots.forget(viewer);
+            closed(viewer, entry, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason.BUTTON, null);
         }
+    }
+
+    /**
+     * {@code DialogCloseEvent} for a dialog that has left the screen, when the
+     * engine still had it as the player's; after it has gone, so nothing is
+     * waiting on a listener.
+     */
+    private void closed(Player viewer, Entry entry, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason reason, ContentId next) {
+        if (entry == null || viewer == null || plugin == null
+                || ai.resourcepack.engine.api.event.DialogCloseEvent.getHandlerList().getRegisteredListeners().length == 0) {
+            return;
+        }
+        Shown shown = entry.shown();
+        Map<String, String> settings = new LinkedHashMap<>();
+        DialogVariables store = variables;
+        if (store != null) {
+            info(viewer, shown.id()).ifPresent(info -> {
+                for (String name : info.variables().keySet()) {
+                    store.get(viewer, name).ifPresent(value -> settings.put(name, value));
+                }
+            });
+        }
+        Bukkit.getPluginManager().callEvent(new ai.resourcepack.engine.api.event.DialogCloseEvent(
+                viewer, shown.id(), shown.values(), settings, reason, next));
+    }
+
+    /** Tells {@link #quit} who left. Public, so every server's event executor can call it. */
+    public static final class QuitWatch implements org.bukkit.event.Listener {
+        private final DialogsImpl dialogs;
+
+        QuitWatch(DialogsImpl dialogs) {
+            this.dialogs = dialogs;
+        }
+
+        @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+        public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+            dialogs.quit(event.getPlayer());
+        }
+    }
+
+    /** A player left: the dialog they had, if any, has gone with them. */
+    public void quit(Player viewer) {
+        Entry entry = viewer == null ? null : lastShown.remove(viewer);
+        closed(viewer, entry, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason.QUIT, null);
     }
 
     /**
@@ -762,7 +816,7 @@ public final class DialogsImpl implements Dialogs {
      * answers by setting no screen at all.
      */
     private void closeAnswered(Player viewer, boolean waiting) {
-        close(viewer);
+        close(viewer, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason.BUTTON);
         if (waiting) {
             try {
                 viewer.closeInventory();
@@ -1074,6 +1128,8 @@ public final class DialogsImpl implements Dialogs {
             return !event.isCancelled();
         });
         this.slots = made;
+        // A player who leaves takes their dialog with them: DialogCloseEvent's QUIT.
+        Bukkit.getPluginManager().registerEvents(new QuitWatch(this), plugin);
         // Dialogs that name a command are opened with it — only where they can open.
         this.commands = supported ? new DialogCommands(plugin, this) : null;
         if (supported) {
@@ -1164,11 +1220,19 @@ public final class DialogsImpl implements Dialogs {
 
     @Override
     public void close(Player viewer) {
+        close(viewer, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason.PLUGIN);
+    }
+
+    /** Closes the player's dialog, and says why to {@code DialogCloseEvent}. */
+    public void close(Player viewer, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason reason) {
         slots.forget(viewer);
         // Closed by the server, so nothing in it can be clicked any more.
-        if (viewer != null) {
-            lastShown.remove(viewer);
-        }
+        Entry entry = viewer == null ? null : lastShown.remove(viewer);
+        clearScreen(viewer);
+        closed(viewer, entry, reason, null);
+    }
+
+    private void clearScreen(Player viewer) {
         if (!supported || viewer == null || !viewer.isOnline()) {
             return;
         }

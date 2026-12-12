@@ -258,6 +258,20 @@ public final class InterfaceCommands implements Area {
                     : "No dialog has a setting called " + name + " that can be " + value + ".");
             return true;
         }
+        // A player's own click: a plugin may refuse it, and then the dialog is
+        // drawn again as it was, moving the control the client already moved back.
+        if (own && ai.resourcepack.engine.api.event.DialogSettingChangeEvent.getHandlerList().getRegisteredListeners().length > 0) {
+            String old = impl.variables().get(target, name).orElse(null);
+            if (!value.equals(old)) {
+                ai.resourcepack.engine.api.event.DialogSettingChangeEvent event = new ai.resourcepack.engine.api.event.DialogSettingChangeEvent(
+                        target, impl.lastShown(target).map(ai.resourcepack.engine.core.dialog.DialogsImpl.Shown::id).orElse(null), name, old, value);
+                org.bukkit.Bukkit.getPluginManager().callEvent(event);
+                if (event.isCancelled()) {
+                    impl.reopen(target);
+                    return true;
+                }
+            }
+        }
         if (!impl.variables().set(target, name, value)) {
             Reply.to(sender, "That setting could not be saved: " + target.getName() + " has as many as a player can keep.");
             return true;
@@ -376,7 +390,8 @@ public final class InterfaceCommands implements Area {
             return true;
         }
         if (args[1].equalsIgnoreCase("close")) {
-            impl.close(player);
+            // A Studio dialog's Close, which Escape presses too.
+            impl.close(player, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason.EXIT);
             return true;
         }
         java.util.Optional<ContentId> parsed = ContentId.parse(args[1].toLowerCase(Locale.ROOT));
