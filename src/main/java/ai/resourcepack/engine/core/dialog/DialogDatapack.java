@@ -309,7 +309,10 @@ public final class DialogDatapack {
                         + problem + "). A dialog in that folder the game cannot read stops the server starting.");
             }
         }
-        Path root = DataPackFolder.of(worlds.get(0), PACK);
+        // Absolute and normalized: DataPackFolder may answer .\world\..., and a file
+        // named here must equal the same file found by walking the folder, or the
+        // tidy-up below takes every page just written for one that is gone.
+        Path root = DataPackFolder.of(worlds.get(0), PACK).toAbsolutePath().normalize();
         Path data = root.resolve("data");
         boolean changed;
         try {
