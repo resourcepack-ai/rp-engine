@@ -104,6 +104,7 @@ public final class PackFormats {
         ranges.add(range(McVersion.of(26, 1), McVersion.of(26, 1), 84, "26.1"));
         ranges.add(range(McVersion.of(26, 2), McVersion.of(26, 2), 88, "26.2"));
         ranges.add(range(McVersion.of(26, 3), McVersion.of(26, 3), 97, "26.3"));
+        ranges.add(range(McVersion.of(26, 4), McVersion.of(26, 4, 1), 104, "26.4 - 26.4.1"));
         return ranges;
     }
 

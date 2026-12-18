@@ -2006,7 +2006,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         if (rigsOn && fromPlayers && !drawable && !warnedRigSkins) {
             warnedRigSkins = true;
             getLogger().warning("emotes.rig-skins is 'player', but this Minecraft version has no shader to draw "
-                    + "rigs from players' own skins yet (26.1 to 26.3 do). Rigs are baked into the pack instead.");
+                    + "rigs from players' own skins yet (26.1 to 26.4 do). Rigs are baked into the pack instead.");
         }
         ai.resourcepack.engine.core.emote.ProfileRigs.enable(rigsOn && fromPlayers && drawable);
         RigAssets rigAssets = RigAssets.bake(skinCache, rigsOn);
@@ -2821,12 +2821,18 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             if (getServer().spigot().getConfig().getBoolean("settings.bungeecord", false)) {
                 return true;
             }
-        } catch (RuntimeException ignored) {
-            // No spigot.yml to ask.
+        } catch (RuntimeException | LinkageError ignored) {
+            // No spigot.yml to ask: Paper 26.4 folded it into paper-global.yml
+            // and took Server.Spigot#getConfig away with it.
         }
         java.io.File paper = new java.io.File(getServer().getWorldContainer(), "config/paper-global.yml");
-        return paper.isFile() && org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paper)
-                .getBoolean("proxies.velocity.enabled", false);
+        if (!paper.isFile()) {
+            return false;
+        }
+        org.bukkit.configuration.file.YamlConfiguration global =
+                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paper);
+        return global.getBoolean("proxies.velocity.enabled", false)
+                || global.getBoolean("proxies.bungee-cord.enabled", false);
     }
 
     /**

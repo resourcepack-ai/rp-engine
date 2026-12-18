@@ -192,5 +192,9 @@ class CompatibilityTest {
         assertEquals("1.21.9", Compatibility.releaseOf("1.21.9-pre2"));
         assertEquals(McVersion.of(26, 3), McVersion.parse(Compatibility.releaseOf("26.3.build.12-stable")).orElseThrow());
         assertTrue(PackFormats.forVersion(McVersion.of(26, 3)).isPresent(), "no pack format covers 26.3");
+        // Paper 26.4.1's own words, read off a real server.
+        assertEquals("26.4.1", Compatibility.releaseOf("26.4.1.build.74-alpha"));
+        assertEquals(104, PackFormats.forVersion(McVersion.of(26, 4)).orElseThrow());
+        assertEquals(104, PackFormats.forVersion(McVersion.of(26, 4, 1)).orElseThrow());
     }
 }

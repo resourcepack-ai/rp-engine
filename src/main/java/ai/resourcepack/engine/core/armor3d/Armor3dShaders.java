@@ -44,10 +44,13 @@ final class Armor3dShaders {
      * 26.1 - 26.2: obj³'s own target, where the technique was proven in game.
      * 26.3: the same decode in 26.3's entity shader, which is compiled for
      * Vulkan (every varying at a location) and draws translucency with OIT.
+     * 26.4 - 26.4.1: 26.3's port with fog applied before the OIT accumulation,
+     * as 26.4's own entity.fsh does.
      */
     static final List<Range> RANGES = List.of(
             new Range("rpai_armor3d_26_1", 84, 88, 775, 776, "26.1"),
-            new Range("rpai_armor3d_26_3", 97, 97, 777, 777, "26.3"));
+            new Range("rpai_armor3d_26_3", 97, 97, 777, 777, "26.3"),
+            new Range("rpai_armor3d_26_4", 104, 104, 778, 779, "26.4"));
 
     /** The files of every port, relative to {@code assets/minecraft/shaders/}. */
     private static final List<String> PORT_FILES = List.of(

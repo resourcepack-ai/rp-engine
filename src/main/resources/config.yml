@@ -381,7 +381,7 @@ emotes:
   #           there for everybody at once, and nobody reloads anything.
   #
   # 'player' draws the rig with a core shader, so:
-  #   - it is for a 26.1, 26.2 or 26.3 server (anywhere else it falls back to
+  #   - it is for a 26.1, 26.2, 26.3 or 26.4 server (anywhere else it falls back to
   #     'pack' and says so), and EVERY client has to be on one of those too.
   #     With ViaVersion letting other versions in, block them or stay on
   #     'pack': a client outside them does not see the rigs at all.
