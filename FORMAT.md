@@ -423,6 +423,59 @@ or not, or of shimmer needs a fresh stack. Recipe results are made when the
 content folder loads, so one wears a Tooltip from a pack that arrives later
 (a published pack, fetched after start) from the next `/rp reload`.
 
+### Values that change: placeholders
+
+A Tooltip's words can hold placeholders, written in Studio as a name between
+braces: `Damage: {damage}`, `Level {level} Sword`, `{charges}/5`. Those words
+are not part of the picture. The game draws them over it as text, in the
+Tooltip's font, size and colors, and **each stack says its own**, so an item a
+player upgrades shows its new numbers.
+
+```yaml
+legend_blade:
+  material: DIAMOND_SWORD
+  tooltip: legendary
+  tooltip-values:            # what a fresh stack of this item says
+    damage: "10"
+    level: "1"
+    owner: nobody
+```
+
+A placeholder shows the first of these that exists:
+
+1. the value set on that stack, by `/rp tooltip` or a plugin
+   (`Items.withTooltipValues`, see API.md);
+2. the item's `tooltip-values:`;
+3. the value typed beside the placeholder in Studio's Tooltip editor;
+4. the placeholder as written, `{damage}`.
+
+`/rp tooltip <name> <value...>` sets one on the item you hold, `/rp tooltip
+<name>` alone takes it off again, and `/rp tooltip` lists what the held item
+says. `/rp tooltip for <player> <name> [value...]` does the same for the item
+somebody else holds, and is the form the console, a command block or another
+plugin's command runs: `rp tooltip for Steve damage 14`. Permissions
+`rpengine.tooltip` and `rpengine.tooltip.others`, both op by default.
+
+A choice picks words by value: `{tier?epic:Epic|rare:Rare|Common}` writes Epic
+when `tier` is `epic`, Rare when it is `rare`, and the last entry otherwise.
+
+- A name is letters, digits and underscores. A value is plain text: formatting
+  codes in it are dropped (the color is the Tooltip's), a character Minecraft's
+  default font lacks is drawn as `?`, and a value too long for its line is cut
+  short with an ellipsis so it never runs out of the picture.
+- The values belong to the **item**, not to whoever looks at it, so a
+  PlaceholderAPI placeholder is not filled in here.
+- The line a placeholder sits on is laid out in Studio around the value typed
+  there, so type one of a typical length. Words do not re-wrap in game.
+- Bars and gems are part of the picture and do not follow a value.
+- Stacks keep their values when the server restarts and when the Tooltip is
+  redrawn. A stack is rewritten when a value is set, not when the pack
+  changes: after adding a placeholder to a Tooltip, set a value or give a
+  fresh one.
+
+Needs RP Engine 0.3.11 or newer, and a pack synced, published or exported
+after Studio gained placeholders.
+
 ## WorldGuard
 
 Two region flags, if WorldGuard is installed:

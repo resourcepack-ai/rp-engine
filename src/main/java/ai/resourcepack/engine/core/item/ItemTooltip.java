@@ -3,9 +3,14 @@ package ai.resourcepack.engine.core.item;
 import ai.resourcepack.engine.api.ContentId;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -18,6 +23,17 @@ import java.util.regex.Pattern;
  * picture, a tooltip style naming an empty box, and the lines the game would
  * add under it hidden. Studio works all of that out and sends it; nothing here
  * measures anything.
+ *
+ * <h2>Words that are filled in</h2>
+ *
+ * A tooltip's words may hold a placeholder, {@code {damage}}. Those words are
+ * not in the picture: the game draws them as text over it, in a font that is
+ * its own letters, so each ITEM can say something different ({@link #live}).
+ * Studio sends them as lines of text components, and every one that holds a
+ * placeholder says how many pixels its value may take; {@link TooltipFill}
+ * fills them as the stack is made. Each run of words is followed by the same
+ * words in a font of negative spaces, filled alike, so a line advances the
+ * same whatever its values say and the box stays the picture's.
  *
  * <p>Needs Minecraft 1.21.5 (the hidden lines and the component syntax below);
  * the version check is the caller's ({@code Feature.ITEM_TOOLTIPS}).
@@ -35,6 +51,28 @@ public final class ItemTooltip {
     static final int MAX_EMPTY_LINES = 100;
     /** The line is a tile or two and a space glyph or two; anything long is not one. */
     static final int MAX_TEXT = 16;
+    /** Bounds on a stranger's live lines: far past any tooltip Studio draws. */
+    static final int MAX_PARTS = 256;
+    static final int MAX_PART_TEXT = 1024;
+    static final int MAX_ROOM = 4096;
+    static final int MAX_VALUES = 64;
+
+    /**
+     * One text component of a live line.
+     *
+     * @param color       {@code #rrggbb}, or null for a part that draws nothing
+     * @param flat        no drop shadow
+     * @param room        how many pixels each value in it may take, or -1 when it holds none
+     * @param scale       1, or 2 when its letters are twice the size
+     * @param measureBold whether a value is measured bold (its twin is not drawn bold and still is)
+     */
+    public record Part(String text, String font, String color, boolean bold, boolean flat,
+                       int room, int scale, boolean measureBold) {
+    }
+
+    /** The live components of one lore line; line 0 is the picture's own. */
+    public record Line(int line, List<Part> parts) {
+    }
 
     private final ContentId id;
     private final String name;
@@ -45,9 +83,19 @@ public final class ItemTooltip {
     private final String style;
     private final List<String> hidden;
     private final boolean glint;
+    private final List<Line> live;
+    private final Map<String, String> values;
 
     private ItemTooltip(ContentId id, String name, String font, String text, String color,
                         int emptyLines, String style, List<String> hidden, boolean glint) {
+        this(id, name, font, text, color, emptyLines, style, hidden, glint, List.of(), Map.of());
+    }
+
+    private ItemTooltip(ContentId id, String name, String font, String text, String color,
+                        int emptyLines, String style, List<String> hidden, boolean glint,
+                        List<Line> live, Map<String, String> values) {
+        this.live = live;
+        this.values = values;
         this.id = id;
         this.name = name;
         this.font = font;
@@ -97,8 +145,89 @@ public final class ItemTooltip {
                 color.toLowerCase(Locale.ROOT), lines, style, List.copyOf(kept), glint);
     }
 
+    /**
+     * The same tooltip with its live lines and its own values, as they
+     * arrived. A line or a part that is not one (a line past the box, a font
+     * that is not a resource location, a colour that is not one) takes ALL the
+     * live lines with it, said in {@code problem[0]}: half of a line's parts
+     * would move the rest of it, and the picture alone is at least right.
+     */
+    public ItemTooltip withLive(List<Line> lines, Map<String, String> ownValues, String[] problem) {
+        List<Line> kept = new ArrayList<>();
+        String why = null;
+        Set<Integer> seen = new LinkedHashSet<>();
+        for (Line line : lines == null ? List.<Line>of() : lines) {
+            if (line == null || line.parts() == null || line.parts().isEmpty()) {
+                continue;
+            }
+            if (line.line() < 0 || line.line() > emptyLines || !seen.add(line.line())) {
+                why = "a line of its words is on lore line " + line.line() + ", which it does not have";
+                break;
+            }
+            if (line.parts().size() > MAX_PARTS) {
+                why = "a line of its words has " + line.parts().size() + " parts";
+                break;
+            }
+            List<Part> parts = new ArrayList<>();
+            for (Part part : line.parts()) {
+                if (part == null || part.text() == null || part.text().length() > MAX_PART_TEXT
+                        || part.font() == null || !LOCATION.matcher(part.font()).matches()
+                        || (part.color() != null && !COLOR.matcher(part.color()).matches())) {
+                    why = "one of its words is not a text, a font and a colour";
+                    break;
+                }
+                parts.add(new Part(part.text(), part.font(),
+                        part.color() == null ? null : part.color().toLowerCase(Locale.ROOT), part.bold(), part.flat(),
+                        part.room() < 0 ? -1 : Math.min(MAX_ROOM, part.room()), part.scale() == 2 ? 2 : 1,
+                        part.measureBold()));
+            }
+            if (why != null) {
+                break;
+            }
+            kept.add(new Line(line.line(), List.copyOf(parts)));
+        }
+        if (why != null) {
+            if (problem != null && problem.length > 0) {
+                problem[0] = why;
+            }
+            kept.clear();
+        }
+        kept.sort(java.util.Comparator.comparingInt(Line::line));
+        Map<String, String> own = new LinkedHashMap<>();
+        if (ownValues != null) {
+            for (Map.Entry<String, String> entry : ownValues.entrySet()) {
+                if (own.size() < MAX_VALUES && TooltipFill.isName(entry.getKey()) && entry.getValue() != null) {
+                    own.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        return new ItemTooltip(id, name, font, text, color, emptyLines, style, hidden, glint,
+                List.copyOf(kept), java.util.Collections.unmodifiableMap(own));
+    }
+
     public ContentId id() {
         return id;
+    }
+
+    /** The lines of words the game draws over the picture, lowest lore line first; empty for most tooltips. */
+    public List<Line> live() {
+        return live;
+    }
+
+    /** What each placeholder says on an item with no value of its own, by name. */
+    public Map<String, String> values() {
+        return values;
+    }
+
+    /** Every placeholder its words hold, in the order they appear: what an item can give a value to. */
+    public List<String> placeholders() {
+        Set<String> names = new LinkedHashSet<>();
+        for (Line line : live) {
+            for (Part part : line.parts()) {
+                names.addAll(TooltipFill.names(part.text()));
+            }
+        }
+        return List.copyOf(names);
     }
 
     /** What its author called it. */
@@ -156,19 +285,62 @@ public final class ItemTooltip {
         return keys;
     }
 
+    /** {@link #components(Function)} with the tooltip's own values and no others. */
+    public String components() {
+        return components(name -> Optional.empty());
+    }
+
     /**
      * The components, as they go between the brackets of an item string
      * ({@code paper[...]}, what {@code /give} takes), in 1.21.5's syntax. The
      * same text Studio's give command writes for this tooltip.
+     *
+     * @param lookup an item's own value for a placeholder; one it does not
+     *               answer is the tooltip's own ({@link #values}), and one
+     *               neither answers stays as written
      */
-    public String components() {
+    public String components(Function<String, Optional<String>> lookup) {
+        Function<String, Optional<String>> answered = name -> {
+            Optional<String> own = lookup.apply(name);
+            return own.isPresent() ? own : Optional.ofNullable(values.get(name));
+        };
+        Map<Integer, List<Part>> byLine = new LinkedHashMap<>();
+        for (Line line : live) {
+            byLine.put(line.line(), line.parts());
+        }
         StringBuilder lore = new StringBuilder();
-        lore.append("{text:").append(snbt(text))
-                .append(",font:").append(snbt(font))
-                .append(",color:").append(snbt(color))
-                .append(",italic:false,shadow_color:0}");
-        for (int i = 0; i < emptyLines; i++) {
-            lore.append(",\"\"");
+        List<Part> first = byLine.get(0);
+        if (first == null) {
+            lore.append("{text:").append(snbt(text))
+                    .append(",font:").append(snbt(font))
+                    .append(",color:").append(snbt(color))
+                    .append(",italic:false,shadow_color:0}");
+        } else {
+            // The picture, then the words drawn over it: one line, so the
+            // picture's own component is the first of its parts.
+            lore.append("{text:\"\",italic:false,extra:[{text:").append(snbt(text))
+                    .append(",font:").append(snbt(font))
+                    .append(",color:").append(snbt(color))
+                    .append(",shadow_color:0}");
+            for (Part part : first) {
+                lore.append(',').append(part(part, answered));
+            }
+            lore.append("]}");
+        }
+        for (int i = 1; i <= emptyLines; i++) {
+            List<Part> parts = byLine.get(i);
+            if (parts == null) {
+                lore.append(",\"\"");
+                continue;
+            }
+            lore.append(",{text:\"\",italic:false,extra:[");
+            for (int p = 0; p < parts.size(); p++) {
+                if (p > 0) {
+                    lore.append(',');
+                }
+                lore.append(part(parts.get(p), answered));
+            }
+            lore.append("]}");
         }
         StringBuilder hiddenList = new StringBuilder();
         for (String component : hidden) {
@@ -188,6 +360,27 @@ public final class ItemTooltip {
         return out.toString();
     }
 
+    /** One live part as a text component, its placeholders filled. */
+    private static String part(Part part, Function<String, Optional<String>> lookup) {
+        StringBuilder out = new StringBuilder("{text:").append(snbt(TooltipFill.fill(part, lookup)))
+                .append(",font:").append(snbt(part.font()));
+        if (part.color() != null) {
+            out.append(",color:").append(snbt(part.color()));
+        }
+        if (part.bold()) {
+            out.append(",bold:true");
+        }
+        if (part.flat()) {
+            out.append(",shadow_color:0");
+        }
+        return out.append('}').toString();
+    }
+
+    /** {@link #itemString(String, String, Function)} with the tooltip's own values and no others. */
+    public String itemString(String material, String own) {
+        return itemString(material, own, name -> Optional.empty());
+    }
+
     /**
      * A whole item string: {@code material} (a namespaced item id) with
      * {@code own} components, as {@code ItemMeta#getAsComponentString} wrote
@@ -195,8 +388,10 @@ public final class ItemTooltip {
      * item's own components this tooltip sets is left out (see
      * {@link #replaces}); everything else, its identity included, is kept as
      * written.
+     *
+     * @param lookup the item's own values, see {@link #components(Function)}
      */
-    public String itemString(String material, String own) {
+    public String itemString(String material, String own, Function<String, Optional<String>> lookup) {
         Set<String> replaced = replaces();
         StringBuilder kept = new StringBuilder();
         for (String entry : topLevelEntries(own)) {
@@ -205,7 +400,7 @@ public final class ItemTooltip {
             }
             kept.append(entry).append(',');
         }
-        return material + "[" + kept + components() + "]";
+        return material + "[" + kept + components(lookup) + "]";
     }
 
     /**

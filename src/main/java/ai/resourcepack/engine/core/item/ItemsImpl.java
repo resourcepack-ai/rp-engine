@@ -43,6 +43,10 @@ public final class ItemsImpl implements Items {
     private final NamespacedKey key;
     /** Which part fills each slot, as {@code slot=namespace:id;...}: the record on every era. */
     private final NamespacedKey partsKey;
+    /** The Studio tooltip a stack wears, as {@code studio:<id>}: what lets its values change later. */
+    private final NamespacedKey tooltipKey;
+    /** A stack's OWN values for its tooltip's placeholders ({@code TooltipFill.encode}). */
+    private final NamespacedKey tooltipValuesKey;
     private final ItemModelWiring wiring;
     private final ItemComponents components;
     private final Equipping equipping;
@@ -61,6 +65,8 @@ public final class ItemsImpl implements Items {
         this.plugin = plugin;
         this.key = new NamespacedKey(plugin, "id");
         this.partsKey = new NamespacedKey(plugin, "parts");
+        this.tooltipKey = new NamespacedKey(plugin, "tooltip");
+        this.tooltipValuesKey = new NamespacedKey(plugin, "tooltip-values");
         this.wiring = ItemModelWiring.forEra(compatibility.itemEra(), numbers);
         this.components = ItemComponents.forServer(compatibility);
         this.equipping = Equipping.forServer(compatibility);
@@ -198,10 +204,13 @@ public final class ItemsImpl implements Items {
             stats(meta, item, warner);
         }
 
+        if (tooltip != null) {
+            meta.getPersistentDataContainer().set(tooltipKey, PersistentDataType.STRING, tooltip.id().toString());
+        }
         stack.setItemMeta(meta);
         if (tooltip != null) {
             String[] problem = new String[1];
-            ItemStack worn = tooltipStacks.wear(stack, tooltip, problem);
+            ItemStack worn = tooltipStacks.wear(stack, tooltip, valuesFor(Map.of(), item), problem);
             if (worn != null) {
                 return Optional.of(worn);
             }
@@ -234,7 +243,124 @@ public final class ItemsImpl implements Items {
         if (found == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(tooltipStacks.wear(stack.clone(), found, new String[1]));
+        ItemStack copy = stack.clone();
+        ItemMeta meta = copy.getItemMeta();
+        Map<String, String> own = Map.of();
+        if (meta != null) {
+            // Remembered on the stack, so its values can be changed later; and
+            // any it already had are kept, since it is the same item.
+            own = TooltipFill.decode(meta.getPersistentDataContainer().get(tooltipValuesKey, PersistentDataType.STRING));
+            meta.getPersistentDataContainer().set(tooltipKey, PersistentDataType.STRING, found.id().toString());
+            copy.setItemMeta(meta);
+        }
+        return Optional.ofNullable(tooltipStacks.wear(copy, found,
+                valuesFor(own, idOf(copy).flatMap(this::info).orElse(null)), new String[1]));
+    }
+
+    @Override
+    public Map<String, String> tooltipValues(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta()) {
+            return Map.of();
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) {
+            return Map.of();
+        }
+        return java.util.Collections.unmodifiableMap(
+                TooltipFill.decode(meta.getPersistentDataContainer().get(tooltipValuesKey, PersistentDataType.STRING)));
+    }
+
+    @Override
+    public Optional<ItemStack> withTooltipValues(ItemStack stack, Map<String, String> values) {
+        if (stack == null || stack.getType().isAir() || tooltipStacks == null) {
+            return Optional.empty();
+        }
+        ItemTooltip tooltip = wornTooltip(stack);
+        if (tooltip == null) {
+            return Optional.empty();
+        }
+        ItemStack copy = stack.clone();
+        ItemMeta meta = copy.getItemMeta();
+        if (meta == null) {
+            return Optional.empty();
+        }
+        Map<String, String> own = TooltipFill.decode(meta.getPersistentDataContainer().get(tooltipValuesKey, PersistentDataType.STRING));
+        if (values != null) {
+            for (Map.Entry<String, String> entry : values.entrySet()) {
+                if (!TooltipFill.isName(entry.getKey())) {
+                    continue;
+                }
+                if (entry.getValue() == null) {
+                    own.remove(entry.getKey());
+                } else {
+                    own.put(entry.getKey(), TooltipFill.stored(entry.getValue()));
+                }
+            }
+        }
+        if (own.isEmpty()) {
+            meta.getPersistentDataContainer().remove(tooltipValuesKey);
+        } else {
+            meta.getPersistentDataContainer().set(tooltipValuesKey, PersistentDataType.STRING, TooltipFill.encode(own));
+        }
+        meta.getPersistentDataContainer().set(tooltipKey, PersistentDataType.STRING, tooltip.id().toString());
+        copy.setItemMeta(meta);
+        return Optional.ofNullable(tooltipStacks.wear(copy, tooltip,
+                valuesFor(own, idOf(copy).flatMap(this::info).orElse(null)), new String[1]));
+    }
+
+    /**
+     * The Studio tooltip a stack wears, or null: the one recorded on it when
+     * it was dressed, else the one its item's definition names (a stack made
+     * before tooltips were recorded). Null too when no Studio pack this server
+     * holds has it any more.
+     */
+    public ItemTooltip wornTooltip(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta() || tooltipStacks == null) {
+            return null;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) {
+            return null;
+        }
+        Optional<ContentId> recorded = ContentId.parse(meta.getPersistentDataContainer().get(tooltipKey, PersistentDataType.STRING));
+        ContentId id = recorded.orElseGet(() -> idOf(stack).flatMap(this::info).flatMap(ItemInfo::tooltip).orElse(null));
+        return id == null ? null : tooltips.apply(id);
+    }
+
+    /**
+     * What each placeholder of the tooltip a stack wears shows, and whose value
+     * that is, in the order the tooltip names them: one line each for
+     * {@code /rp tooltip}.
+     */
+    public List<String> describeTooltipValues(ItemStack stack, ItemTooltip tooltip) {
+        Map<String, String> own = tooltipValues(stack);
+        Map<String, String> defined = idOf(stack).flatMap(this::info).map(ItemInfo::tooltipValues).orElse(Map.of());
+        List<String> lines = new ArrayList<>();
+        for (String name : tooltip.placeholders()) {
+            if (own.containsKey(name)) {
+                lines.add(name + " = " + own.get(name));
+            } else if (defined.containsKey(name)) {
+                lines.add(name + " = " + defined.get(name) + " (the item's)");
+            } else if (tooltip.values().containsKey(name)) {
+                lines.add(name + " = " + tooltip.values().get(name) + " (the Tooltip's)");
+            } else {
+                lines.add(name + " (not set)");
+            }
+        }
+        return lines;
+    }
+
+    /**
+     * What a stack says in its tooltip's placeholders: its own value, else the
+     * one its item's definition gives ({@code tooltip-values:}). The tooltip's
+     * own are the last resort, and are the tooltip's to apply.
+     */
+    private static java.util.function.Function<String, Optional<String>> valuesFor(Map<String, String> own, ItemInfo item) {
+        Map<String, String> defined = item == null ? Map.of() : item.tooltipValues();
+        return name -> {
+            String value = own.get(name);
+            return Optional.ofNullable(value != null ? value : defined.get(name));
+        };
     }
 
     private static void nameAndLore(ItemMeta meta, ItemInfo item) {

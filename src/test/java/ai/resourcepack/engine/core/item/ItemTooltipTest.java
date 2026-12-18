@@ -78,6 +78,39 @@ class ItemTooltipTest {
     }
 
     @Test
+    void anItemGivesItsTooltipsPlaceholdersValues() throws IOException {
+        Path pack = content.resolve("mypack");
+        Files.createDirectories(pack.resolve("items"));
+        Files.writeString(pack.resolve("pack.yml"), "name: mine\n", StandardCharsets.UTF_8);
+        Files.writeString(pack.resolve("items/swords.yml"), """
+                sword:
+                  material: IRON_SWORD
+                  tooltip: legendary
+                  tooltip-values: { damage: 12, tier: Epic, speed: 1.6 }
+                odd:
+                  material: STICK
+                  tooltip: legendary
+                  tooltip-values:
+                    "bad name": 3
+                    nested: { a: 1 }
+                    fine: yes please
+                wrong:
+                  material: STICK
+                  tooltip-values: twelve
+                """, StandardCharsets.UTF_8);
+
+        var parsed = ItemDefinitions.parse(
+                new ContentFolderLoader(new ContentRegistryImpl()).load(content, ContentSource.AUTHORED));
+        Map<ContentId, ItemInfo> items = parsed.items();
+        assertEquals(Map.of("damage", "12", "tier", "Epic", "speed", "1.6"),
+                items.get(ContentId.parse("mypack:sword").orElseThrow()).tooltipValues(), "numbers are their words");
+        assertEquals(Map.of("fine", "yes please"), items.get(ContentId.parse("mypack:odd").orElseThrow()).tooltipValues());
+        assertEquals(Map.of(), items.get(ContentId.parse("mypack:wrong").orElseThrow()).tooltipValues());
+        assertEquals(3, parsed.diagnostics().size(), parsed.diagnostics().toString());
+        assertTrue(parsed.diagnostics().stream().anyMatch(d -> d.message().contains("like tooltip-values: { damage: 12 }")));
+    }
+
+    @Test
     void theComponentsAreWhatStudiosGiveCommandWrites() {
         // Studio's give command for the same tooltip, between its brackets:
         // item_name="",lore=[{text:"\ue000\ue003",font:"rpai:tooltip/...",

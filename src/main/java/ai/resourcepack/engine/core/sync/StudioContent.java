@@ -609,6 +609,38 @@ public final class StudioContent {
     }
 
     /**
+     * A tooltip with the words the game draws over its picture and its own
+     * values, when the manifest carries any. Live lines that are not what they
+     * should be are left out whole, with a warning: the picture is still right.
+     */
+    private static ai.resourcepack.engine.core.item.ItemTooltip withLive(
+            ai.resourcepack.engine.core.item.ItemTooltip read, Tooltip tooltip, Logger log) {
+        if ((tooltip.live == null || tooltip.live.isEmpty()) && (tooltip.values == null || tooltip.values.isEmpty())) {
+            return read;
+        }
+        List<ai.resourcepack.engine.core.item.ItemTooltip.Line> lines = new ArrayList<>();
+        for (TooltipLine line : tooltip.live == null ? List.<TooltipLine>of() : tooltip.live) {
+            if (line == null || line.line == null || line.parts == null) {
+                continue;
+            }
+            List<ai.resourcepack.engine.core.item.ItemTooltip.Part> parts = new ArrayList<>();
+            for (TooltipPart part : line.parts) {
+                parts.add(part == null ? null : new ai.resourcepack.engine.core.item.ItemTooltip.Part(part.text, part.font, part.color,
+                        Boolean.TRUE.equals(part.bold), Boolean.TRUE.equals(part.flat),
+                        part.room == null ? -1 : part.room, part.scale == null ? 1 : part.scale,
+                        Boolean.TRUE.equals(part.measureBold)));
+            }
+            lines.add(new ai.resourcepack.engine.core.item.ItemTooltip.Line(line.line, parts));
+        }
+        String[] problem = new String[1];
+        ai.resourcepack.engine.core.item.ItemTooltip out = read.withLive(lines, tooltip.values, problem);
+        if (problem[0] != null && log != null) {
+            log.warning("Pushed Tooltip " + tooltip.id + " is shown without the words that are filled in: " + problem[0] + ".");
+        }
+        return out;
+    }
+
+    /**
      * The pushed Tooltips, keyed by {@code studio:<id>}: what a content folder
      * item names with {@code tooltip:}. The picture is the pack's own font; this
      * is the components that show it, as Studio worked them out.
@@ -1018,7 +1050,7 @@ public final class StudioContent {
                         tooltip.font, tooltip.text, tooltip.color, tooltip.emptyLines, tooltip.style, tooltip.hidden,
                         Boolean.TRUE.equals(tooltip.glint), problem);
                 if (read != null) {
-                    readTooltips.put(id, read);
+                    readTooltips.put(id, withLive(read, tooltip, log));
                 } else if (log != null) {
                     log.warning("Pushed Tooltip " + tooltip.id + " was skipped: " + problem[0] + ".");
                 }
@@ -1829,6 +1861,30 @@ public final class StudioContent {
                 out.style = info.style();
                 out.hidden = new ArrayList<>(info.hidden());
                 out.glint = info.glint() ? Boolean.TRUE : null;
+                if (!info.live().isEmpty()) {
+                    out.live = new ArrayList<>();
+                    for (ai.resourcepack.engine.core.item.ItemTooltip.Line line : info.live()) {
+                        TooltipLine written = new TooltipLine();
+                        written.line = line.line();
+                        written.parts = new ArrayList<>();
+                        for (ai.resourcepack.engine.core.item.ItemTooltip.Part part : line.parts()) {
+                            TooltipPart p = new TooltipPart();
+                            p.text = part.text();
+                            p.font = part.font();
+                            p.color = part.color();
+                            p.bold = part.bold() ? Boolean.TRUE : null;
+                            p.flat = part.flat() ? Boolean.TRUE : null;
+                            p.room = part.room() < 0 ? null : part.room();
+                            p.scale = part.scale() == 2 ? 2 : null;
+                            p.measureBold = part.measureBold() ? Boolean.TRUE : null;
+                            written.parts.add(p);
+                        }
+                        out.live.add(written);
+                    }
+                }
+                if (!info.values().isEmpty()) {
+                    out.values = new LinkedHashMap<>(info.values());
+                }
                 manifest.tooltips.add(out);
             }
         }

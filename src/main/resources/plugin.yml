@@ -10,7 +10,7 @@ softdepend: [Geyser-Spigot, PlaceholderAPI, MythicMobs, WorldGuard, Citizens]
 commands:
   rpengine:
     description: Manage RP Engine content.
-    usage: /<command> <reload|info|bundles|items|item|give|blocks|models|adjust|purge|sounds|sound|music|scoreboard|bossbar|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
+    usage: /<command> <reload|info|bundles|items|item|give|tooltip|blocks|models|adjust|purge|sounds|sound|music|scoreboard|bossbar|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
     aliases: [rpe, rp]
     # No permission on the command itself. Each subcommand checks its
     # own rpengine.<name>; see permissionFor in RPEnginePlugin.
@@ -36,6 +36,7 @@ permissions:
       rpengine.items: true
       rpengine.item: true
       rpengine.give: true
+      rpengine.tooltip: true
       rpengine.models: true
       rpengine.adjust: true
       rpengine.blocks: true
@@ -125,6 +126,7 @@ permissions:
       rpengine.shader.others: true
       rpengine.dialog.others: true
       rpengine.var.others: true
+      rpengine.tooltip.others: true
       rpengine.armor.others: true
       rpengine.cosmetic.others: true
       rpengine.bind.others: true
@@ -158,6 +160,12 @@ permissions:
     default: op
   rpengine.give:
     description: Give yourself a custom item.
+    default: op
+  rpengine.tooltip:
+    description: Change the values in the Studio Tooltip of the item you hold (/rp tooltip).
+    default: op
+  rpengine.tooltip.others:
+    description: Change the values in the Tooltip of an item somebody else holds (/rp tooltip for).
     default: op
   rpengine.blocks:
     description: List the custom blocks, and how many states are left.

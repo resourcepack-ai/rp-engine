@@ -244,6 +244,41 @@ final class StudioWire {
         String style;
         List<String> hidden;
         Boolean glint;
+        /**
+         * Lines of words the game draws over the picture, because they hold a
+         * {@code {name}} that is filled for each item. Absent when there are none.
+         */
+        List<TooltipLine> live;
+        /** Placeholder name to what it says on an item with no value of its own. */
+        Map<String, String> values;
+    }
+
+    /**
+     * One lore line of a tooltip's live words: text components, in order, that
+     * follow the picture's own on line 0 and stand alone on any other.
+     */
+    static final class TooltipLine {
+        Integer line;
+        List<TooltipPart> parts;
+    }
+
+    /**
+     * One text component of a live line. When {@code text} holds a
+     * {@code {name}} it carries {@code room}: the value is kept to characters
+     * the game's own bitmap font draws and cut, ending in an ellipsis, to that
+     * many pixels, measured at {@code scale} and {@code measureBold}. The words
+     * and the part that steps back over them carry the same three, so both are
+     * filled alike.
+     */
+    static final class TooltipPart {
+        String text;
+        String font;
+        String color;
+        Boolean bold;
+        Boolean flat;
+        Integer room;
+        Integer scale;
+        Boolean measureBold;
     }
 
     /**

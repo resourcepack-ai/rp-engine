@@ -105,6 +105,31 @@ hidden; the rest of the stack is kept. Empty below Minecraft 1.21.5, when no
 Studio pack the server holds has that Tooltip, or when the server's item
 parser refuses the result. Main thread only.
 
+### A tooltip's values
+
+```java
+ItemStack sword = player.getInventory().getItemInMainHand();
+engine.items().withTooltipValues(sword, Map.of("damage", "14", "level", "3"))
+        .ifPresent(player.getInventory()::setItemInMainHand);
+```
+
+A Tooltip drawn in Studio with `Damage: {damage}` in its words shows each
+stack's own `damage`. `withTooltipValues` returns a changed copy that says the
+values given: the ones it already carried are kept, and a `null` value takes
+one off again, back to the item's `tooltip-values:` or the value typed in
+Studio. It works on a custom item whose definition names a Tooltip and on any
+stack dressed by `withTooltip`. Empty when the stack wears no Tooltip the
+server still holds, below Minecraft 1.21.5, or when the server's item parser
+refuses the result.
+
+`tooltipValues(stack)` reads back what that stack carries: only the values set
+on it, not the item's or the Tooltip's defaults.
+
+A value is plain text in the Tooltip's own color: formatting codes are dropped,
+a character Minecraft's default font lacks is drawn as `?`, and a value too
+long for its line is cut short with an ellipsis. Main thread only. RP Engine
+0.3.11 or newer.
+
 ## Models
 
 ```java

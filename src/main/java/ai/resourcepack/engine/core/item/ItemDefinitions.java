@@ -125,7 +125,47 @@ public final class ItemDefinitions {
                 .withArmor3d(armor3d(body, origin, where, diagnostics))
                 .withVanillaRecipes(body.bool("vanilla-recipes").orElse(Boolean.FALSE))
                 .withParts(parts(body, definition.id(), origin, diagnostics))
-                .withTooltip(tooltip(body, origin, where, diagnostics)));
+                .withTooltip(tooltip(body, origin, where, diagnostics))
+                .withTooltipValues(tooltipValues(body, origin, where, diagnostics)));
+    }
+
+    /**
+     * {@code tooltip-values:}, what this item says in its tooltip's
+     * placeholders: a map of name to value, where a Tooltip's words hold
+     * {@code {name}}.
+     *
+     * <pre>
+     * legend_blade:
+     *   material: DIAMOND_SWORD
+     *   tooltip: legendary
+     *   tooltip-values: { damage: 12, tier: Epic }
+     * </pre>
+     *
+     * Checked for shape only: which placeholders the Tooltip has is known when
+     * a stack is made, and a value for one it lacks does nothing.
+     */
+    static Map<String, String> tooltipValues(DefinitionNode body, String origin, String where,
+                                             List<Diagnostic> diagnostics) {
+        if (!body.has("tooltip-values")) {
+            return Map.of();
+        }
+        DefinitionNode declared = body.node("tooltip-values").orElse(null);
+        if (declared == null) {
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    "tooltip-values: is a map of placeholder to value, like tooltip-values: { damage: 12 }. It was ignored."));
+            return Map.of();
+        }
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String name : declared.keys()) {
+            Optional<String> value = declared.string(name);
+            if (!TooltipFill.isName(name) || value.isEmpty()) {
+                diagnostics.add(Diagnostic.warning(origin, where, "tooltip-values." + name
+                        + " was ignored: a name is letters, digits and underscores, and its value one line of text."));
+                continue;
+            }
+            out.put(name, value.get());
+        }
+        return out;
     }
 
     /**

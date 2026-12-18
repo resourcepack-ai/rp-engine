@@ -25,9 +25,18 @@ final class TooltipStacks {
      * would not take it, with the reason in {@code problem[0]}.
      */
     ItemStack wear(ItemStack stack, ItemTooltip tooltip, String[] problem) {
+        return wear(stack, tooltip, name -> java.util.Optional.empty(), problem);
+    }
+
+    /**
+     * {@link #wear(ItemStack, ItemTooltip, String[])}, with the stack's own
+     * values for the tooltip's placeholders.
+     */
+    ItemStack wear(ItemStack stack, ItemTooltip tooltip,
+                   java.util.function.Function<String, java.util.Optional<String>> values, String[] problem) {
         ItemMeta meta = stack.getItemMeta();
         String own = meta == null ? "[]" : meta.getAsComponentString();
-        String spec = tooltip.itemString(stack.getType().getKey().toString(), own);
+        String spec = tooltip.itemString(stack.getType().getKey().toString(), own, values);
         try {
             ItemStack out = Bukkit.getItemFactory().createItemStack(spec);
             out.setAmount(stack.getAmount());

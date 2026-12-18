@@ -1,0 +1,691 @@
+{
+ "pack": "fixture",
+ "tooltips": [
+  {
+   "id": "blade",
+   "name": "blade",
+   "font": "rpai:tooltip/49451132/blade",
+   "text": "",
+   "color": "#ffffff",
+   "emptyLines": 23,
+   "style": "rpai:clear",
+   "hidden": [
+    "minecraft:attribute_modifiers",
+    "minecraft:enchantments",
+    "minecraft:stored_enchantments",
+    "minecraft:unbreakable",
+    "minecraft:dyed_color",
+    "minecraft:trim",
+    "minecraft:can_break",
+    "minecraft:can_place_on",
+    "minecraft:potion_contents",
+    "minecraft:jukebox_playable"
+   ],
+   "live": [
+    {
+     "line": 0,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "{name}",
+       "font": "rpai:tooltip_live/w1_d2",
+       "color": "#ffaa00",
+       "bold": true,
+       "room": 157,
+       "measureBold": true
+      },
+      {
+       "text": "{name}",
+       "font": "rpai:tooltip_live/back1b",
+       "room": 157,
+       "measureBold": true
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 1,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "Level {level} Sword",
+       "font": "rpai:tooltip_live/w1_d2",
+       "color": "#9a99ab",
+       "room": 93
+      },
+      {
+       "text": "Level {level} Sword",
+       "font": "rpai:tooltip_live/back1",
+       "room": 93
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 3,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "{damage}",
+       "font": "rpai:tooltip_live/w2_d9",
+       "color": "#ffffff",
+       "room": 202,
+       "scale": 2
+      },
+      {
+       "text": "{damage}",
+       "font": "rpai:tooltip_live/back2",
+       "room": 202,
+       "scale": 2
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "{speed}",
+       "font": "rpai:tooltip_live/w2_d9",
+       "color": "#ffffff",
+       "room": 101,
+       "scale": 2
+      },
+      {
+       "text": "{speed}",
+       "font": "rpai:tooltip_live/back2",
+       "room": 101,
+       "scale": 2
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 7,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "+{str}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 91
+      },
+      {
+       "text": "+{str}",
+       "font": "rpai:tooltip_live/w1_d2",
+       "color": "#62d26f",
+       "room": 91
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "{stat}",
+       "font": "rpai:tooltip_live/w1_d2",
+       "color": "#e6e6ee",
+       "room": 97
+      },
+      {
+       "text": "{stat}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 97
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 8,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "+{agi}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 91
+      },
+      {
+       "text": "+{agi}",
+       "font": "rpai:tooltip_live/w1_d2",
+       "color": "#62d26f",
+       "room": 91
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 9,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "✔ {class}",
+       "font": "rpai:tooltip_live/w1_d8",
+       "color": "#7ee08f",
+       "room": 183
+      },
+      {
+       "text": "✔ {class}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 183
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "Level {level}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 163
+      },
+      {
+       "text": "Level {level}",
+       "font": "rpai:tooltip_live/w1_d8",
+       "color": "#7ee08f",
+       "room": 163
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 11,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "Forged by {owner} in the deep halls,",
+       "font": "rpai:tooltip_live/half1",
+       "room": 56
+      },
+      {
+       "text": "Forged by {owner} in the deep halls,",
+       "font": "rpai:tooltip_live/w1_d3",
+       "color": "#9a99ab",
+       "room": 56
+      },
+      {
+       "text": "Forged by {owner} in the deep halls,",
+       "font": "rpai:tooltip_live/half1",
+       "room": 56
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 13,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "Kills: {kills}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 177
+      },
+      {
+       "text": "Kills: ",
+       "font": "rpai:tooltip_live/w1_d7",
+       "color": "#9a99ab"
+      },
+      {
+       "text": "{kills}",
+       "font": "rpai:tooltip_live/w1_d7",
+       "color": "#ff5555",
+       "room": 177
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 15,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "Ability: {ability}",
+       "font": "rpai:tooltip_live/w1_d6",
+       "color": "#e5484d",
+       "room": 157
+      },
+      {
+       "text": "Ability: {ability}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 157
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "{charges}/5",
+       "font": "rpai:tooltip_live/back1",
+       "room": 180
+      },
+      {
+       "text": "{charges}/5",
+       "font": "rpai:tooltip_live/w1_d6",
+       "color": "#9a99ab",
+       "room": 180
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 17,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "Deals {burst} damage to everything",
+       "font": "rpai:tooltip_live/w1_d8",
+       "color": "#e6e6ee",
+       "room": 49
+      },
+      {
+       "text": "Deals {burst} damage to everything",
+       "font": "rpai:tooltip_live/back1",
+       "room": 49
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 18,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "near you. Tier: {tier?epic:Epic|rare:Rare|Common}.",
+       "font": "rpai:tooltip_live/w1_d8",
+       "color": "#e6e6ee"
+      },
+      {
+       "text": "near you. Tier: {tier?epic:Epic|rare:Rare|Common}.",
+       "font": "rpai:tooltip_live/back1"
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 20,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "Durability {dur}",
+       "font": "rpai:tooltip_live/w1_d7",
+       "color": "#e6e6ee",
+       "room": 151
+      },
+      {
+       "text": "Durability {dur}",
+       "font": "rpai:tooltip_live/back1",
+       "room": 151
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    },
+    {
+     "line": 22,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      },
+      {
+       "text": "{sockets}/5",
+       "font": "rpai:tooltip_live/back1",
+       "room": 191
+      },
+      {
+       "text": "{sockets}/5",
+       "font": "rpai:tooltip_live/w1_d1",
+       "color": "#e6e6ee",
+       "room": 191
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/blade"
+      }
+     ]
+    }
+   ],
+   "values": {
+    "name": "Legend Blade",
+    "level": "1",
+    "damage": "10",
+    "speed": "1.6",
+    "str": "5",
+    "owner": "nobody",
+    "tier": "rare",
+    "dur": "80"
+   }
+  },
+  {
+   "id": "tall",
+   "name": "tall",
+   "font": "rpai:tooltip/49451132/tall",
+   "text": "",
+   "color": "#ffffff",
+   "emptyLines": 38,
+   "style": "rpai:clear",
+   "hidden": [
+    "minecraft:attribute_modifiers",
+    "minecraft:enchantments",
+    "minecraft:stored_enchantments",
+    "minecraft:unbreakable",
+    "minecraft:dyed_color",
+    "minecraft:trim",
+    "minecraft:can_break",
+    "minecraft:can_place_on",
+    "minecraft:potion_contents",
+    "minecraft:jukebox_playable"
+   ],
+   "glint": true,
+   "live": [
+    {
+     "line": 0,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/tall"
+      },
+      {
+       "text": "{name}",
+       "font": "rpai:tooltip_live/w2_u8",
+       "color": "#ffffff",
+       "flat": true,
+       "room": 156,
+       "scale": 2
+      },
+      {
+       "text": "{name}",
+       "font": "rpai:tooltip_live/back2",
+       "room": 156,
+       "scale": 2
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/tall"
+      }
+     ]
+    },
+    {
+     "line": 1,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/tall"
+      },
+      {
+       "text": "Owner: {owner}",
+       "font": "rpai:tooltip_live/w2_d2",
+       "color": "#e6e6ee",
+       "flat": true,
+       "room": 91,
+       "scale": 2
+      },
+      {
+       "text": "Owner: {owner}",
+       "font": "rpai:tooltip_live/back2",
+       "room": 91,
+       "scale": 2
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/tall"
+      }
+     ]
+    },
+    {
+     "line": 37,
+     "parts": [
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/tall"
+      },
+      {
+       "text": "{count} left",
+       "font": "rpai:tooltip_live/half1",
+       "room": 134
+      },
+      {
+       "text": "{count} left",
+       "font": "rpai:tooltip_live/w1_d6",
+       "color": "#e6e6ee",
+       "flat": true,
+       "room": 134
+      },
+      {
+       "text": "{count} left",
+       "font": "rpai:tooltip_live/half1",
+       "room": 134
+      },
+      {
+       "text": "",
+       "font": "rpai:tooltip/49451132/tall"
+      }
+     ]
+    }
+   ],
+   "values": {
+    "name": "Ticket"
+   }
+  },
+  {
+   "id": "still",
+   "name": "still",
+   "font": "rpai:tooltip/49451132/still",
+   "text": "",
+   "color": "#ffffff",
+   "emptyLines": 2,
+   "style": "rpai:clear",
+   "hidden": [
+    "minecraft:attribute_modifiers",
+    "minecraft:enchantments",
+    "minecraft:stored_enchantments",
+    "minecraft:unbreakable",
+    "minecraft:dyed_color",
+    "minecraft:trim",
+    "minecraft:can_break",
+    "minecraft:can_place_on",
+    "minecraft:potion_contents",
+    "minecraft:jukebox_playable"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "id": "blade",
+   "values": {},
+   "lore": "{text:\"\",italic:false,extra:[{text:\"\\ue000\\uf001\",font:\"rpai:tooltip/49451132/blade\",color:\"#ffffff\",shadow_color:0},{text:\"\\ue002\\ue100\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Legend\\u00a0Blade\",font:\"rpai:tooltip_live/w1_d2\",color:\"#ffaa00\",bold:true},{text:\"Legend\\u00a0Blade\",font:\"rpai:tooltip_live/back1b\"},{text:\"\\ue101\\ue003\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue100\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Level\\u00a01\\u00a0Sword\",font:\"rpai:tooltip_live/w1_d2\",color:\"#9a99ab\"},{text:\"Level\\u00a01\\u00a0Sword\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue101\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/blade\"},{text:\"10\",font:\"rpai:tooltip_live/w2_d9\",color:\"#ffffff\"},{text:\"10\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue103\\ue104\",font:\"rpai:tooltip/49451132/blade\"},{text:\"1.6\",font:\"rpai:tooltip_live/w2_d9\",color:\"#ffffff\"},{text:\"1.6\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue105\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",\"\",\"\",{text:\"\",italic:false,extra:[{text:\"\\ue106\",font:\"rpai:tooltip/49451132/blade\"},{text:\"+5\",font:\"rpai:tooltip_live/back1\"},{text:\"+5\",font:\"rpai:tooltip_live/w1_d2\",color:\"#62d26f\"},{text:\"\\ue107\\ue108\",font:\"rpai:tooltip/49451132/blade\"},{text:\"{stat}\",font:\"rpai:tooltip_live/w1_d2\",color:\"#e6e6ee\"},{text:\"{stat}\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue109\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue106\",font:\"rpai:tooltip/49451132/blade\"},{text:\"+{agi}\",font:\"rpai:tooltip_live/back1\"},{text:\"+{agi}\",font:\"rpai:tooltip_live/w1_d2\",color:\"#62d26f\"},{text:\"\\ue107\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue10a\",font:\"rpai:tooltip/49451132/blade\"},{text:\"\\u2714\\u00a0{class}\",font:\"rpai:tooltip_live/w1_d8\",color:\"#7ee08f\"},{text:\"\\u2714\\u00a0{class}\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue10b\\ue10c\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Level\\u00a01\",font:\"rpai:tooltip_live/back1\"},{text:\"Level\\u00a01\",font:\"rpai:tooltip_live/w1_d8\",color:\"#7ee08f\"},{text:\"\\ue10d\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue10e\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Forged\\u00a0by\\u00a0nobody\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/half1\"},{text:\"Forged\\u00a0by\\u00a0nobody\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/w1_d3\",color:\"#9a99ab\"},{text:\"Forged\\u00a0by\\u00a0nobody\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/half1\"},{text:\"\\ue10f\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue110\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Kills:\\u00a0{kills}\",font:\"rpai:tooltip_live/back1\"},{text:\"Kills:\\u00a0\",font:\"rpai:tooltip_live/w1_d7\",color:\"#9a99ab\"},{text:\"{kills}\",font:\"rpai:tooltip_live/w1_d7\",color:\"#ff5555\"},{text:\"\\ue111\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Ability:\\u00a0{ability}\",font:\"rpai:tooltip_live/w1_d6\",color:\"#e5484d\"},{text:\"Ability:\\u00a0{ability}\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\\ue114\",font:\"rpai:tooltip/49451132/blade\"},{text:\"{charges}/5\",font:\"rpai:tooltip_live/back1\"},{text:\"{charges}/5\",font:\"rpai:tooltip_live/w1_d6\",color:\"#9a99ab\"},{text:\"\\ue115\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Deals\\u00a0{burst}\\u00a0damage\\u00a0to\\u00a0everything\",font:\"rpai:tooltip_live/w1_d8\",color:\"#e6e6ee\"},{text:\"Deals\\u00a0{burst}\\u00a0damage\\u00a0to\\u00a0everything\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"near\\u00a0you.\\u00a0Tier:\\u00a0Rare.\",font:\"rpai:tooltip_live/w1_d8\",color:\"#e6e6ee\"},{text:\"near\\u00a0you.\\u00a0Tier:\\u00a0Rare.\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Durability\\u00a080\",font:\"rpai:tooltip_live/w1_d7\",color:\"#e6e6ee\"},{text:\"Durability\\u00a080\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue103\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue110\",font:\"rpai:tooltip/49451132/blade\"},{text:\"{sockets}/5\",font:\"rpai:tooltip_live/back1\"},{text:\"{sockets}/5\",font:\"rpai:tooltip_live/w1_d1\",color:\"#e6e6ee\"},{text:\"\\ue111\",font:\"rpai:tooltip/49451132/blade\"}]},\"\""
+  },
+  {
+   "id": "blade",
+   "values": {
+    "name": "Frostbrand",
+    "level": "7",
+    "damage": "14",
+    "speed": "1.45",
+    "str": "12",
+    "agi": "3",
+    "stat": "Luck",
+    "class": "Melee",
+    "owner": "stxphen",
+    "kills": "1,204",
+    "ability": "Nova",
+    "burst": "40",
+    "tier": "epic",
+    "charges": "3",
+    "dur": "512",
+    "sockets": "2",
+    "count": "64"
+   },
+   "lore": "{text:\"\",italic:false,extra:[{text:\"\\ue000\\uf001\",font:\"rpai:tooltip/49451132/blade\",color:\"#ffffff\",shadow_color:0},{text:\"\\ue002\\ue100\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Frostbrand\",font:\"rpai:tooltip_live/w1_d2\",color:\"#ffaa00\",bold:true},{text:\"Frostbrand\",font:\"rpai:tooltip_live/back1b\"},{text:\"\\ue101\\ue003\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue100\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Level\\u00a07\\u00a0Sword\",font:\"rpai:tooltip_live/w1_d2\",color:\"#9a99ab\"},{text:\"Level\\u00a07\\u00a0Sword\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue101\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/blade\"},{text:\"14\",font:\"rpai:tooltip_live/w2_d9\",color:\"#ffffff\"},{text:\"14\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue103\\ue104\",font:\"rpai:tooltip/49451132/blade\"},{text:\"1.45\",font:\"rpai:tooltip_live/w2_d9\",color:\"#ffffff\"},{text:\"1.45\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue105\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",\"\",\"\",{text:\"\",italic:false,extra:[{text:\"\\ue106\",font:\"rpai:tooltip/49451132/blade\"},{text:\"+12\",font:\"rpai:tooltip_live/back1\"},{text:\"+12\",font:\"rpai:tooltip_live/w1_d2\",color:\"#62d26f\"},{text:\"\\ue107\\ue108\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Luck\",font:\"rpai:tooltip_live/w1_d2\",color:\"#e6e6ee\"},{text:\"Luck\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue109\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue106\",font:\"rpai:tooltip/49451132/blade\"},{text:\"+3\",font:\"rpai:tooltip_live/back1\"},{text:\"+3\",font:\"rpai:tooltip_live/w1_d2\",color:\"#62d26f\"},{text:\"\\ue107\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue10a\",font:\"rpai:tooltip/49451132/blade\"},{text:\"\\u2714\\u00a0Melee\",font:\"rpai:tooltip_live/w1_d8\",color:\"#7ee08f\"},{text:\"\\u2714\\u00a0Melee\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue10b\\ue10c\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Level\\u00a07\",font:\"rpai:tooltip_live/back1\"},{text:\"Level\\u00a07\",font:\"rpai:tooltip_live/w1_d8\",color:\"#7ee08f\"},{text:\"\\ue10d\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue10e\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Forged\\u00a0by\\u00a0stxphen\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/half1\"},{text:\"Forged\\u00a0by\\u00a0stxphen\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/w1_d3\",color:\"#9a99ab\"},{text:\"Forged\\u00a0by\\u00a0stxphen\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/half1\"},{text:\"\\ue10f\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue110\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Kills:\\u00a01,204\",font:\"rpai:tooltip_live/back1\"},{text:\"Kills:\\u00a0\",font:\"rpai:tooltip_live/w1_d7\",color:\"#9a99ab\"},{text:\"1,204\",font:\"rpai:tooltip_live/w1_d7\",color:\"#ff5555\"},{text:\"\\ue111\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Ability:\\u00a0Nova\",font:\"rpai:tooltip_live/w1_d6\",color:\"#e5484d\"},{text:\"Ability:\\u00a0Nova\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\\ue114\",font:\"rpai:tooltip/49451132/blade\"},{text:\"3/5\",font:\"rpai:tooltip_live/back1\"},{text:\"3/5\",font:\"rpai:tooltip_live/w1_d6\",color:\"#9a99ab\"},{text:\"\\ue115\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Deals\\u00a040\\u00a0damage\\u00a0to\\u00a0everything\",font:\"rpai:tooltip_live/w1_d8\",color:\"#e6e6ee\"},{text:\"Deals\\u00a040\\u00a0damage\\u00a0to\\u00a0everything\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"near\\u00a0you.\\u00a0Tier:\\u00a0Epic.\",font:\"rpai:tooltip_live/w1_d8\",color:\"#e6e6ee\"},{text:\"near\\u00a0you.\\u00a0Tier:\\u00a0Epic.\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Durability\\u00a0512\",font:\"rpai:tooltip_live/w1_d7\",color:\"#e6e6ee\"},{text:\"Durability\\u00a0512\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue103\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue110\",font:\"rpai:tooltip/49451132/blade\"},{text:\"2/5\",font:\"rpai:tooltip_live/back1\"},{text:\"2/5\",font:\"rpai:tooltip_live/w1_d1\",color:\"#e6e6ee\"},{text:\"\\ue111\",font:\"rpai:tooltip/49451132/blade\"}]},\"\""
+  },
+  {
+   "id": "blade",
+   "values": {
+    "name": "The Extremely Long Name Of A Sword That Nobody Could Ever Fit On One Line Of A Tooltip",
+    "level": "§c99",
+    "damage": "1234567890",
+    "speed": "★",
+    "str": "a\"b\\c",
+    "owner": "Sir Ada of the\tHills",
+    "tier": "legendary",
+    "charges": "",
+    "dur": "日本",
+    "count": "a b  c"
+   },
+   "lore": "{text:\"\",italic:false,extra:[{text:\"\\ue000\\uf001\",font:\"rpai:tooltip/49451132/blade\",color:\"#ffffff\",shadow_color:0},{text:\"\\ue002\\ue100\",font:\"rpai:tooltip/49451132/blade\"},{text:\"The\\u00a0Extremely\\u00a0Long\\u00a0Nam\\u2026\",font:\"rpai:tooltip_live/w1_d2\",color:\"#ffaa00\",bold:true},{text:\"The\\u00a0Extremely\\u00a0Long\\u00a0Nam\\u2026\",font:\"rpai:tooltip_live/back1b\"},{text:\"\\ue101\\ue003\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue100\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Level\\u00a099\\u00a0Sword\",font:\"rpai:tooltip_live/w1_d2\",color:\"#9a99ab\"},{text:\"Level\\u00a099\\u00a0Sword\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue101\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/blade\"},{text:\"1234567890\",font:\"rpai:tooltip_live/w2_d9\",color:\"#ffffff\"},{text:\"1234567890\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue103\\ue104\",font:\"rpai:tooltip/49451132/blade\"},{text:\"\\u2605\",font:\"rpai:tooltip_live/w2_d9\",color:\"#ffffff\"},{text:\"\\u2605\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue105\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",\"\",\"\",{text:\"\",italic:false,extra:[{text:\"\\ue106\",font:\"rpai:tooltip/49451132/blade\"},{text:\"+a\\\"b\\\\c\",font:\"rpai:tooltip_live/back1\"},{text:\"+a\\\"b\\\\c\",font:\"rpai:tooltip_live/w1_d2\",color:\"#62d26f\"},{text:\"\\ue107\\ue108\",font:\"rpai:tooltip/49451132/blade\"},{text:\"{stat}\",font:\"rpai:tooltip_live/w1_d2\",color:\"#e6e6ee\"},{text:\"{stat}\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue109\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue106\",font:\"rpai:tooltip/49451132/blade\"},{text:\"+{agi}\",font:\"rpai:tooltip_live/back1\"},{text:\"+{agi}\",font:\"rpai:tooltip_live/w1_d2\",color:\"#62d26f\"},{text:\"\\ue107\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue10a\",font:\"rpai:tooltip/49451132/blade\"},{text:\"\\u2714\\u00a0{class}\",font:\"rpai:tooltip_live/w1_d8\",color:\"#7ee08f\"},{text:\"\\u2714\\u00a0{class}\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue10b\\ue10c\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Level\\u00a099\",font:\"rpai:tooltip_live/back1\"},{text:\"Level\\u00a099\",font:\"rpai:tooltip_live/w1_d8\",color:\"#7ee08f\"},{text:\"\\ue10d\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue10e\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Forged\\u00a0by\\u00a0Sir\\u00a0Ada\\u00a0o\\u2026\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/half1\"},{text:\"Forged\\u00a0by\\u00a0Sir\\u00a0Ada\\u00a0o\\u2026\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/w1_d3\",color:\"#9a99ab\"},{text:\"Forged\\u00a0by\\u00a0Sir\\u00a0Ada\\u00a0o\\u2026\\u00a0in\\u00a0the\\u00a0deep\\u00a0halls,\",font:\"rpai:tooltip_live/half1\"},{text:\"\\ue10f\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue110\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Kills:\\u00a0{kills}\",font:\"rpai:tooltip_live/back1\"},{text:\"Kills:\\u00a0\",font:\"rpai:tooltip_live/w1_d7\",color:\"#9a99ab\"},{text:\"{kills}\",font:\"rpai:tooltip_live/w1_d7\",color:\"#ff5555\"},{text:\"\\ue111\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Ability:\\u00a0{ability}\",font:\"rpai:tooltip_live/w1_d6\",color:\"#e5484d\"},{text:\"Ability:\\u00a0{ability}\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\\ue114\",font:\"rpai:tooltip/49451132/blade\"},{text:\"/5\",font:\"rpai:tooltip_live/back1\"},{text:\"/5\",font:\"rpai:tooltip_live/w1_d6\",color:\"#9a99ab\"},{text:\"\\ue115\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Deals\\u00a0{burst}\\u00a0damage\\u00a0to\\u00a0everything\",font:\"rpai:tooltip_live/w1_d8\",color:\"#e6e6ee\"},{text:\"Deals\\u00a0{burst}\\u00a0damage\\u00a0to\\u00a0everything\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\",font:\"rpai:tooltip/49451132/blade\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue112\",font:\"rpai:tooltip/49451132/blade\"},{text:\"near\\u00a0you.\\u00a0Tier:\\u00a0Rare.\",font:\"rpai:tooltip_live/w1_d8\",color:\"#e6e6ee\"},{text:\"near\\u00a0you.\\u00a0Tier:\\u00a0Rare.\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue113\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/blade\"},{text:\"Durability\\u00a0??\",font:\"rpai:tooltip_live/w1_d7\",color:\"#e6e6ee\"},{text:\"Durability\\u00a0??\",font:\"rpai:tooltip_live/back1\"},{text:\"\\ue103\",font:\"rpai:tooltip/49451132/blade\"}]},\"\",{text:\"\",italic:false,extra:[{text:\"\\ue110\",font:\"rpai:tooltip/49451132/blade\"},{text:\"{sockets}/5\",font:\"rpai:tooltip_live/back1\"},{text:\"{sockets}/5\",font:\"rpai:tooltip_live/w1_d1\",color:\"#e6e6ee\"},{text:\"\\ue111\",font:\"rpai:tooltip/49451132/blade\"}]},\"\""
+  },
+  {
+   "id": "tall",
+   "values": {},
+   "lore": "{text:\"\",italic:false,extra:[{text:\"\\ue000\\uf000\\ue001\\uf001\",font:\"rpai:tooltip/49451132/tall\",color:\"#ffffff\",shadow_color:0},{text:\"\\ue002\\ue100\",font:\"rpai:tooltip/49451132/tall\"},{text:\"Ticket\",font:\"rpai:tooltip_live/w2_u8\",color:\"#ffffff\",shadow_color:0},{text:\"Ticket\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue101\\ue003\",font:\"rpai:tooltip/49451132/tall\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue100\",font:\"rpai:tooltip/49451132/tall\"},{text:\"Owner:\\u00a0{owner}\",font:\"rpai:tooltip_live/w2_d2\",color:\"#e6e6ee\",shadow_color:0},{text:\"Owner:\\u00a0{owner}\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue101\",font:\"rpai:tooltip/49451132/tall\"}]},\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/tall\"},{text:\"{count}\\u00a0left\",font:\"rpai:tooltip_live/half1\"},{text:\"{count}\\u00a0left\",font:\"rpai:tooltip_live/w1_d6\",color:\"#e6e6ee\",shadow_color:0},{text:\"{count}\\u00a0left\",font:\"rpai:tooltip_live/half1\"},{text:\"\\ue103\",font:\"rpai:tooltip/49451132/tall\"}]},\"\""
+  },
+  {
+   "id": "tall",
+   "values": {
+    "name": "Frostbrand",
+    "level": "7",
+    "damage": "14",
+    "speed": "1.45",
+    "str": "12",
+    "agi": "3",
+    "stat": "Luck",
+    "class": "Melee",
+    "owner": "stxphen",
+    "kills": "1,204",
+    "ability": "Nova",
+    "burst": "40",
+    "tier": "epic",
+    "charges": "3",
+    "dur": "512",
+    "sockets": "2",
+    "count": "64"
+   },
+   "lore": "{text:\"\",italic:false,extra:[{text:\"\\ue000\\uf000\\ue001\\uf001\",font:\"rpai:tooltip/49451132/tall\",color:\"#ffffff\",shadow_color:0},{text:\"\\ue002\\ue100\",font:\"rpai:tooltip/49451132/tall\"},{text:\"Frostbrand\",font:\"rpai:tooltip_live/w2_u8\",color:\"#ffffff\",shadow_color:0},{text:\"Frostbrand\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue101\\ue003\",font:\"rpai:tooltip/49451132/tall\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue100\",font:\"rpai:tooltip/49451132/tall\"},{text:\"Owner:\\u00a0stxphen\",font:\"rpai:tooltip_live/w2_d2\",color:\"#e6e6ee\",shadow_color:0},{text:\"Owner:\\u00a0stxphen\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue101\",font:\"rpai:tooltip/49451132/tall\"}]},\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/tall\"},{text:\"64\\u00a0left\",font:\"rpai:tooltip_live/half1\"},{text:\"64\\u00a0left\",font:\"rpai:tooltip_live/w1_d6\",color:\"#e6e6ee\",shadow_color:0},{text:\"64\\u00a0left\",font:\"rpai:tooltip_live/half1\"},{text:\"\\ue103\",font:\"rpai:tooltip/49451132/tall\"}]},\"\""
+  },
+  {
+   "id": "tall",
+   "values": {
+    "name": "The Extremely Long Name Of A Sword That Nobody Could Ever Fit On One Line Of A Tooltip",
+    "level": "§c99",
+    "damage": "1234567890",
+    "speed": "★",
+    "str": "a\"b\\c",
+    "owner": "Sir Ada of the\tHills",
+    "tier": "legendary",
+    "charges": "",
+    "dur": "日本",
+    "count": "a b  c"
+   },
+   "lore": "{text:\"\",italic:false,extra:[{text:\"\\ue000\\uf000\\ue001\\uf001\",font:\"rpai:tooltip/49451132/tall\",color:\"#ffffff\",shadow_color:0},{text:\"\\ue002\\ue100\",font:\"rpai:tooltip/49451132/tall\"},{text:\"The\\u00a0Extremely\\u00a0\\u2026\",font:\"rpai:tooltip_live/w2_u8\",color:\"#ffffff\",shadow_color:0},{text:\"The\\u00a0Extremely\\u00a0\\u2026\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue101\\ue003\",font:\"rpai:tooltip/49451132/tall\"}]},{text:\"\",italic:false,extra:[{text:\"\\ue100\",font:\"rpai:tooltip/49451132/tall\"},{text:\"Owner:\\u00a0Sir\\u00a0Ada\\u00a0\\u2026\",font:\"rpai:tooltip_live/w2_d2\",color:\"#e6e6ee\",shadow_color:0},{text:\"Owner:\\u00a0Sir\\u00a0Ada\\u00a0\\u2026\",font:\"rpai:tooltip_live/back2\"},{text:\"\\ue101\",font:\"rpai:tooltip/49451132/tall\"}]},\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",{text:\"\",italic:false,extra:[{text:\"\\ue102\",font:\"rpai:tooltip/49451132/tall\"},{text:\"a\\u00a0b\\u00a0\\u00a0c\\u00a0left\",font:\"rpai:tooltip_live/half1\"},{text:\"a\\u00a0b\\u00a0\\u00a0c\\u00a0left\",font:\"rpai:tooltip_live/w1_d6\",color:\"#e6e6ee\",shadow_color:0},{text:\"a\\u00a0b\\u00a0\\u00a0c\\u00a0left\",font:\"rpai:tooltip_live/half1\"},{text:\"\\ue103\",font:\"rpai:tooltip/49451132/tall\"}]},\"\""
+  },
+  {
+   "id": "still",
+   "values": {},
+   "lore": "{text:\"\\ue000\\uf001\",font:\"rpai:tooltip/49451132/still\",color:\"#ffffff\",italic:false,shadow_color:0},\"\",\"\""
+  },
+  {
+   "id": "still",
+   "values": {
+    "name": "Frostbrand",
+    "level": "7",
+    "damage": "14",
+    "speed": "1.45",
+    "str": "12",
+    "agi": "3",
+    "stat": "Luck",
+    "class": "Melee",
+    "owner": "stxphen",
+    "kills": "1,204",
+    "ability": "Nova",
+    "burst": "40",
+    "tier": "epic",
+    "charges": "3",
+    "dur": "512",
+    "sockets": "2",
+    "count": "64"
+   },
+   "lore": "{text:\"\\ue000\\uf001\",font:\"rpai:tooltip/49451132/still\",color:\"#ffffff\",italic:false,shadow_color:0},\"\",\"\""
+  },
+  {
+   "id": "still",
+   "values": {
+    "name": "The Extremely Long Name Of A Sword That Nobody Could Ever Fit On One Line Of A Tooltip",
+    "level": "§c99",
+    "damage": "1234567890",
+    "speed": "★",
+    "str": "a\"b\\c",
+    "owner": "Sir Ada of the\tHills",
+    "tier": "legendary",
+    "charges": "",
+    "dur": "日本",
+    "count": "a b  c"
+   },
+   "lore": "{text:\"\\ue000\\uf001\",font:\"rpai:tooltip/49451132/still\",color:\"#ffffff\",italic:false,shadow_color:0},\"\",\"\""
+  }
+ ]
+}

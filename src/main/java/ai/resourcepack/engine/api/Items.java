@@ -125,4 +125,46 @@ public interface Items {
      *         refused the result. Main thread only.
      */
     Optional<ItemStack> withTooltip(ItemStack stack, String tooltip);
+
+    /**
+     * A copy of {@code stack} whose Tooltip says something of its own: the
+     * values for the placeholders in its words. A Tooltip drawn in Studio with
+     * "Damage: {damage}" shows each stack's own {@code damage}, so an item a
+     * player upgrades can show its new numbers.
+     *
+     * <pre>{@code
+     * ItemStack sword = player.getInventory().getItemInMainHand();
+     * items.withTooltipValues(sword, Map.of("damage", "14", "level", "3"))
+     *         .ifPresent(player.getInventory()::setItemInMainHand);
+     * }</pre>
+     *
+     * The values are kept ON the stack, so they follow it through chests,
+     * trades and restarts, and are MERGED into the ones it already has: name a
+     * placeholder to change it, map it to {@code null} to give it back to its
+     * default, and an empty map only redraws the tooltip. What a placeholder
+     * says, in order: the stack's own value, the item's {@code tooltip-values:},
+     * the value typed for it in Studio, and failing all three the placeholder
+     * as written.
+     *
+     * <p>A value is drawn in the Tooltip's own color and font. Formatting
+     * codes in it are dropped, a character the game's default font lacks is
+     * drawn as {@code ?}, and a value too long for its line is cut short with
+     * an ellipsis rather than run out of the picture.
+     *
+     * @param stack  a stack that wears a Tooltip: a custom item whose
+     *               definition names one, or any stack dressed by
+     *               {@link #withTooltip}
+     * @param values placeholder name (letters, digits, underscores) to value
+     * @return the new stack, or empty when the stack wears no Tooltip this
+     *         server still holds, the server is older than Minecraft 1.21.5, or
+     *         the server's item parser refused the result. Main thread only.
+     */
+    Optional<ItemStack> withTooltipValues(ItemStack stack, java.util.Map<String, String> values);
+
+    /**
+     * The values {@code stack} carries for its Tooltip's placeholders: only
+     * the ones set on this stack ({@link #withTooltipValues}), not the item's
+     * or the Tooltip's defaults. Empty for a stack with none.
+     */
+    java.util.Map<String, String> tooltipValues(ItemStack stack);
 }

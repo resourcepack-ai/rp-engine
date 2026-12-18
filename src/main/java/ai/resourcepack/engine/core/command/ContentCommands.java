@@ -18,8 +18,8 @@ import java.util.function.Supplier;
 
 /**
  * What this server holds, and how to get hold of it: {@code reload},
- * {@code bundles}, {@code items}, {@code item menu}, {@code give}, {@code recipes},
- * {@code push}.
+ * {@code bundles}, {@code items}, {@code item menu}, {@code give}, {@code tooltip},
+ * {@code recipes}, {@code push}.
  *
  * <p>The two verbs that <em>do</em> something — rebuilding and re-sending a
  * pack — arrive as callbacks rather than as reachable machinery. Both are the
@@ -63,6 +63,7 @@ public final class ContentCommands implements Area {
                 Help.of("items", "list the custom items"),
                 Help.of("item menu", "take items from a chest"),
                 Help.of("give", "<id> [n]", "give yourself one"),
+                Help.of("tooltip", "<name> [value]", "set a tooltip value"),
                 Help.of("recipes", "list the recipes"),
                 Help.of("bundles", "the built packs and their sizes"),
                 Help.of("push", "send the pack to yourself again"));
@@ -80,6 +81,8 @@ public final class ContentCommands implements Area {
                 return items(sender);
             case "item":
                 return item(sender, args);
+            case "tooltip":
+                return tooltip(sender, args);
             case "give":
                 return give(sender, args);
             case "recipes":
@@ -93,6 +96,9 @@ public final class ContentCommands implements Area {
     public List<String> complete(CommandSender sender, String sub, String[] args) {
         if (sub.equals("item") && args.length == 2) {
             return Completions.matching(args[1], "menu");
+        }
+        if (sub.equals("tooltip")) {
+            return completeTooltip(sender, args);
         }
         if (sub.equals("give")) {
             if (args.length == 2) {
@@ -201,6 +207,119 @@ public final class ContentCommands implements Area {
         ((Player) sender).getInventory().addItem(stack.get());
         Reply.to(sender, "Gave " + amount + " " + args[1] + ".");
         return true;
+    }
+
+    /** The word that points {@code /rp tooltip} at somebody else's held item. */
+    private static final String FOR = "for";
+
+    /**
+     * {@code /rp tooltip}: the values in the Tooltip of the item in a player's
+     * main hand.
+     *
+     * <pre>
+     * /rp tooltip                         what it can say, and what it says now
+     * /rp tooltip damage 14               set one
+     * /rp tooltip damage                  back to its default
+     * /rp tooltip for Steve damage 14     the same, on the item Steve holds
+     * </pre>
+     *
+     * A value is everything after the name, spaces included, which is why
+     * somebody else is named FIRST and by a word of its own: a trailing
+     * {@code [player]} could not be told from the last word of a value.
+     */
+    private boolean tooltip(CommandSender sender, String[] args) {
+        if (!(items instanceof ai.resourcepack.engine.core.item.ItemsImpl impl)) {
+            Reply.to(sender, "Tooltips are not available on this server.");
+            return true;
+        }
+        int at = 1;
+        Player target;
+        if (args.length > 1 && args[1].equalsIgnoreCase(FOR)) {
+            if (args.length < 3) {
+                Reply.to(sender, "/rp tooltip for <player> <name> [value]");
+                return true;
+            }
+            target = Targets.of(sender, args[2]);
+            if (target == null || (!args[2].startsWith("@") && !target.getName().equalsIgnoreCase(args[2]))) {
+                Reply.to(sender, args[2] + " is not online.");
+                return true;
+            }
+            if (!Targets.permitted(sender, "tooltip", target)) {
+                Targets.refuse(sender, "tooltip", "change the tooltip of an item held by");
+                return true;
+            }
+            at = 3;
+        } else if (sender instanceof Player player) {
+            target = player;
+        } else {
+            Reply.to(sender, "Name a player: /rp tooltip for <player> <name> [value]");
+            return true;
+        }
+        boolean own = sender == target;
+        String whose = own ? "you are holding" : target.getName() + " is holding";
+        ItemStack held = target.getInventory().getItemInMainHand();
+        ai.resourcepack.engine.core.item.ItemTooltip worn = impl.wornTooltip(held);
+        if (worn == null) {
+            Reply.to(sender, "The item " + whose + " has no Studio Tooltip. Give an item one with tooltip: in its"
+                    + " definition, on Minecraft 1.21.5 or newer.");
+            return true;
+        }
+        List<String> names = worn.placeholders();
+        if (names.isEmpty()) {
+            Reply.to(sender, "The Tooltip " + worn.id().path() + " has no placeholders. Write {name} in its words"
+                    + " in Studio, then sync or publish the pack.");
+            return true;
+        }
+        if (args.length <= at) {
+            List<String> lines = impl.describeTooltipValues(held, worn);
+            Reply.to(sender, "Tooltip " + worn.id().path() + ": " + String.join(", ", lines) + ".");
+            return true;
+        }
+        String name = null;
+        for (String known : names) {
+            if (known.equalsIgnoreCase(args[at])) {
+                name = known;
+            }
+        }
+        if (name == null) {
+            Reply.to(sender, "The Tooltip " + worn.id().path() + " has no {" + args[at] + "}. It has: "
+                    + String.join(", ", names) + ".");
+            return true;
+        }
+        String value = args.length > at + 1 ? String.join(" ", java.util.Arrays.copyOfRange(args, at + 1, args.length)) : null;
+        java.util.Map<String, String> change = new java.util.HashMap<>();
+        change.put(name, value);
+        Optional<ItemStack> changed = impl.withTooltipValues(held, change);
+        if (changed.isEmpty()) {
+            Reply.to(sender, "The server would not take the item with that value.");
+            return true;
+        }
+        target.getInventory().setItemInMainHand(changed.get());
+        Reply.to(sender, value == null ? name + " is back to its default." : name + " is now " + value + ".");
+        return true;
+    }
+
+    private List<String> completeTooltip(CommandSender sender, String[] args) {
+        boolean others = args.length > 1 && args[1].equalsIgnoreCase(FOR);
+        if (others && args.length == 3) {
+            return Completions.matching(args[2], Targets.names(sender, "tooltip"));
+        }
+        int at = others ? 3 : 1;
+        if (args.length != at + 1 || !(items instanceof ai.resourcepack.engine.core.item.ItemsImpl impl)) {
+            return List.of();
+        }
+        Player target = others ? org.bukkit.Bukkit.getPlayerExact(args[2]) : sender instanceof Player player ? player : null;
+        List<String> names = new java.util.ArrayList<>();
+        if (target != null) {
+            ai.resourcepack.engine.core.item.ItemTooltip worn = impl.wornTooltip(target.getInventory().getItemInMainHand());
+            if (worn != null) {
+                names.addAll(worn.placeholders());
+            }
+        }
+        if (!others && Targets.mayTargetOthers(sender, "tooltip")) {
+            names.add(FOR);
+        }
+        return Completions.matching(args[at], names);
     }
 
     private boolean recipes(CommandSender sender) {
