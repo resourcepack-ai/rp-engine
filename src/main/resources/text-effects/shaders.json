@@ -190,6 +190,18 @@
         "core/text.vsh",
         "core/text.fsh"
       ]
+    },
+    {
+      "directory": "rpe_text_effects_104",
+      "minFormat": 104,
+      "maxFormat": 104,
+      "versions": [
+        "26.4"
+      ],
+      "files": [
+        "core/text.vsh",
+        "core/text.fsh"
+      ]
     }
   ]
 }
