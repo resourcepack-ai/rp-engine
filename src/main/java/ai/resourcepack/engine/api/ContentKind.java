@@ -125,6 +125,13 @@ public enum ContentKind {
     SCOREBOARD,
 
     /**
+     * A boss bar: a line of text at the top of the screen with a bar under
+     * it, filled in for each player. Read in {@code bossbars/}. See
+     * {@link BossBars}.
+     */
+    BOSS_BAR,
+
+    /**
      * A cosmetic: a hat, a backpack, wings, worn in a slot of its own rather
      * than an armour slot. A 3D armour model, read in {@code cosmetics/}. See
      * {@link Cosmetics}.

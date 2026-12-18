@@ -24,6 +24,7 @@ engine.cosmetics(); // hats, backpacks, wings: worn over armour, in slots of the
 engine.sounds();    // custom sounds
 engine.music();     // background music
 engine.scoreboards(); // scoreboards: show one, hide one
+engine.bossBars();  // boss bars: text at the top of the screen, with a bar you move
 engine.icons();     // icons, and putting one into a piece of text
 engine.textEffects(); // Text Effects, and writing a piece of text in one
 engine.vfx();       // VFX: play one where somebody stands
@@ -500,6 +501,25 @@ HUD's do: `engine.overlays().set(player, "coins", "1,250")` fills `{coins}`
 the next time that player's scoreboard is filled in. `ids()` and `info()` are
 safe from any thread; the rest are main thread only. See FORMAT.md for how one
 is written.
+
+## Boss bars
+
+```java
+BossBars bossBars = engine.bossBars();           // 0.3.9+
+bossBars.show(player, id);            // this one too, wherever they are, until hide or reset
+bossBars.hide(player, id);            // take one away, even one that shows itself
+bossBars.reset(player);               // back to the boss bars of where they are
+bossBars.setHidden(player, true);     // none at all, until shown again
+bossBars.showing(player);             // the ones they are being shown, top to bottom
+```
+
+A player can have several at once. A boss bar's text and its `progress:` print
+the values you publish with `Overlays.set`, so that is how a plugin moves one:
+a boss bar written with `progress: "{wave_progress}"` follows
+`engine.overlays().set(player, "wave_progress", "0.4")` the next time it is
+filled in (its `update:`, a second by default). `ids()` and `info()` are safe
+from any thread; the rest are main thread only. See FORMAT.md for how one is
+written.
 
 ## Vehicles
 

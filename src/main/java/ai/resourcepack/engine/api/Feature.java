@@ -337,7 +337,19 @@ public enum Feature {
             McVersion.of(1, 20, 3),
             "A scoreboard's own background",
             "A scoreboard is shown in the game's own grey box, with the red numbers "
-                    + "down its right. Its title, lines, icons and placeholders are unchanged.");
+                    + "down its right. Its title, lines, icons and placeholders are unchanged."),
+
+    /**
+     * A boss bar with {@code bar: false}: its text and no bar under it.
+     *
+     * <p>The pack blanks the white bar's two pictures, which have been
+     * sprites of their own since 1.20.2. Before that every boss bar was drawn
+     * from one sheet the pack does not replace.
+     */
+    BOSS_BAR_WITHOUT_BAR(
+            McVersion.of(1, 20, 2),
+            "A boss bar's text with no bar under it",
+            "A boss bar with bar: false keeps its bar, white and empty. Its text is unchanged.");
 
     private final McVersion since;
     private final String label;

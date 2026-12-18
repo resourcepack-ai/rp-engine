@@ -10,7 +10,7 @@ softdepend: [Geyser-Spigot, PlaceholderAPI, MythicMobs, WorldGuard, Citizens]
 commands:
   rpengine:
     description: Manage RP Engine content.
-    usage: /<command> <reload|info|bundles|items|item|give|blocks|models|adjust|purge|sounds|sound|music|scoreboard|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
+    usage: /<command> <reload|info|bundles|items|item|give|blocks|models|adjust|purge|sounds|sound|music|scoreboard|bossbar|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
     aliases: [rpe, rp]
     # No permission on the command itself. Each subcommand checks its
     # own rpengine.<name>; see permissionFor in RPEnginePlugin.
@@ -51,6 +51,11 @@ permissions:
       rpengine.scoreboard.hide: true
       rpengine.scoreboard.auto: true
       rpengine.scoreboard.toggle: true
+      rpengine.bossbar: true
+      rpengine.bossbar.show: true
+      rpengine.bossbar.hide: true
+      rpengine.bossbar.auto: true
+      rpengine.bossbar.toggle: true
       rpengine.icons: true
       rpengine.say: true
       rpengine.effects: true
@@ -114,6 +119,7 @@ permissions:
       rpengine.sound.others: true
       rpengine.music.others: true
       rpengine.scoreboard.others: true
+      rpengine.bossbar.others: true
       rpengine.screen.others: true
       rpengine.hud.others: true
       rpengine.shader.others: true
@@ -217,6 +223,29 @@ permissions:
     default: true
   rpengine.scoreboard.others:
     description: Show, hide or reset the scoreboard of somebody else.
+    default: op
+  rpengine.bossbar:
+    description: List the boss bars. Every /rp bossbar verb also has its own node.
+    default: op
+    children:
+      rpengine.bossbar.show: true
+      rpengine.bossbar.hide: true
+      rpengine.bossbar.auto: true
+      rpengine.bossbar.toggle: true
+  rpengine.bossbar.show:
+    description: Show yourself a boss bar of your choosing.
+    default: op
+  rpengine.bossbar.hide:
+    description: Hide one of your boss bars, or all of them.
+    default: op
+  rpengine.bossbar.auto:
+    description: Go back to the boss bars of where you are.
+    default: op
+  rpengine.bossbar.toggle:
+    description: Hide your own boss bars, or bring them back.
+    default: true
+  rpengine.bossbar.others:
+    description: Show, hide or reset the boss bars of somebody else.
     default: op
   rpengine.icons:
     description: List the icons.

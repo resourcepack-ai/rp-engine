@@ -2,7 +2,7 @@
 
 A custom content engine for Spigot, Paper and Folia servers. Custom items, blocks,
 furniture you can place and sit on, animated model rigs, player emotes,
-sounds, chat icons, GUI screens, HUD overlays, scoreboards, recipes, entities
+sounds, chat icons, GUI screens, HUD overlays, scoreboards, boss bars, recipes, entities
 and liquids — all defined in a folder of YAML on your own server, and all
 served to players as a resource pack the plugin builds for you.
 

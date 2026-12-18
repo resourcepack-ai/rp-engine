@@ -180,6 +180,9 @@ public final class ContentFolderLoader {
         map.put("spawners", ContentKind.SPAWNER);
         // Scoreboards, a sidebar each; see ScoreboardDefinitions.
         map.put("scoreboards", ContentKind.SCOREBOARD);
+        // Boss bars, text at the top of the screen; see BossBarDefinitions.
+        map.put("bossbars", ContentKind.BOSS_BAR);
+        map.put("boss-bars", ContentKind.BOSS_BAR);
         // Cosmetics, a 3D armour model worn in no armour slot; see CosmeticDefinitions.
         map.put("cosmetics", ContentKind.COSMETIC);
         return Map.copyOf(map);

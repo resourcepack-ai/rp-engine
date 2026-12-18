@@ -4259,6 +4259,62 @@ rest), `rpengine.scoreboard.show`, `.hide`, `.auto` and `.toggle`, and
 `rpengine.scoreboard.others` to aim one at somebody else. All op by default
 except `toggle`, which every player has.
 
+## Boss bars
+
+A boss bar is a line of text at the top of the screen with a bar under it.
+Here it is not tied to a mob: it is text of your own, filled in for each
+player, with a bar that follows any number you give it.
+
+```yaml
+# bossbars/main.yml
+event:
+  text: "<gradient:#9055FF:#13E2DA>Mining Festival</gradient> &7ends in &f{festival_left}"
+  progress: "{festival_progress}"   # 0 to 1, 75%, or a fraction like {health}/{health_max}
+  color: purple              # pink, blue, red, green, yellow, purple, white. Default white
+  style: solid               # solid, or 6, 10, 12 or 20 notches. Default solid
+  bar: true                  # false draws the text and no bar
+  update: 20                 # ticks between fills, 1 to 1200. Default 20
+  worlds: [lobby]            # leave it out for every world
+  permission: myserver.vip   # leave it out for everybody
+  priority: 0                # the higher sits nearer the top
+  auto: true                 # false shows it only by command or plugin
+```
+
+**The text is ordinary text**, everything a scoreboard line can hold: `&`
+color codes, `&#rrggbb`, `<gradient:...>`, a Text Effect, an icon or rank tag
+as `:pack:name:`, the built-in placeholders, anything a plugin publishes with
+`Overlays.set`, and PlaceholderAPI's as `%placeholder%`. The game centers it.
+
+**`progress:` is how full the bar is**, read again every `update` ticks after
+its placeholders are filled in: a number from 0 to 1, a percentage (`75%`), or
+a fraction (`{health}/{health_max}`, `%quest_done%/%quest_total%`). While it
+is not a number (a placeholder nobody has set yet) the bar stays where it was.
+Leave it out for a full bar.
+
+**`bar: false` is the text alone**, for a row of counters or a timer at the
+top of the screen. The game always draws a boss bar's bar, so the pack blanks
+the white bar's art and a text-only boss bar is sent white. That is every
+white boss bar a player with your pack sees, another plugin's included, so
+give those another color. It needs Minecraft 1.20.2 or newer; on an older
+server the bar is drawn, white and empty.
+
+**A player sees several at once**, stacked, unlike a scoreboard: every boss
+bar that shows in their world and whose `permission` they hold, the highest
+`priority` at the top, plus the ones `/rp bossbar show` or `BossBars.show`
+added and less the ones `hide` took away. `/rp bossbar auto` ends both.
+`/rp bossbar toggle` hides all of a player's own, and they stay hidden across
+worlds and restarts until they bring them back.
+
+**Each is that player's own boss bar**, so a mob's `boss-bar:`, a skill's
+`barcreate` and other plugins' boss bars are left as they were and sit in the
+same stack. For a picture, a layout or text placed anywhere on the screen,
+draw a HUD in Studio and give it the `boss_bar` slot instead (see above).
+
+Each verb has its own node: `rpengine.bossbar` (the list, and parent of the
+rest), `rpengine.bossbar.show`, `.hide`, `.auto` and `.toggle`, and
+`rpengine.bossbar.others` to aim one at somebody else. All op by default
+except `toggle`, which every player has.
+
 ## Dialogs
 
 A dialog is the screen a server opens on a player — 1.21.6 and newer. Unlike a

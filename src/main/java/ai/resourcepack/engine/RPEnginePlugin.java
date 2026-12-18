@@ -531,6 +531,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     () -> compatibility == null
                             || compatibility.has(ai.resourcepack.engine.api.Feature.SCOREBOARD_BACKGROUNDS));
 
+    /** Boss bars: text at the top of the screen, each player's filled in for them. */
+    private final ai.resourcepack.engine.core.bossbar.BossBarRuntime bossBars =
+            new ai.resourcepack.engine.core.bossbar.BossBarRuntime(this, icons, overlayRuntime);
+
     private PackHost packHost;
     private PackDelivery delivery;
     private volatile List<BuiltPack> built = List.of();
@@ -905,6 +909,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(objectRuntime, this);
         getServer().getPluginManager().registerEvents(music, this);
         getServer().getPluginManager().registerEvents(scoreboards, this);
+        getServer().getPluginManager().registerEvents(bossBars, this);
         // A Studio effect's sprites are only in the packs of the players
         // holding that push, so its displays are shown to them alone: the
         // same per-player lookup a pushed screen is answered by.
@@ -1434,6 +1439,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 new ai.resourcepack.engine.core.command.TransitionCommands(transitionRuntime),
                 new ai.resourcepack.engine.core.command.MusicCommands(music),
                 new ai.resourcepack.engine.core.command.ScoreboardCommands(scoreboards),
+                new ai.resourcepack.engine.core.command.BossBarCommands(bossBars),
                 new ai.resourcepack.engine.core.command.AdjustCommands(modelAdjust));
 
         // /emote is optional. A server that wants everything under /rp —
@@ -2345,6 +2351,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         IconsImpl.uninstall();
         music.shutdown();
         scoreboards.shutdown();
+        bossBars.shutdown();
         if (heartbeat != null) {
             heartbeat.stop();
         }
@@ -2562,6 +2569,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     /** Scoreboards: the sidebar each player is shown, with the pack's own panel behind it. */
     public ai.resourcepack.engine.api.Scoreboards scoreboards() {
         return scoreboards;
+    }
+
+    /** Boss bars: the lines of text at the top of each player's screen. */
+    public ai.resourcepack.engine.api.BossBars bossBars() {
+        return bossBars;
     }
 
     /** The custom sounds this server holds. */
@@ -3025,6 +3037,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         report(to, "scoreboards", parsedScoreboards.diagnostics());
         scoreboards.replace(parsedScoreboards);
 
+        ai.resourcepack.engine.core.bossbar.BossBarDefinitions.Result parsedBossBars =
+                ai.resourcepack.engine.core.bossbar.BossBarDefinitions.parse(loaded);
+        report(to, "bossbars", parsedBossBars.diagnostics());
+        bossBars.replace(parsedBossBars);
+
         // With the content folder, because a GIF icon's frame count is its
         // number of codepoints and only the GIF knows it. The build reads the
         // same files the same way, so the two agree.
@@ -3143,6 +3160,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 .with(new SoundAssets())
                 .with(new FontAssets(getConfig().getBoolean("pack.fast-fonts", false)))
                 .with(new BlockAssets(blockStates))
+                .with(new ai.resourcepack.engine.core.bossbar.BossBarAssets())
                 .merging(merging.packs());
         if (!rigsApart) {
             builder.with(rigAssets);
