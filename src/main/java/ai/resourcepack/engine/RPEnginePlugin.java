@@ -975,6 +975,13 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         placements.overlays(overlays);
         blocks.machines(placements.furnaces(), placements.brewers());
         rigPlacement.machines(this, placements.furnaces(), placements.brewers());
+        // A pushed model's Players collide, Light and Sit on it, read at each
+        // placement, click and chunk load, so a push reaches the next of each.
+        rigPlacement.extras(id -> {
+            StudioContent.Placed placed = pushedAll.modelPlaced(id);
+            return new ai.resourcepack.engine.core.model.RigPlacementListener.Extras(
+                    placed.solid(), placed.light(), placed.seat());
+        }, studioShapes::shapeOf, seats);
         placements.sounds(sounds);
         // A piece that is a jukebox asks this what a disc plays: a material
         // on every version, a data component from 1.21. See Discs.
@@ -1512,8 +1519,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      */
     private void readFolderStudioContent(Path content, CommandSender to) {
         List<StudioContent> found = new ArrayList<>();
+        List<Path> roots = new ArrayList<>();
         for (Map.Entry<String, Path> entry
                 : PlainPack.studioManifests(content, StudioContent.IN_PACK).entrySet()) {
+            roots.add(entry.getValue().getParent());
             String where = entry.getKey() + "/" + StudioContent.IN_PACK;
             try {
                 StudioContent read = StudioContent.read(Files.readString(entry.getValue()), where, getLogger());
@@ -1530,6 +1539,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             }
         }
         pushedPacks.local(found);
+        // Their models' shapes, for a solid one and for vehicles.
+        studioShapes.useFolders(roots);
     }
 
     /**
@@ -1561,6 +1572,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         StudioContent all = StudioContent.union(pushedPacks.live());
         pushedAll.release();
         pushedAll = all;
+        // Models already standing take up a changed Players collide or Light.
+        if (rigPlacement != null) {
+            ai.resourcepack.engine.core.Regions.global(this, rigPlacement::refreshExtras);
+        }
         // A Tooltip an item names may have arrived or gone with them.
         items.tooltipsChanged();
         all.register(registry, getLogger());

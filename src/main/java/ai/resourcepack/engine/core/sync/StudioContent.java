@@ -243,6 +243,11 @@ public final class StudioContent {
      */
     private volatile Map<String, ai.resourcepack.engine.api.ModelInfo.Variation> variations = Map.of();
     private volatile Map<String, String> works = Map.of();
+    /**
+     * What a placed copy does for a player, by bare id: collide, give light,
+     * be sat on. Exceptions again; a model absent here does none of them.
+     */
+    private volatile Map<String, Placed> placed = Map.of();
     private volatile Map<ContentId, ai.resourcepack.engine.api.DialogInfo> dialogs = Map.of();
     private volatile Map<String, Armor3dSet> armor3d = Map.of();
     private volatile Map<ContentId, ai.resourcepack.engine.api.ShaderObjectInfo> objects = Map.of();
@@ -438,6 +443,7 @@ public final class StudioContent {
         copy.vehiclePassable = vehiclePassable;
         copy.variations = variations;
         copy.works = works;
+        copy.placed = placed;
         copy.dialogs = dialogs;
         copy.armor3d = armor3d;
         copy.objects = objects;
@@ -469,6 +475,7 @@ public final class StudioContent {
         Set<String> passable = new java.util.LinkedHashSet<>();
         Map<String, ai.resourcepack.engine.api.ModelInfo.Variation> varied = new LinkedHashMap<>();
         Map<String, String> worked = new LinkedHashMap<>();
+        Map<String, Placed> placedAll = new LinkedHashMap<>();
         Map<ContentId, ai.resourcepack.engine.api.DialogInfo> dialogs = new LinkedHashMap<>();
         Map<String, Armor3dSet> armor = new LinkedHashMap<>();
         Map<ContentId, ai.resourcepack.engine.api.ShaderObjectInfo> objects = new LinkedHashMap<>();
@@ -491,6 +498,7 @@ public final class StudioContent {
             passable.addAll(pack.vehiclePassable);
             varied.putAll(pack.variations);
             worked.putAll(pack.works);
+            placedAll.putAll(pack.placed);
             dialogs.putAll(pack.dialogs);
             armor.putAll(pack.armor3d);
             objects.putAll(pack.objects);
@@ -514,6 +522,7 @@ public final class StudioContent {
         all.vehiclePassable = Set.copyOf(passable);
         all.variations = Map.copyOf(varied);
         all.works = Map.copyOf(worked);
+        all.placed = Map.copyOf(placedAll);
         all.dialogs = Map.copyOf(dialogs);
         all.armor3d = Map.copyOf(armor);
         all.objects = Map.copyOf(objects);
@@ -642,6 +651,35 @@ public final class StudioContent {
      * or {@link ai.resourcepack.engine.api.ModelInfo.Variation#NONE} for a
      * model this has never heard of.
      */
+    /**
+     * What a placed copy of a pushed model does for a player.
+     *
+     * @param solid whether players collide with it
+     * @param light the light it gives, 0 for none
+     * @param seat  how far above its base a player sits, in blocks at 1x, or 0 for no seat
+     */
+    public record Placed(boolean solid, int light, float seat) {
+        public static final Placed NONE = new Placed(false, 0, 0f);
+
+        public boolean isNone() {
+            return !solid && light <= 0 && seat <= 0f;
+        }
+    }
+
+    /** What a placed copy of a pushed model does for a player, or {@link Placed#NONE}. */
+    public Placed modelPlaced(String id) {
+        Placed found = id == null ? null : placed.get(id);
+        return found == null ? Placed.NONE : found;
+    }
+
+    /** What arrived, clamped the way a content folder's {@code light:} and {@code seat:} are. */
+    static Placed placedOf(Model sent) {
+        boolean solid = Boolean.TRUE.equals(sent.solid);
+        int light = sent.light == null ? 0 : Math.max(0, Math.min(15, sent.light));
+        float seat = sent.seat == null || !Float.isFinite(sent.seat) ? 0f : Math.max(0f, Math.min(8f, sent.seat));
+        return new Placed(solid, light, seat);
+    }
+
     /** The game block a pushed model works as (a furnace kind or a station), or null for none. */
     public String modelWorks(String id) {
         return id == null ? null : works.get(id);
@@ -667,7 +705,7 @@ public final class StudioContent {
     /** Whether there is anything at all. */
     public boolean isEmpty() {
         return sounds.isEmpty() && screens.isEmpty() && huds.isEmpty() && vehicles.isEmpty()
-                && vehiclePassable.isEmpty() && variations.isEmpty() && works.isEmpty() && dialogs.isEmpty() && armor3d.isEmpty() && objects.isEmpty()
+                && vehiclePassable.isEmpty() && variations.isEmpty() && works.isEmpty() && placed.isEmpty() && dialogs.isEmpty() && armor3d.isEmpty() && objects.isEmpty()
                 && textEffects.isEmpty() && icons.isEmpty() && vfx.isEmpty() && transitions.isEmpty() && tooltips.isEmpty() && mobs.isEmpty();
     }
 
@@ -782,6 +820,7 @@ public final class StudioContent {
         Set<String> readPassable = new java.util.LinkedHashSet<>();
         Map<String, ai.resourcepack.engine.api.ModelInfo.Variation> readVariations = new LinkedHashMap<>();
         Map<String, String> readWorks = new LinkedHashMap<>();
+        Map<String, Placed> readPlaced = new LinkedHashMap<>();
         for (Model model : manifest.models == null ? List.<Model>of() : manifest.models) {
             if (model == null || model.id == null || model.id.isEmpty()) {
                 continue;
@@ -795,6 +834,10 @@ public final class StudioContent {
             }
             if (model.works != null && !model.works.isBlank()) {
                 readWorks.put(model.id, model.works.trim());
+            }
+            Placed extras = placedOf(model);
+            if (!extras.isNone()) {
+                readPlaced.put(model.id, extras);
             }
         }
 
@@ -1012,6 +1055,7 @@ public final class StudioContent {
         vehiclePassable = Set.copyOf(readPassable);
         variations = Map.copyOf(readVariations);
         works = Map.copyOf(readWorks);
+        placed = Map.copyOf(readPlaced);
         dialogs = Map.copyOf(readDialogs);
         armor3d = Map.copyOf(readArmor);
         objects = Map.copyOf(readObjects);
@@ -1627,10 +1671,17 @@ public final class StudioContent {
         Set<String> modelIds = new java.util.LinkedHashSet<>(vehiclePassable);
         modelIds.addAll(variations.keySet());
         modelIds.addAll(works.keySet());
+        modelIds.addAll(placed.keySet());
         for (String id : modelIds) {
             Model model = new Model();
             model.id = id;
             model.works = works.get(id);
+            Placed extras = placed.get(id);
+            if (extras != null) {
+                model.solid = extras.solid() ? Boolean.TRUE : null;
+                model.light = extras.light() > 0 ? extras.light() : null;
+                model.seat = extras.seat() > 0f ? extras.seat() : null;
+            }
             if (vehiclePassable.contains(id)) {
                 model.vehicleCollision = Boolean.FALSE;
             }

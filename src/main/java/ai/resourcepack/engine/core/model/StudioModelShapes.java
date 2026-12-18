@@ -57,6 +57,19 @@ public final class StudioModelShapes {
     private volatile Path pack;
 
     /**
+     * The roots of the Studio exports dropped into the content folder, asked
+     * after the pushed pack. Their models are placed exactly as a pushed one's,
+     * so a solid one, or one a vehicle stops at, needs its shape just the same.
+     */
+    private volatile java.util.List<Path> folders = java.util.List.of();
+
+    /** Adopts the content folder's Studio exports, after every content load. */
+    public void useFolders(java.util.List<Path> roots) {
+        this.folders = roots == null ? java.util.List.of() : java.util.List.copyOf(roots);
+        shapes.clear();
+    }
+
+    /**
      * Adopts a freshly pushed pack.
      *
      * <p>Called with the file the push downloaded. The cache goes with the old
@@ -97,6 +110,12 @@ public final class StudioModelShapes {
             return known;
         }
         ModelShape read = readFromPack(modelId);
+        if (read == null || read.isEmpty()) {
+            ModelShape folder = readFromFolders(modelId);
+            if (folder != null) {
+                read = folder;
+            }
+        }
         // <strong>Only a settled answer is cached.</strong> "This pack has no
         // such model" is settled and worth remembering; "the zip would not
         // open" is not — a push replaces the file underneath us, so a read
@@ -108,6 +127,27 @@ public final class StudioModelShapes {
             return read;
         }
         return ModelShape.NONE;
+    }
+
+    /** The model's boxes from a dropped-in export, or null when none of them has it. */
+    private ModelShape readFromFolders(String modelId) {
+        if (modelId.indexOf('/') >= 0 || modelId.indexOf('\\') >= 0 || modelId.contains("..")) {
+            return null;
+        }
+        for (Path root : folders) {
+            Path file = root.resolve(PREFIX + modelId + ".json");
+            if (!Files.isRegularFile(file)) {
+                continue;
+            }
+            try {
+                return Geometry.read(Files.readAllBytes(file), NAMESPACE)
+                        .map(model -> model.bounds().shape())
+                        .orElse(ModelShape.NONE);
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /**

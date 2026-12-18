@@ -455,6 +455,15 @@ final class StudioWire {
          * same terms: only for the models that have one.
          */
         PlaceVariation variation;
+        /**
+         * Whether players collide with a placed copy, or absent for no. The engine
+         * fills the blocks the model's own shape covers with barriers.
+         */
+        Boolean solid;
+        /** The light a placed copy gives, 1-15, or absent for none. */
+        Integer light;
+        /** How far above its base a player sits, in blocks at 1x, or absent for no seat. */
+        Float seat;
     }
 
     /**

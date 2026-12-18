@@ -106,6 +106,29 @@ public final class RigPlacementListener implements Listener {
      */
     private final NamespacedKey itemScaleKey;
 
+    /**
+     * What a placed copy of a pushed model does for a player.
+     *
+     * @param solid whether players collide with it
+     * @param light the light it gives, 0 for none
+     * @param seat  how far above its base a player sits, in blocks at 1x, or 0 for no seat
+     */
+    public record Extras(boolean solid, int light, float seat) {
+        public static final Extras NONE = new Extras(false, 0, 0f);
+    }
+
+    /** What a pushed model does for a player, by its bare id; wired in at startup. */
+    private java.util.function.Function<String, Extras> extras = id -> Extras.NONE;
+
+    /** A pushed model's boxes, by its bare id, for its barriers; wired in at startup. */
+    private java.util.function.Function<String, ai.resourcepack.engine.api.ModelShape> shapes =
+            id -> ai.resourcepack.engine.api.ModelShape.NONE;
+
+    /** Where a placed model's player sits; wired in at startup, null before. */
+    private Seats seats;
+
+    private final PlacedBlocks placedBlocks;
+
     /** How a player's placement of a pushed model varies; wired in at startup. */
     private java.util.function.Function<String, ai.resourcepack.engine.api.ModelInfo.Variation> variations =
             id -> ai.resourcepack.engine.api.ModelInfo.Variation.NONE;
@@ -126,6 +149,67 @@ public final class RigPlacementListener implements Listener {
         this.placedYawKey = host.key("model-yaw");
         this.bedrockSlotKey = host.key("bedrock-slot");
         this.itemScaleKey = host.key("rig-item-scale");
+        this.placedBlocks = new PlacedBlocks(host.key("rig-barriers"), host.key("rig-light"), host.key("rig-placed"));
+    }
+
+    /**
+     * Wires in what a pushed model does for a player (collide, light, seat),
+     * its shape, and the seats it is sat on with.
+     */
+    public void extras(java.util.function.Function<String, Extras> extras,
+            java.util.function.Function<String, ai.resourcepack.engine.api.ModelShape> shapes, Seats seats) {
+        this.extras = extras == null ? id -> Extras.NONE : extras;
+        this.shapes = shapes == null ? id -> ai.resourcepack.engine.api.ModelShape.NONE : shapes;
+        this.seats = seats;
+    }
+
+    /** A pushed model's extras, asked by the id a stack carries and then its lower-case form. */
+    private Extras extrasOf(String modelId) {
+        Extras found = extras.apply(modelId);
+        if (found == null || found.equals(Extras.NONE)) {
+            found = extras.apply(modelId.toLowerCase(java.util.Locale.ROOT));
+        }
+        return found == null ? Extras.NONE : found;
+    }
+
+    /**
+     * Stands up (or takes down) the barriers and the light behind one placed
+     * Studio model, to match what its model asks for now.
+     *
+     * @param force rebuild even if nothing about the placement moved, for a
+     *              push that may have redrawn the model
+     */
+    private void applyExtras(Interaction hitbox, boolean force) {
+        org.bukkit.persistence.PersistentDataContainer data = hitbox.getPersistentDataContainer();
+        if (data.has(authoredKey, PersistentDataType.STRING) || isCarriedAnchor(hitbox)) return;
+        String modelId = data.get(modelKey, PersistentDataType.STRING);
+        if (modelId == null || modelId.contains("__part")) return;
+        Extras wanted = extrasOf(modelId);
+        Float yaw = data.get(placedYawKey, PersistentDataType.FLOAT);
+        Float scale = data.get(scaleKey, PersistentDataType.FLOAT);
+        float size = scale == null || !(scale > 0f) ? 1f : scale;
+        ai.resourcepack.engine.api.ModelShape shape = wanted.solid()
+                ? shapeOf(modelId) : ai.resourcepack.engine.api.ModelShape.NONE;
+        placedBlocks.apply(hitbox, wanted.solid(), wanted.light(), shape, yaw == null ? 0f : yaw, size, force);
+    }
+
+    private ai.resourcepack.engine.api.ModelShape shapeOf(String modelId) {
+        ai.resourcepack.engine.api.ModelShape shape = shapes.apply(modelId);
+        if (shape == null || shape.isEmpty()) {
+            shape = shapes.apply(modelId.toLowerCase(java.util.Locale.ROOT));
+        }
+        return shape == null ? ai.resourcepack.engine.api.ModelShape.NONE : shape;
+    }
+
+    /**
+     * Every placed Studio model in a loaded chunk, brought in line with its
+     * model after a push: a model ticked solid in Studio becomes solid where it
+     * already stands, and one unticked stops being.
+     */
+    public void refreshExtras() {
+        if (machinesPlugin != null) {
+            ai.resourcepack.engine.core.Regions.loaded(machinesPlugin, Interaction.class, hitbox -> applyExtras(hitbox, true));
+        }
     }
 
     private org.bukkit.plugin.Plugin machinesPlugin;
@@ -241,9 +325,12 @@ public final class RigPlacementListener implements Listener {
 
     @EventHandler
     public void onMachinesLoad(org.bukkit.event.world.EntitiesLoadEvent event) {
-        if (furnaces == null) return;
         for (Entity entity : event.getEntities()) {
-            if (entity instanceof Interaction) adoptMachine((Interaction) entity);
+            if (!(entity instanceof Interaction)) continue;
+            // A setting changed while this chunk was away reaches it as it
+            // comes back. Nothing is done when nothing about it moved.
+            applyExtras((Interaction) entity, false);
+            if (furnaces != null) adoptMachine((Interaction) entity);
         }
     }
 
@@ -442,6 +529,7 @@ public final class RigPlacementListener implements Listener {
         // Before the trigger, so the place animation reaches the Bedrock copy.
         bedrock.rigPlaced(hitbox, modelId);
         animator.trigger(hitbox, RigAnimations.TRIGGER_PLACE, placer);
+        applyExtras(hitbox, true);
         return hitbox;
     }
 
@@ -470,13 +558,47 @@ public final class RigPlacementListener implements Listener {
                         .orElse(null),
                 hitbox, placement(hitbox), event.getClickedPosition());
         Bukkit.getPluginManager().callEvent(clicked);
-        if (!clicked.isCancelled() && useMachine(event.getPlayer(), hitbox)) {
+        // A machine that is also a seat opens on a plain click and sits on a
+        // sneaking one, as a content folder's piece does.
+        boolean sitInstead = event.getPlayer().isSneaking() && extrasOf(modelId).seat() > 0f;
+        if (!clicked.isCancelled() && !sitInstead && useMachine(event.getPlayer(), hitbox)) {
             event.setCancelled(true);
             return;
         }
-        if (clicked.isCancelled() || !animator.hasTrigger(modelId, RigAnimations.TRIGGER_RIGHT_CLICK)) return;
+        if (clicked.isCancelled()) return;
+        // A right-click animation gets the click before sitting does, as on a
+        // content folder's piece: shift-right-click still sits.
+        boolean animates = animator.hasTrigger(modelId, RigAnimations.TRIGGER_RIGHT_CLICK);
+        if (animates && !event.getPlayer().isSneaking()) {
+            event.setCancelled(true);
+            animator.trigger(hitbox, RigAnimations.TRIGGER_RIGHT_CLICK, event.getPlayer());
+            return;
+        }
+        Extras extra = extrasOf(modelId);
+        if (extra.seat() > 0f && seats != null) {
+            event.setCancelled(true);
+            seats.sit(event.getPlayer(), seatOf(hitbox, extra.seat()), placement(hitbox));
+            return;
+        }
+        if (!animates) return;
         event.setCancelled(true);
         animator.trigger(hitbox, RigAnimations.TRIGGER_RIGHT_CLICK, event.getPlayer());
+    }
+
+    /**
+     * Where a player sits on a placed Studio model: over its anchor, {@code seat}
+     * blocks up at 1x, scaled with the placement, facing the way the model's
+     * front does. A placement fronts the player who put it down, so the sitter
+     * faces back the way they were looking.
+     */
+    private Location seatOf(Interaction hitbox, float seat) {
+        Float yaw = hitbox.getPersistentDataContainer().get(placedYawKey, PersistentDataType.FLOAT);
+        Float scale = hitbox.getPersistentDataContainer().get(scaleKey, PersistentDataType.FLOAT);
+        float size = scale == null || !(scale > 0f) ? 1f : scale;
+        Location at = hitbox.getLocation().add(0, seat * size, 0);
+        at.setYaw((yaw == null ? 0f : yaw) + 180f);
+        at.setPitch(0f);
+        return at;
     }
 
     private ItemDisplay spawnStaticDisplay(Block target, String modelId, ItemStack sourceItem, float yaw, float scale) {
@@ -614,6 +736,7 @@ public final class RigPlacementListener implements Listener {
         World world = hitbox.getWorld();
         animator.untrackHitbox(hitbox.getUniqueId());
         bedrock.rigRemoved(hitbox.getUniqueId());
+        placedBlocks.clear(hitbox);
         hitbox.remove();
 
         if (!dropItem) return;
