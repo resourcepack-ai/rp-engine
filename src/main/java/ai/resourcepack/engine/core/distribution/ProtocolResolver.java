@@ -44,9 +44,11 @@ public final class ProtocolResolver {
     private final Method getPlayerVersion;
     private final Object viaApi;
     private final String serverVersion;
+    private final int serverProtocol;
 
     public ProtocolResolver(Logger logger) {
         this.serverVersion = readServerVersion();
+        this.serverProtocol = readServerProtocol();
 
         Object api = null;
         Method method = null;
@@ -82,6 +84,21 @@ public final class ProtocolResolver {
     }
 
     /**
+     * The server's own protocol number, or -1 where nothing says (Spigot
+     * before 26.1, whose names are obfuscated).
+     *
+     * <p>Without Via this is every player's protocol, and it is the better
+     * key into the manifest than {@link #serverVersion()}: Studio names one
+     * build for a run of releases ("26.4" serves 26.4.1 too, "1.21.9" serves
+     * 1.21.10), so a server on the second release of a run found no entry by
+     * name and served nobody, while the protocol list the manifest carries
+     * names every release the build is for.
+     */
+    public int serverProtocol() {
+        return serverProtocol;
+    }
+
+    /**
      * The player's protocol number, or -1 when we have no better answer than
      * "the server's version", which the caller resolves by name instead.
      */
@@ -104,5 +121,34 @@ public final class ProtocolResolver {
      */
     private static String readServerVersion() {
         return Compatibility.readServerVersion();
+    }
+
+    /**
+     * Paper's {@code UnsafeValues#getProtocolVersion}, else on Spigot, which
+     * has no API for it, the game's own {@code SharedConstants}: from 26.1 the
+     * game ships unobfuscated, so it is there by that name. Both reflective,
+     * because neither is on every server this engine runs on.
+     */
+    private static int readServerProtocol() {
+        try {
+            Object unsafe = Bukkit.getUnsafe();
+            Method method = unsafe.getClass().getMethod("getProtocolVersion");
+            int paper = positive(method.invoke(unsafe));
+            if (paper > 0) {
+                return paper;
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // Not Paper: ask the game.
+        }
+        try {
+            Class<?> constants = Class.forName("net.minecraft.SharedConstants");
+            return positive(constants.getMethod("getProtocolVersion").invoke(null));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return -1;
+        }
+    }
+
+    private static int positive(Object result) {
+        return result instanceof Integer && (Integer) result > 0 ? (Integer) result : -1;
     }
 }

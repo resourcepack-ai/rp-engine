@@ -451,7 +451,7 @@ public final class DistributionManager implements Listener {
      */
     private Manifest.Entry mirrorEntry(Manifest current) {
         String server = protocols.serverVersion();
-        Manifest.Entry exact = current.byVersion(server);
+        Manifest.Entry exact = serversOwn(current);
         if (exact != null) {
             return exact;
         }
@@ -619,7 +619,19 @@ public final class DistributionManager implements Listener {
         if (protocol > 0) {
             return manifest.byProtocol(protocol);
         }
-        return manifest.byVersion(protocols.serverVersion());
+        return serversOwn(manifest);
+    }
+
+    /**
+     * The artifact built for the server's own release: by its protocol, which
+     * names every release a build serves, then by its name. By name alone, a
+     * 26.4.1 server found nothing in a release built as "26.4" and every
+     * player was recorded as on a version nobody published.
+     */
+    private Manifest.Entry serversOwn(Manifest current) {
+        int protocol = protocols.serverProtocol();
+        Manifest.Entry entry = protocol > 0 ? current.byProtocol(protocol) : null;
+        return entry != null ? entry : current.byVersion(protocols.serverVersion());
     }
 
     @EventHandler
