@@ -646,6 +646,7 @@ public final class ModelInfo {
     private float seatSide;
     private float seatForward;
     private boolean vehicleCollision = true;
+    private boolean solidShape;
     private Variation variation = Variation.NONE;
     private ModelShape shape = ModelShape.NONE;
     private StorageSpec storage;
@@ -908,6 +909,7 @@ public final class ModelInfo {
     private ModelInfo copy() {
         ModelInfo made = of(id, item, facing, scale, width, height, solid, seat,
                 light, surface, drop);
+        made.solidShape = solidShape;
         made.seatSide = seatSide;
         made.seatForward = seatForward;
         made.vehicleCollision = vehicleCollision;
@@ -940,6 +942,31 @@ public final class ModelInfo {
      */
     public boolean solid() {
         return solid;
+    }
+
+    /**
+     * Whether a solid piece is solid through its whole shape ({@code solid: shape})
+     * rather than only in its anchor block.
+     *
+     * <p>Then every block the model's own cubes fill gets a barrier, measured
+     * off the model as it is turned, sized and moved, so a bench is solid along
+     * its length and a statue up its height, while a rug or a thin rail stays
+     * something you walk over. Always false when {@link #solid()} is.
+     */
+    public boolean solidShape() {
+        return solid && solidShape;
+    }
+
+    /**
+     * The same model, solid through its whole shape or only in its anchor.
+     * Means nothing unless it is also {@link #solid()}.
+     *
+     * <p>A copy, for the reason {@link #withSeatOffset} gives.
+     */
+    public ModelInfo withSolidShape(boolean whole) {
+        ModelInfo changed = copy();
+        changed.solidShape = whole;
+        return changed;
     }
 
     /**

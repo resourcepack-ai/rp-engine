@@ -100,6 +100,13 @@ public final class ModelPlacementListener implements Listener {
     /** Wired in at startup, so a piece that grows keeps where it was moved to. */
     private ModelAdjust adjust;
 
+    /** The barriers through a {@code solid: shape} piece. Null until wired, and then only the anchor is solid. */
+    private SolidCells solidCells;
+
+    public void solidCells(SolidCells solidCells) {
+        this.solidCells = solidCells;
+    }
+
     public void adjust(ModelAdjust adjust) {
         this.adjust = adjust;
     }
@@ -628,12 +635,64 @@ public final class ModelPlacementListener implements Listener {
             animator.trigger(hitbox, RigAnimations.TRIGGER_PLACE, null);
         }
 
-        anchor(hitbox, info.solid(), info.light());
+        settle(hitbox, info, 0);
         if (!info.connects().isEmpty()) {
             // It and the pieces it now joins take their places in the row.
             rejoin(target);
         }
         return hitbox;
+    }
+
+    /**
+     * Makes a piece as solid and as lit as it is in state {@code index}: its
+     * anchor through {@link #anchor}, and for a {@code solid: shape} piece every
+     * other block its cubes fill through {@link SolidCells}.
+     *
+     * <p>A shape piece whose anchor block is not among the blocks it fills (an
+     * arch, a lamp post that is all post above a thin base) is not solid there,
+     * so its anchor may carry its light after all. One whose model could not be
+     * measured falls back to the anchor alone, which is what {@code solid: true}
+     * gives.
+     */
+    private void settle(Interaction hitbox, ModelInfo info, int index) {
+        boolean solid = info.solidIn(index);
+        if (!solid || !info.solidShape() || solidCells == null || info.shape().isEmpty()) {
+            anchor(hitbox, solid, solid ? 0 : info.lightIn(index));
+            if (solidCells != null) {
+                solidCells.clear(hitbox);
+            }
+            return;
+        }
+        List<int[]> cells = SolidCells.cells(info.shape(), poseOf(hitbox, info, index));
+        boolean anchorSolid = SolidCells.includesAnchor(cells);
+        anchor(hitbox, anchorSolid, anchorSolid ? 0 : info.lightIn(index));
+        solidCells.fill(hitbox, SolidCells.withoutAnchor(cells));
+    }
+
+    /**
+     * Where a piece's picture is, for {@link SolidCells}: its heading and size,
+     * where {@code /rp adjust} moved it, and a still piece's state turn and
+     * offset (an animated one's states do not move it; see {@link #pose}).
+     */
+    private SolidCells.Pose poseOf(Interaction hitbox, ModelInfo info, int index) {
+        SolidCells.Pose pose = SolidCells.Pose.of(yawOf(hitbox), info.scale() * multiplierOf(hitbox))
+                .moved(ModelAdjust.offsetOf(hitbox.getPersistentDataContainer(), offsetKey));
+        ModelInfo.State state = index == 0 ? null : info.state(index).orElse(null);
+        if (state != null && !isRig(info)) {
+            pose = pose.inState(state.turn(), state.offsetX(), state.offsetY(), state.offsetZ());
+        }
+        return pose;
+    }
+
+    /**
+     * Works a piece's solid blocks out again, after {@code /rp adjust} moved,
+     * turned or resized it. Nothing for a piece that is not ours.
+     */
+    public void refreshSolid(Interaction hitbox) {
+        ModelInfo info = idOf(hitbox).map(model::get).orElse(null);
+        if (info != null && info.solidShape()) {
+            settle(hitbox, info, stateOf(hitbox));
+        }
     }
 
     /**
@@ -1164,8 +1223,7 @@ public final class ModelPlacementListener implements Listener {
         } else {
             hitbox.getPersistentDataContainer().set(stateKey, PersistentDataType.INTEGER, index);
         }
-        boolean solid = info.solidIn(index);
-        anchor(hitbox, solid, solid ? 0 : info.lightIn(index));
+        settle(hitbox, info, index);
         refreshLook(hitbox, info);
         pose(hitbox, info, info.state(index).orElse(null));
         String sound = index == 0
@@ -1610,6 +1668,10 @@ public final class ModelPlacementListener implements Listener {
         } else if (hitbox.getPersistentDataContainer().has(lightKey, PersistentDataType.BYTE)
                 && anchor.getType() == Material.LIGHT) {
             anchor.setType(Material.AIR, false);
+        }
+        // And every barrier past the anchor, for the same reason.
+        if (solidCells != null) {
+            solidCells.clear(hitbox);
         }
         bedrock.rigRemoved(hitbox.getUniqueId());
         if (growth != null) {

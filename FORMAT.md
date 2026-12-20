@@ -618,7 +618,7 @@ chair:
   place:
     facing: cardinal     # cardinal | diagonal | free | fixed
     scale: 1.0
-    solid: false         # true puts a barrier behind it
+    solid: false         # shape: barriers through the whole model. true: one, in its own block
     vehicle-collision: true  # false lets vehicles drive through it
     seat: 0.5            # sit on it, this far above its base. 0 is no seat
     light: 0            # 0-15, what it gives off. A lamp wants 14.
@@ -652,14 +652,21 @@ it already decided how big it is, and a hitbox smaller than what you can see
 means most of a statue cannot be punched and the part that can is buried
 inside it.
 
-`solid: false` by default: a display entity has no collision at all, and
-`solid: true` puts an invisible barrier block behind it, removed when the model
-is broken.
+`solid: false` by default: a display entity has no collision at all.
+`solid: shape` (0.3.13) puts an invisible barrier in every block the model's
+cubes fill, measured off the model as it is turned, sized, moved by
+`/rp adjust` and posed by a state, so a bench is solid along its length and a
+statue up its height. A block where the art is under a quarter of a block thick
+on any axis (a rug, a painting, a rail) gets none, because a barrier is a whole
+cube. `solid: true` is one barrier in the anchor block, whatever shape the
+piece is. Either way the barriers go only into air, never into a block a
+living thing stands in, are taken away when the piece is broken, and a click
+on one is a click on the piece: punching breaks it, right-clicking uses it.
+A model that could not be measured is solid in its anchor only, with a warning.
 
 `vehicle-collision: true` by default, and it is a different question with a
-different answer. `solid` is about a **walking** player and is bought with a
-barrier block — one cube, at the anchor, whatever shape the piece is — which is
-why it is opt-in: it writes to the world. This is about a **driving** one, it
+different answer. `solid` is about a **walking** player and is bought with
+barrier blocks, which is why it is opt-in: it writes to the world. This is about a **driving** one, it
 covers the whole piece rather than one block of it, and it costs the world
 nothing: a vehicle asks the placed models around it where they are.
 
@@ -1096,7 +1103,7 @@ Right-click goes to the next state, and after the last one back to the start.
 |---|---|
 | `model` | An item whose model it wears, or a model id with no item of its own (see below) |
 | `light` | 0-15. `0` is dark |
-| `solid` | Whether a barrier stands in it, as the piece's own `solid:` |
+| `solid` | Whether it is solid in this state, `true` or `false`. On a `solid: shape` piece `true` is the whole shape, turned and moved as the state turns and moves it |
 | `turn` | Degrees added to the way it faces. A hinged door |
 | `offset` | `[right, up, forward]` in blocks, the same directions as a [seat's](#sitting-on-one) `x`, `y` and `z`, so it moves along the piece however it was put down. A sliding door |
 | `sound` | Played on arriving in this state |

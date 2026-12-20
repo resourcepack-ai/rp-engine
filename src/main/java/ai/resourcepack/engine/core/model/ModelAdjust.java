@@ -402,6 +402,19 @@ public final class ModelAdjust {
             hitbox.setInteractionWidth(width);
             hitbox.setInteractionHeight(height);
         }
+        // A piece solid through its shape is solid where the picture now is.
+        afterChange.accept(hitbox);
+    }
+
+    /** Told about every piece once it has been moved, turned or resized; see {@link #afterChange}. */
+    private java.util.function.Consumer<Interaction> afterChange = hitbox -> { };
+
+    /**
+     * What to run on a piece after it changed: wired at startup to work its
+     * solid blocks out again, which are measured off where the picture is.
+     */
+    public void afterChange(java.util.function.Consumer<Interaction> afterChange) {
+        this.afterChange = afterChange == null ? hitbox -> { } : afterChange;
     }
 
     /**

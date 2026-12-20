@@ -73,6 +73,36 @@ class ModelDefinitionsTest {
         assertTrue(model.solid());
     }
 
+    @Test
+    void solidShapeIsSolidThroughTheWholeModel() throws IOException {
+        chair("  place:\n    solid: shape\n");
+
+        ModelInfo model = one(parse(), "mypack:chair");
+
+        assertTrue(model.solid(), "shape is a kind of solid, so everything that asks solid() still sees it");
+        assertTrue(model.solidShape());
+    }
+
+    @Test
+    void solidTrueIsStillOnlyTheAnchor() throws IOException {
+        chair("  place:\n    solid: true\n");
+
+        ModelInfo model = one(parse(), "mypack:chair");
+
+        assertTrue(model.solid());
+        assertFalse(model.solidShape());
+    }
+
+    @Test
+    void anUnreadableSolidWarnsAndIsNotSolid() throws IOException {
+        chair("  place:\n    solid: yes please\n");
+
+        ModelDefinitions.Result result = parse();
+
+        assertFalse(one(result, "mypack:chair").solid());
+        assertTrue(result.diagnostics().stream().anyMatch(d -> d.message().contains("true, false or shape")));
+    }
+
     // ---- light, surface and drops ---------------------------------------
 
     @Test

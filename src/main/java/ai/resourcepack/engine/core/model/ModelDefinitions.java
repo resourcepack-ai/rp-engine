@@ -222,13 +222,30 @@ public final class ModelDefinitions {
                 ? ai.resourcepack.engine.api.ModelShape.NONE
                 : measured.shape();
 
+        // `solid: shape` is solid through every block the model's cubes fill;
+        // true is the one barrier in its anchor, as it always was. Anything
+        // else is a warning and not solid, as an unreadable true always was.
+        boolean solidShape = body.string("solid")
+                .map(text -> text.trim().equalsIgnoreCase("shape")).orElse(false);
+        boolean solid = solidShape || body.bool("solid").orElse(Boolean.FALSE);
+        if (body.has("solid") && !solidShape && body.bool("solid").isEmpty()) {
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    "solid: " + body.raw("solid") + " is not true, false or shape. It is not solid."));
+        }
+        if (solidShape && shape.isEmpty()) {
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    "solid: shape needs the model's cubes, and this model could not be measured. "
+                            + "Only the block it stands in is solid."));
+        }
+
         return Optional.of(ModelInfo.of(definition.id(), definition.id(), facing,
-                        scale, width, height, body.bool("solid").orElse(Boolean.FALSE), seat,
+                        scale, width, height, solid, seat,
                         light, surface, drop)
                 .withSeatOffset(seatSide, seatForward)
                 .withVehicleCollision(vehicleCollision)
                 .withVariation(variation(body, origin, where, diagnostics))
                 .withShape(shape)
+                .withSolidShape(solidShape)
                 .withStorage(storage)
                 .withJukebox(jukebox)
                 .withFurnace(furnace)

@@ -533,6 +533,14 @@ public final class RigPlacementListener implements Listener {
         return hitbox;
     }
 
+    /**
+     * Rebuilds one placed Studio model's barriers and light where it now
+     * stands; wired to {@code /rp adjust}, which can turn and resize it.
+     */
+    public void refreshSolid(Interaction hitbox) {
+        applyExtras(hitbox, true);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onUse(PlayerInteractAtEntityEvent event) {
         if (!(event.getRightClicked() instanceof Interaction)) return;

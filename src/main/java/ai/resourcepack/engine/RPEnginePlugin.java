@@ -961,6 +961,17 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             return authored.isEmpty() ? studioShapes.shapeOf(id) : authored;
         });
         placements.adjust(modelAdjust);
+        // Barriers through every block a content folder piece's cubes fill
+        // (`solid: shape`). A pushed Studio model's Players collide switch is
+        // the rig listener's own PlacedBlocks; adjust rebuilds both.
+        ai.resourcepack.engine.core.model.SolidCells solidCells =
+                new ai.resourcepack.engine.core.model.SolidCells(this);
+        placements.solidCells(solidCells);
+        modelAdjust.afterChange(hitbox -> {
+            placements.refreshSolid(hitbox);
+            rigPlacement.refreshSolid(hitbox);
+        });
+        getServer().getPluginManager().registerEvents(solidCells, this);
         // Models.place(Location, ContentId, ...) puts these down for a plugin.
         models.authored(placements);
         placements.placements(models::handleFor);
