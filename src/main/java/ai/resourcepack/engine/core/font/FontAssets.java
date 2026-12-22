@@ -52,6 +52,7 @@ public final class FontAssets implements PackContributor {
     static final int FAST_MAX_FORMAT = 9999;
 
     private final boolean fast;
+    private final boolean shadows;
 
     public FontAssets() {
         this(false);
@@ -59,7 +60,13 @@ public final class FontAssets implements PackContributor {
 
     /** @param fast {@code pack.fast-fonts}: also write the default font in the order that loads fast */
     public FontAssets(boolean fast) {
+        this(fast, false);
+    }
+
+    /** @param shadows whether boss bars on this server draw a shadow under their backgrounds */
+    public FontAssets(boolean fast, boolean shadows) {
         this.fast = fast;
+        this.shadows = shadows;
     }
 
     @Override
@@ -127,7 +134,10 @@ public final class FontAssets implements PackContributor {
         // middle or on the right.
         providers.addAll(ai.resourcepack.engine.core.scoreboard.ScoreboardAssets.contribute(bundle, loaded, into));
 
-        if (providers.isEmpty() && !ai.resourcepack.engine.core.scoreboard.ScoreboardAssets.any(bundle, loaded)) {
+        providers.addAll(ai.resourcepack.engine.core.bossbar.BossBarAssets.backgrounds(bundle, loaded, into, shadows));
+
+        if (providers.isEmpty() && !ai.resourcepack.engine.core.scoreboard.ScoreboardAssets.any(bundle, loaded)
+                && !ai.resourcepack.engine.core.bossbar.BossBarAssets.any(bundle, loaded)) {
             return;
         }
 

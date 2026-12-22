@@ -9,6 +9,10 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
 import ai.resourcepack.engine.core.Messages;
+import ai.resourcepack.engine.core.font.GlyphAllocator;
+import ai.resourcepack.engine.core.font.OverlayRuntime;
+import ai.resourcepack.engine.core.font.PanelReader;
+import ai.resourcepack.engine.core.font.PanelSkin;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.stream.Collectors;
 
 /**
  * Reads boss bar definitions out of a load report.
@@ -33,6 +38,21 @@ import java.util.OptionalDouble;
  *   permission: myserver.event
  *   priority: 0
  *   auto: true
+ *   background: "#10121a"          # a box behind the words; a scoreboard's fields
+ *   if: "{phase} == boss"          # shown only while this holds
+ *
+ * # several boxes side by side, in place of text:
+ *   boxes:
+ *     - ":mypack:pin: &amp;f{region}"
+ *     - { text: "&amp;e{event}", background: "#5a3b00", if: "{event} != ''" }
+ *   gap: 4
+ *
+ * # or one after another, in place of either:
+ *   rotate:
+ *     - "&amp;7Vote with &amp;f/vote"
+ *     - { text: "&amp;7Read the &amp;f/rules", ticks: 60, if: "{level} &lt; 5" }
+ *     - { boxes: [...] }
+ *   rotate-every: 100
  * </pre>
  *
  * <p>Free of Bukkit, like every definition reader here: the colour and style
@@ -46,9 +66,48 @@ public final class BossBarDefinitions {
     private BossBarDefinitions() {
     }
 
+    /** How long each of a {@code rotate:} is up, in ticks, unless it says. */
+    static final int ROTATE_TICKS = 100;
+
+    /**
+     * One boss bar, with what the engine needs beyond what {@link BossBarInfo}
+     * tells a plugin.
+     *
+     * @param lines what its title says: one, or several that take turns
+     * @param gap   how far apart boxes side by side are
+     * @param when  the condition it is shown under, empty for always
+     */
+    public record Bar(BossBarInfo info, List<Line> lines, int gap, String when) {
+
+        /** Whether anything about it depends on a condition, so on the player and the moment. */
+        public boolean conditional() {
+            return !when.isEmpty() || lines.stream().anyMatch(line -> !line.when().isEmpty()
+                    || line.boxes().stream().anyMatch(box -> !box.when().isEmpty()));
+        }
+    }
+
+    /** What the title says at one time: a box or several side by side, and for how many ticks when it takes turns. */
+    public record Line(List<Box> boxes, int ticks, String when) {
+    }
+
+    /** One piece of the title: its words, and the panel behind them (null for none) with its first codepoint. */
+    public record Box(String text, String when, BossBarPanel panel, int codepoint) {
+    }
+
+    /**
+     * How many of the font's characters a definition's backgrounds take. The
+     * same walk {@link #parse} makes, so the two always agree.
+     */
+    public static int glyphs(ContentDefinition definition) {
+        Reader reader = new Reader(definition, 0, new ArrayList<>());
+        reader.lines(true);
+        return reader.used * PanelSkin.GLYPHS;
+    }
+
     /** Everything of kind BOSS_BAR in {@code loaded}, parsed. */
     public static Result parse(LoadReport loaded) {
-        Map<ContentId, BossBarInfo> bars = new LinkedHashMap<>();
+        Map<ContentId, Integer> codepoints = GlyphAllocator.allocate(loaded);
+        Map<ContentId, Bar> bars = new LinkedHashMap<>();
         List<Diagnostic> diagnostics = new ArrayList<>();
         if (loaded == null) {
             return new Result(Map.of(), List.of());
@@ -58,8 +117,12 @@ public final class BossBarDefinitions {
             String origin = definition.origin();
             String where = definition.id().path();
 
-            String text = body.string("text").or(() -> body.string("title")).orElse("");
             boolean bar = body.bool("bar").orElse(Boolean.TRUE);
+            Reader reader = new Reader(definition, codepoints.getOrDefault(definition.id(), -1), diagnostics);
+            List<Line> lines = reader.lines(bar);
+            // What it says to begin with, for a plugin that asks.
+            String text = lines.isEmpty() ? "" : lines.get(0).boxes().stream().map(Box::text)
+                    .collect(Collectors.joining("  "));
             if (text.isBlank() && !bar) {
                 diagnostics.add(Diagnostic.error(origin, where,
                         Messages.get("console.boss-bars.it-has-no-text-and")));
@@ -94,11 +157,125 @@ public final class BossBarDefinitions {
                         Messages.get("console.boss-bars.update-is-outside-1-to", "update", update)));
                 update = 20;
             }
-            bars.put(definition.id(), BossBarInfo.of(definition.id(), text, progress, colour, style, bar, update,
+            BossBarInfo info = BossBarInfo.of(definition.id(), text, progress, colour, style, bar, update,
                     body.bool("auto").orElse(Boolean.TRUE), body.strings("worlds"),
-                    body.string("permission").orElse(null), body.integer("priority").orElse(0)));
+                    body.string("permission").orElse(null), body.integer("priority").orElse(0));
+            bars.put(definition.id(), new Bar(info, lines,
+                    Math.max(0, Math.min(200, body.integer("gap").orElse(4))), condition(body)));
         }
         return new Result(Map.copyOf(bars), List.copyOf(diagnostics));
+    }
+
+    /** An {@code if:}, in the language a dialog's is written in, with {@code %name%} read as the text reads it; empty for none. */
+    private static String condition(DefinitionNode node) {
+        return OverlayRuntime.braced(node.string("if").map(String::trim).orElse(""));
+    }
+
+    /** Reads what one boss bar's title says, handing its backgrounds their characters in the order they are written. */
+    private static final class Reader {
+
+        private final DefinitionNode body;
+        private final String origin;
+        private final String where;
+        private final int codepoint;
+        private final List<Diagnostic> diagnostics;
+        private int[] padding;
+        /** How many backgrounds it has so far. */
+        private int used;
+
+        /** @param codepoint the first of its characters, or below 0 when there was no room for them */
+        Reader(ContentDefinition definition, int codepoint, List<Diagnostic> diagnostics) {
+            this.body = definition.body();
+            this.origin = definition.origin();
+            this.where = definition.id().path();
+            this.codepoint = codepoint;
+            this.diagnostics = diagnostics;
+        }
+
+        /** @param bar whether the bar is drawn under it, which leaves a background less room */
+        List<Line> lines(boolean bar) {
+            // A drawn bar starts two rows under the letters.
+            padding = bar ? new int[] {2, 5, 2, 5} : new int[] {3, 5, 3, 5};
+            Box shared = panel(body.raw("background"));
+
+            Object rotate = body.raw("rotate");
+            Object boxes = body.raw("boxes");
+            boolean text = body.raw("text") != null || body.raw("title") != null;
+            if ((rotate != null ? 1 : 0) + (boxes != null ? 1 : 0) + (text ? 1 : 0) > 1) {
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.boss-bars.text-boxes-and-rotate",
+                        "used", rotate != null ? "rotate" : "boxes")));
+            }
+            List<Line> lines = new ArrayList<>();
+            if (rotate != null) {
+                int every = ticks(body, "rotate-every", ROTATE_TICKS);
+                for (Object entry : rotate instanceof List<?> list ? list : List.of(rotate)) {
+                    DefinitionNode node = entry instanceof Map<?, ?> map ? DefinitionNode.of(map) : null;
+                    List<Box> made = node != null && node.raw("boxes") != null
+                            ? boxes(node.raw("boxes"), node.raw("background") == null
+                                    ? shared : panel(node.raw("background")))
+                            : boxes(entry, shared);
+                    if (!made.isEmpty()) {
+                        // One with boxes has its if: here; one with text: has it on its box, which is the same.
+                        lines.add(new Line(made, node == null ? every : ticks(node, "ticks", every),
+                                node == null ? "" : condition(node)));
+                    }
+                }
+            } else if (boxes != null) {
+                lines.add(new Line(boxes(boxes, shared), 0, ""));
+            } else {
+                lines.add(new Line(List.of(new Box(body.string("text").or(() -> body.string("title")).orElse(""), "",
+                        shared.panel(), shared.codepoint())), 0, ""));
+            }
+            lines.removeIf(line -> line.boxes().isEmpty());
+            return List.copyOf(lines);
+        }
+
+        private List<Box> boxes(Object raw, Box shared) {
+            List<Box> out = new ArrayList<>();
+            for (Object entry : raw instanceof List<?> list ? list : List.of(raw)) {
+                if (entry instanceof Map<?, ?> map) {
+                    DefinitionNode node = DefinitionNode.of(map);
+                    Object own = node.raw("background");
+                    Box behind = own == null ? shared : panel(own);
+                    out.add(new Box(node.string("text").orElse(""), condition(node), behind.panel(),
+                            behind.codepoint()));
+                } else if (entry instanceof List || entry == null) {
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.boss-bars.a-box-is-text-or")));
+                } else {
+                    out.add(new Box(entry.toString(), "", shared.panel(), shared.codepoint()));
+                }
+            }
+            return out;
+        }
+
+        /** A background as written, as a box with no words yet. */
+        private Box panel(Object raw) {
+            Box none = new Box("", "", null, 0);
+            if (!PanelReader.wanted(raw)) {
+                return none;
+            }
+            int first = codepoint + used++ * PanelSkin.GLYPHS;
+            if (codepoint < 0) {
+                if (used == 1) {
+                    diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.boss-bars.there-is-no-room-left")));
+                }
+                return none;
+            }
+            PanelReader read = new PanelReader(raw, origin, where, diagnostics);
+            return new Box("", "", BossBarPanel.of(read.skin(),
+                    read.padding(padding[0], padding[1], padding[2], padding[3])), first);
+        }
+
+        private int ticks(DefinitionNode node, String key, int fallback) {
+            int written = node.integer(key).orElse(fallback);
+            if (written >= 1 && written <= 72000) {
+                return written;
+            }
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.boss-bars.ticks-is-outside",
+                    "key", key, "value", written, "used", fallback)));
+            return fallback;
+        }
     }
 
     private static String colour(String written, String origin, String where, List<Diagnostic> diagnostics) {
@@ -194,16 +371,16 @@ public final class BossBarDefinitions {
     /** The boss bars, and what was wrong. */
     public static final class Result {
 
-        private final Map<ContentId, BossBarInfo> bars;
+        private final Map<ContentId, Bar> bars;
         private final List<Diagnostic> diagnostics;
 
-        Result(Map<ContentId, BossBarInfo> bars, List<Diagnostic> diagnostics) {
+        Result(Map<ContentId, Bar> bars, List<Diagnostic> diagnostics) {
             this.bars = bars;
             this.diagnostics = diagnostics;
         }
 
         /** Every boss bar that parsed, keyed by id. */
-        public Map<ContentId, BossBarInfo> bars() {
+        public Map<ContentId, Bar> bars() {
             return bars;
         }
 

@@ -47,10 +47,17 @@ final class AdventureBossBars {
     private final Object white;
     private final Object progress;
     private final Method actionBar;
+    private final Method fill;
+    private final Class<?> colors;
+    private final Class<?> overlays;
     private final Map<UUID, Object> bars = new ConcurrentHashMap<>();
 
     private AdventureBossBars(Method deserialize, Object gson, Method create, Method rename,
-                              Method show, Method hide, Object white, Object progress, Method actionBar) {
+                              Method show, Method hide, Object white, Object progress, Method actionBar, Method fill,
+                              Class<?> colors, Class<?> overlays) {
+        this.fill = fill;
+        this.colors = colors;
+        this.overlays = overlays;
         this.actionBar = actionBar;
         this.deserialize = deserialize;
         this.gson = gson;
@@ -87,7 +94,7 @@ final class AdventureBossBars {
             Object progress = overlay.getField("PROGRESS").get(null);
             Method actionBar = audience.getMethod("sendActionBar", component);
             return Optional.of(new AdventureBossBars(deserialize, gson, create, rename, show, hide, white, progress,
-                    actionBar));
+                    actionBar, bar.getMethod("progress", float.class), color, overlay));
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             return Optional.empty();
         }
@@ -142,6 +149,11 @@ final class AdventureBossBars {
         }
     }
 
+    /** Whether this player has the overlays' bar on their screen. */
+    boolean has(Player viewer) {
+        return bars.containsKey(viewer.getUniqueId());
+    }
+
     /** Takes this player's bar away, if they have one. */
     void clear(Player viewer) {
         Object bar = bars.remove(viewer.getUniqueId());
@@ -153,6 +165,70 @@ final class AdventureBossBars {
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             // A player who has left has no bar to hide; there is nothing else
             // this can fail on that a retry would fix.
+        }
+    }
+
+    /**
+     * A boss bar of its own, apart from the one {@link #show(Player, String)}
+     * keeps for the overlays.
+     *
+     * @param color   a name of Bukkit's {@code BarColor}, which are Adventure's too
+     * @param style   a name of Bukkit's {@code BarStyle}: {@code SOLID} or {@code SEGMENTED_10} and the rest
+     * @param shadows whether pictures in its title keep their shadow
+     */
+    Optional<PlayerBossBar> make(String color, String style, boolean shadows) {
+        try {
+            String overlay = style.equals("SOLID") ? "PROGRESS" : style.replace("SEGMENTED_", "NOTCHED_");
+            Object name = deserialize.invoke(gson, "{\"text\":\"\"}");
+            Object bar = create.invoke(null, name, 1f, colors.getField(color).get(null),
+                    overlays.getField(overlay).get(null));
+            return Optional.of(new Titled(bar, shadows));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** A boss bar whose title is components. */
+    private final class Titled extends PlayerBossBar {
+
+        private final Object bar;
+        private final boolean shadows;
+
+        Titled(Object bar, boolean shadows) {
+            this.bar = bar;
+            this.shadows = shadows;
+        }
+
+        @Override
+        public void title(java.util.List<Part> parts) {
+            try {
+                rename.invoke(bar, deserialize.invoke(gson, json(parts, shadows)));
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                // A title this server will not read (a face from a newer game) leaves the last one up.
+            }
+        }
+
+        @Override
+        public void progress(double value) {
+            call(fill, bar, (float) value);
+        }
+
+        @Override
+        public void show(Player player) {
+            call(show, player, bar);
+        }
+
+        @Override
+        public void hide(Player player) {
+            call(hide, player, bar);
+        }
+
+        private void call(Method method, Object on, Object with) {
+            try {
+                method.invoke(on, with);
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+                // A player who has left, or a server that is stopping: there is no screen to change.
+            }
         }
     }
 }

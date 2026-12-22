@@ -9,13 +9,13 @@ import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.ScoreboardInfo;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.font.GlyphAllocator;
+import ai.resourcepack.engine.core.font.PanelReader;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Reads scoreboard definitions out of a load report.
@@ -151,50 +151,13 @@ public final class ScoreboardDefinitions {
     private static ScoreboardPanel panel(DefinitionNode body, int lines, String origin, String where,
                                          List<Diagnostic> diagnostics) {
         Object raw = body.raw("background");
-        if (raw == null || Boolean.FALSE.equals(raw) || "none".equals(raw) || "false".equals(raw)) {
+        if (!PanelReader.wanted(raw)) {
             return null;
         }
-        ScoreboardPanel.Builder builder = ScoreboardPanel.builder().lines(lines);
-        // background: "#10121a" is the colour and nothing else.
-        DefinitionNode node = raw instanceof Map || Boolean.TRUE.equals(raw) || "true".equals(raw)
-                ? body.node("background").orElse(DefinitionNode.empty())
-                : DefinitionNode.of(Map.of("color", raw.toString()));
-
-        Optional<String> colour = node.string("color").or(() -> node.string("colour"));
-        int opacity = percent(node, "opacity", 78, origin, where, diagnostics);
-        builder.fill(argb(colour.orElse("#10121a"), opacity, "color", origin, where, diagnostics));
-        builder.radius(clamp(node.integer("radius").orElse(3), 0, 16));
-
-        Optional<String> border = node.string("border");
-        if (border.isPresent()) {
-            builder.border(argb(border.get(), percent(node, "border-opacity", 100, origin, where, diagnostics),
-                    "border", origin, where, diagnostics), clamp(node.integer("border-width").orElse(1), 1, 8));
-        }
-        Optional<String> header = node.string("header");
-        if (header.isPresent()) {
-            builder.header(argb(header.get(), percent(node, "header-opacity", Math.max(opacity, 90), origin, where,
-                    diagnostics), "header", origin, where, diagnostics));
-        }
-        Optional<String> stripe = node.string("stripe");
-        if (stripe.isPresent()) {
-            builder.stripe(argb(stripe.get(), percent(node, "stripe-opacity", 100, origin, where, diagnostics),
-                    "stripe", origin, where, diagnostics), clamp(node.integer("stripe-width").orElse(2), 1, 16));
-        }
-
-        int[] padding = sides(node, "padding", 5, 0, 32);
-        builder.padding(padding[0], padding[1], padding[2], padding[3]);
-
-        Optional<String> texture = node.string("texture");
-        if (texture.isPresent()) {
-            String file = texture.get().trim();
-            if (file.toLowerCase(Locale.ROOT).endsWith(".png")) {
-                file = file.substring(0, file.length() - 4);
-            }
-            int[] slice = sides(node, "slice", 4, 0, 64);
-            builder.texture(file, slice[0], slice[1], slice[2], slice[3]);
-        }
-
-        ScoreboardPanel panel = builder.build();
+        PanelReader read = new PanelReader(raw, origin, where, diagnostics);
+        int[] padding = read.padding(5, 5, 5, 5);
+        ScoreboardPanel panel = ScoreboardPanel.builder().lines(lines)
+                .padding(padding[0], padding[1], padding[2], padding[3]).skin(read.skin()).build();
         if (panel.height() > 256) {
             diagnostics.add(Diagnostic.error(origin, where,
                     Messages.get("console.scoreboards.its-background-would-be-pixels",
@@ -202,71 +165,6 @@ public final class ScoreboardDefinitions {
             return null;
         }
         return panel;
-    }
-
-    /** One number for every side, two for top-and-bottom then sides, or four: top, right, bottom, left. */
-    private static int[] sides(DefinitionNode node, String key, int fallback, int min, int max) {
-        List<String> written = node.strings(key);
-        int[] values = new int[written.size()];
-        int read = 0;
-        for (String value : written) {
-            try {
-                values[read++] = clamp((int) Math.round(Double.parseDouble(value.trim())), min, max);
-            } catch (NumberFormatException e) {
-                // Left out; the count below decides what the rest mean.
-            }
-        }
-        if (read == 1) {
-            return new int[] {values[0], values[0], values[0], values[0]};
-        }
-        if (read == 2) {
-            return new int[] {values[0], values[1], values[0], values[1]};
-        }
-        if (read >= 4) {
-            return new int[] {values[0], values[1], values[2], values[3]};
-        }
-        return new int[] {fallback, fallback, fallback, fallback};
-    }
-
-    private static int percent(DefinitionNode node, String key, int fallback, String origin, String where,
-                               List<Diagnostic> diagnostics) {
-        Optional<Double> written = node.decimal(key);
-        if (written.isEmpty()) {
-            return fallback;
-        }
-        double value = written.get();
-        if (!Double.isFinite(value) || value < 0 || value > 100) {
-            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.scoreboards.not-a-percentage-from-0",
-                    "key", key, "value", written.get(), "used", fallback)));
-            return fallback;
-        }
-        return (int) Math.round(value);
-    }
-
-    /** {@code #rrggbb} at {@code opacity} percent, or {@code #rrggbbaa} with its own alpha. */
-    static int argb(String written, int opacity, String key, String origin, String where, List<Diagnostic> diagnostics) {
-        String hex = written.trim();
-        if (hex.startsWith("#")) {
-            hex = hex.substring(1);
-        }
-        try {
-            if (hex.length() == 6) {
-                return ((int) Math.round(opacity * 2.55) << 24) | Integer.parseInt(hex, 16);
-            }
-            if (hex.length() == 8) {
-                long rgba = Long.parseLong(hex, 16);
-                return (int) ((rgba & 0xFF) << 24 | (rgba >>> 8));
-            }
-        } catch (NumberFormatException e) {
-            // Falls through to the warning.
-        }
-        diagnostics.add(Diagnostic.warning(origin, where,
-                Messages.get("console.scoreboards.not-a-colour-like-10121a", "key", key, "value", written)));
-        return (int) Math.round(opacity * 2.55) << 24;
-    }
-
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     /** The scoreboards, and what was wrong. */

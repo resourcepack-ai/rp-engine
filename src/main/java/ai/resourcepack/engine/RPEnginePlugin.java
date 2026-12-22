@@ -535,7 +535,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
     /** Boss bars: text at the top of the screen, each player's filled in for them. */
     private final ai.resourcepack.engine.core.bossbar.BossBarRuntime bossBars =
-            new ai.resourcepack.engine.core.bossbar.BossBarRuntime(this, icons, overlayRuntime);
+            new ai.resourcepack.engine.core.bossbar.BossBarRuntime(this, icons, overlayRuntime, overlays,
+                    id -> bedrock.isBedrock(id));
 
     private PackHost packHost;
     private PackDelivery delivery;
@@ -3203,7 +3204,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 getConfig().getString("pack.description", "RP Engine"))
                 .with(itemAssets)
                 .with(new SoundAssets())
-                .with(new FontAssets(getConfig().getBoolean("pack.fast-fonts", false)))
+                .with(new FontAssets(getConfig().getBoolean("pack.fast-fonts", false), !overlays.canDropShadows()))
                 .with(new BlockAssets(blockStates))
                 .with(new ai.resourcepack.engine.core.bossbar.BossBarAssets())
                 .with(new ai.resourcepack.engine.core.item.TooltipStyleAssets())

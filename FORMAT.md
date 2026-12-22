@@ -4366,6 +4366,8 @@ event:
   permission: myserver.vip   # leave it out for everybody
   priority: 0                # the higher sits nearer the top
   auto: true                 # false shows it only by command or plugin
+  background: "#10121a"      # a box behind the words. A scoreboard's fields
+  if: "{level} >= 10"        # shown only while this holds
 ```
 
 **The text is ordinary text**, everything a scoreboard line can hold: `&`
@@ -4386,6 +4388,44 @@ white boss bar a player with your pack sees, another plugin's included, so
 give those another color. It needs Minecraft 1.20.2 or newer; on an older
 server the bar is drawn, white and empty.
 
+**`background:` is a box behind the words**, as wide as they are for each
+player. It is written as a scoreboard's is (`color`, `opacity`, `radius`,
+`padding`, `border`, `stripe`, `texture`, `slice`; `header` is a scoreboard's
+only). `padding` is 5 at the sides, and 3 above and below the letters, or 2
+when the bar is drawn, which starts right under them. The top boss bar has
+three pixels above its letters before the edge of the screen. The box is part
+of the pack, so a player without it sees missing characters, as with an icon.
+
+**`boxes:` is several side by side**, in place of `text:`, `gap:` pixels apart
+(4). Each is text, or `text:` with its own `background:` and `if:`. One with no
+`background:` wears the boss bar's; `background: false` gives it none. One
+whose text comes out empty is left out, and the row stays centered.
+
+```yaml
+mine:
+  bar: false
+  background: "#141019"
+  boxes:
+    - ":mypack:pick: &fDepth &#ffd45e{y}"
+    - { text: ":mypack:lamp: &cLamp low", if: "{lamp} < 20", background: "#3a1016" }
+```
+
+**`rotate:` is several that take turns**, in place of either: a list of text,
+`text:` with `ticks:` and `if:`, or `boxes:` with the same. Each is up for
+`rotate-every:` ticks (100) unless it says, and one whose `if:` does not hold
+is skipped.
+
+**`if:` is a dialog's condition language** (`{level} >= 30`,
+`perm:my.node`, `&&`, `||`, `!`), read again every `update` ticks. A boss
+bar's own holds for one shown by command too, unlike `worlds:` and
+`permission:`.
+
+**One can be shown for a time**: `/rp bossbar show <id> [player] <seconds>`, or
+`/rp bossbar announce <id> <seconds>` for everybody, whoever joins meanwhile
+included (`stop` ends it). While it runs, its text and `progress:` print
+`{time_left}` (seconds), `{time_clock}` (`1:30`) and `{time_progress}` (1 down
+to 0).
+
 **A player sees several at once**, stacked, unlike a scoreboard: every boss
 bar that shows in their world and whose `permission` they hold, the highest
 `priority` at the top, plus the ones `/rp bossbar show` or `BossBars.show`
@@ -4395,11 +4435,12 @@ worlds and restarts until they bring them back.
 
 **Each is that player's own boss bar**, so a mob's `boss-bar:`, a skill's
 `barcreate` and other plugins' boss bars are left as they were and sit in the
-same stack. For a picture, a layout or text placed anywhere on the screen,
-draw a HUD in Studio and give it the `boss_bar` slot instead (see above).
+same stack. For a layout or text placed anywhere on the screen, draw a HUD in
+Studio and give it the `boss_bar` slot instead (see above). It takes the top
+row, and a player's boss bars step down under it.
 
 Each verb has its own node: `rpengine.bossbar` (the list, and parent of the
-rest), `rpengine.bossbar.show`, `.hide`, `.auto` and `.toggle`, and
+rest), `rpengine.bossbar.show`, `.announce`, `.hide`, `.auto` and `.toggle`, and
 `rpengine.bossbar.others` to aim one at somebody else. All op by default
 except `toggle`, which every player has.
 

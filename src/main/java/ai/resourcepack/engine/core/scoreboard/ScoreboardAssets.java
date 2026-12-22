@@ -4,15 +4,13 @@ import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.core.Messages;
-import ai.resourcepack.engine.core.pack.Images;
+import ai.resourcepack.engine.core.font.PanelAssets;
 import ai.resourcepack.engine.core.pack.PackContributor.Contribution;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Draws each scoreboard's panel into a bundle, and says which font providers
@@ -53,17 +51,9 @@ public final class ScoreboardAssets {
             if (panel == null || !bundle.namespaces().contains(id.namespace())) {
                 continue;
             }
-            BufferedImage source = source(panel, id, into);
-            String folder = "font/scoreboards/" + id.path() + "/";
             try {
-                piece(id, folder + "left", panel.left(source), panel, board.codepoint() + ScoreboardPanel.LEFT,
+                PanelAssets.write(id, "scoreboards", "font/scoreboards/" + id.path() + "/", panel, board.codepoint(),
                         into, providers);
-                piece(id, folder + "right", panel.right(source), panel, board.codepoint() + ScoreboardPanel.RIGHT,
-                        into, providers);
-                for (int index = 0; index < ScoreboardPanel.MIDDLES; index++) {
-                    piece(id, folder + "middle_" + ScoreboardPanel.middleWidth(index), panel.middle(index, source),
-                            panel, board.codepoint() + ScoreboardPanel.FIRST_MIDDLE + index, into, providers);
-                }
             } catch (IOException e) {
                 into.error(id.namespace() + "/scoreboards", id.path(),
                         Messages.get("console.scoreboards.could-not-write-its-background",
@@ -71,39 +61,5 @@ public final class ScoreboardAssets {
             }
         }
         return providers;
-    }
-
-    /** The pack's own picture for a panel cut from one, or null for a panel drawn from colours. */
-    private static BufferedImage source(ScoreboardPanel panel, ContentId id, Contribution into) {
-        if (panel.texture() == null) {
-            return null;
-        }
-        String path = "assets/" + id.namespace() + "/textures/gui/" + panel.texture() + ".png";
-        Optional<byte[]> png = into.read(path);
-        BufferedImage image = null;
-        if (png.isPresent()) {
-            try {
-                image = Images.read(png.get());
-            } catch (IOException | RuntimeException e) {
-                image = null;
-            }
-        }
-        if (image == null) {
-            into.error(id.namespace() + "/scoreboards", id.path(),
-                    Messages.get("console.scoreboards.no-image-at-so-its", "path", path));
-        }
-        return image;
-    }
-
-    private static void piece(ContentId id, String path, BufferedImage image, ScoreboardPanel panel, int codepoint,
-                              Contribution into, List<String> providers) throws IOException {
-        into.add("assets/" + id.namespace() + "/textures/" + path + ".png", Images.png(image));
-        providers.add("    {\n"
-                + "      \"type\": \"bitmap\",\n"
-                + "      \"file\": \"" + id.namespace() + ':' + path + ".png\",\n"
-                + "      \"height\": " + panel.height() + ",\n"
-                + "      \"ascent\": " + panel.ascent() + ",\n"
-                + "      \"chars\": [\"\\" + "u" + String.format("%04X", codepoint) + "\"]\n"
-                + "    }");
     }
 }

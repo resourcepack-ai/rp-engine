@@ -86,7 +86,8 @@ public final class GlyphAllocator {
     }
 
     /** Every kind that becomes a picture in the font, in allocation order. */
-    static final ContentKind[] GLYPH_KINDS = {ContentKind.SCREEN, ContentKind.HUD, ContentKind.SCOREBOARD, ContentKind.FONT};
+    static final ContentKind[] GLYPH_KINDS = {ContentKind.SCREEN, ContentKind.HUD, ContentKind.SCOREBOARD,
+        ContentKind.BOSS_BAR, ContentKind.FONT};
 
     /**
      * How many glyphs a scoreboard takes: the pieces of the panel behind it
@@ -97,6 +98,17 @@ public final class GlyphAllocator {
     public static final int SCOREBOARD_GLYPHS = 10;
 
     private GlyphAllocator() {
+    }
+
+    /**
+     * How many a definition takes, icons aside. A boss bar takes a run for
+     * each background it writes and usually none: which it is can be read off
+     * the definition alone, so it too can go before the icons.
+     */
+    private static int glyphs(ContentKind kind, ContentDefinition definition) {
+        return kind == ContentKind.SCOREBOARD ? SCOREBOARD_GLYPHS
+                : kind == ContentKind.BOSS_BAR
+                ? ai.resourcepack.engine.core.bossbar.BossBarDefinitions.glyphs(definition) : 1;
     }
 
     /**
@@ -142,7 +154,10 @@ public final class GlyphAllocator {
             }
             for (ContentDefinition definition : sorted.values()) {
                 int wanted = kind == ContentKind.FONT ? Math.max(1, glyphs.applyAsInt(definition))
-                        : kind == ContentKind.SCOREBOARD ? SCOREBOARD_GLYPHS : 1;
+                        : glyphs(kind, definition);
+                if (wanted == 0) {
+                    continue;
+                }
                 next = free(next, wanted, taken);
                 if (next + wanted - 1 > LAST_CODEPOINT) {
                     return Map.copyOf(allocated);
@@ -173,7 +188,9 @@ public final class GlyphAllocator {
         }
         int wanted = 0;
         for (ContentKind kind : GLYPH_KINDS) {
-            wanted += loaded.definitions(kind).size() * (kind == ContentKind.SCOREBOARD ? SCOREBOARD_GLYPHS : 1);
+            for (ContentDefinition definition : loaded.definitions(kind)) {
+                wanted += glyphs(kind, definition);
+            }
         }
         for (int codepoint : loaded.takenCodepoints()) {
             if (codepoint >= start && codepoint <= LAST_CODEPOINT) {

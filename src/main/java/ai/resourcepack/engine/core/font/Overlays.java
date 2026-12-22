@@ -39,6 +39,8 @@ public final class Overlays {
      * {@link #showBossBar} for why a boss bar wants them.
      */
     private final AdventureBossBars adventure = AdventureBossBars.find().orElse(null);
+    /** See {@link #onBossBarAdded}. */
+    private volatile java.util.function.Consumer<Player> bossBarAdded = viewer -> { };
 
     /**
      * Each player's own version of a pushed overlay. Null until told, which
@@ -415,7 +417,11 @@ public final class Overlays {
         if (boss.isEmpty()) {
             clear(viewer);
         } else {
+            boolean first = !onBossBar(viewer);
             showBossBars(viewer, boss, filled);
+            if (first) {
+                bossBarAdded.accept(viewer);
+            }
         }
         if (action != null) {
             sendActionBar(viewer, action, filled);
@@ -450,7 +456,7 @@ public final class Overlays {
     private void showBossBars(Player viewer, java.util.List<OverlayInfo> boss, java.util.Map<String, String> filled) {
         OverlayInfo top = boss.get(boss.size() - 1);
         if (boss.size() == 1 || !boss.stream().allMatch(OverlayInfo::positionsRuns)) {
-            showBossBar(viewer, top, filled);
+            putBossBar(viewer, top, filled);
             return;
         }
         int[] offsets = sharedOffsets(boss);
@@ -599,6 +605,14 @@ public final class Overlays {
      * fallback.
      */
     private void showBossBar(Player viewer, OverlayInfo info, java.util.Map<String, String> filled) {
+        boolean first = !onBossBar(viewer);
+        putBossBar(viewer, info, filled);
+        if (first) {
+            bossBarAdded.accept(viewer);
+        }
+    }
+
+    private void putBossBar(Player viewer, OverlayInfo info, java.util.Map<String, String> filled) {
         if (adventure != null) {
             String title = dropsShadows(info)
                     ? composeJson(info, filled, viewer)
@@ -769,7 +783,7 @@ public final class Overlays {
      * engine's own, then PlaceholderAPI). Empty always holds. One that cannot be
      * read does not, and is reported once.
      */
-    static boolean holds(String when, java.util.Map<String, String> filled, Player viewer) {
+    public static boolean holds(String when, java.util.Map<String, String> filled, Player viewer) {
         if (when == null || when.isEmpty()) {
             return true;
         }
@@ -1205,6 +1219,42 @@ public final class Overlays {
             return info.title();
         }
         return shift(info.offset()) + info.character();
+    }
+
+    /** Whether a boss-bar overlay is on this player's screen. */
+    private boolean onBossBar(Player viewer) {
+        return bars.containsKey(viewer.getUniqueId()) || adventure != null && adventure.has(viewer);
+    }
+
+    /**
+     * Who is told when a boss-bar overlay first goes on a player's screen.
+     *
+     * <p>A Studio HUD on the boss bar is placed from the FIRST bar's row, and
+     * the game stacks bars in the order it was told of them. So one that goes
+     * on after a player's written boss bars would be drawn a row or more too
+     * low; those listen here, and step down behind it.
+     */
+    public void onBossBarAdded(java.util.function.Consumer<Player> listener) {
+        bossBarAdded = listener;
+    }
+
+    /**
+     * Whether a picture in a boss bar's title can go without the game's drop
+     * shadow: {@code shadow_color}, sent through Adventure.
+     */
+    public boolean canDropShadows() {
+        return shadowColors && adventure != null;
+    }
+
+    /**
+     * A boss bar for one player, on nobody's screen yet.
+     *
+     * @param color a name of Bukkit's {@code BarColor}
+     * @param style a name of Bukkit's {@code BarStyle}
+     */
+    public PlayerBossBar bossBar(String color, String style) {
+        return adventure == null ? new PlayerBossBar.Legacy(color, style)
+                : adventure.make(color, style, !shadowColors).orElseGet(() -> new PlayerBossBar.Legacy(color, style));
     }
 
     /** Clears whatever this engine is drawing for a player. */

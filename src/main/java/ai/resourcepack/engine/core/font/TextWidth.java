@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.font;
 
+import ai.resourcepack.dialogruntime.DialogGlyphWidths;
+
 /**
  * How wide a string is when the client draws it, in GUI pixels. Internal.
  *
@@ -20,11 +22,12 @@ package ai.resourcepack.engine.core.font;
  * font's widths, and it is a table rather than a calculation because there is
  * no rule — {@code i} is one pixel wide and {@code @} is six.
  *
- * <p><b>It is an estimate outside ASCII, and deliberately so.</b> A character
- * this table has never heard of is counted as five plus the gap, which is what
- * the great majority of glyphs in the font are. Being a pixel or two out on a
- * label containing Cyrillic is a label a pixel or two out; refusing to measure
- * would be a label somewhere else entirely.
+ * <p>The rest of the game's own sheets (accents, Greek, Cyrillic, symbols) are
+ * {@link DialogGlyphWidths}'s, generated from them. <b>Past those it is an
+ * estimate, and deliberately so</b>: a character neither knows is counted as
+ * five plus the gap, which is what the great majority of glyphs in the font
+ * are. A pixel or two out is better than refusing to measure, which would be a
+ * label somewhere else entirely.
  *
  * <p><b>Except for the engine's own glyphs, which it knows exactly.</b> An
  * icon is a picture this engine put in the font, so its width is not an
@@ -120,6 +123,10 @@ public final class TextWidth {
             return own;
         }
         int at = NARROW.indexOf(c);
-        return at < 0 ? DEFAULT : NARROW_WIDTH[at];
+        if (at >= 0) {
+            return NARROW_WIDTH[at];
+        }
+        // The rest of the game's own sheets: accents, Greek, Cyrillic, symbols.
+        return DialogGlyphWidths.covers(c) ? DialogGlyphWidths.advance(c, 1, false) - GAP : DEFAULT;
     }
 }

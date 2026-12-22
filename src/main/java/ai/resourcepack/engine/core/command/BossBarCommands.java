@@ -4,10 +4,12 @@ import ai.resourcepack.engine.api.BossBarInfo;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.bossbar.BossBarRuntime;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -23,7 +25,7 @@ import java.util.stream.Collectors;
  */
 public final class BossBarCommands implements Area {
 
-    private static final List<String> VERBS = List.of("show", "hide", "auto", "toggle");
+    private static final List<String> VERBS = List.of("show", "announce", "hide", "auto", "toggle");
 
     private final BossBarRuntime bossBars;
 
@@ -40,7 +42,8 @@ public final class BossBarCommands implements Area {
     public List<Help> help() {
         return List.of(
                 Help.of("bossbar", Messages.get("help.boss-bars.list-the-boss-bars")),
-                Help.of("bossbar show", "<id> [player]", Messages.get("help.boss-bars.show-one")),
+                Help.of("bossbar show", "<id> [player] [seconds]", Messages.get("help.boss-bars.show-one")),
+                Help.of("bossbar announce", "<id> <seconds>", Messages.get("help.boss-bars.show-one-to-everybody")),
                 Help.of("bossbar hide", "<id|all> [player]", Messages.get("help.boss-bars.hide-one-or-all-of")),
                 Help.of("bossbar auto", "[player]", Messages.get("help.boss-bars.back-to-the-usual-ones")),
                 Help.of("bossbar toggle", Messages.get("help.boss-bars.hide-yours-or-bring-them")));
@@ -60,6 +63,9 @@ public final class BossBarCommands implements Area {
             Reply.error(sender, Messages.get("commands.boss-bars.you-need-rpengine-bossbar-for", "verb", verb));
             return true;
         }
+        if (verb.equals("announce")) {
+            return announce(sender, args);
+        }
         boolean named = verb.equals("show") || verb.equals("hide");
         if (named && args.length < 3) {
             Reply.to(sender, verb.equals("show")
@@ -67,6 +73,21 @@ public final class BossBarCommands implements Area {
                     : Messages.get("commands.boss-bars.rp-bossbar-hide-id-all"));
             return true;
         }
+        int seconds = 0;
+        if (verb.equals("show") && args.length > 3) {
+            // Seconds go last. A lone number is seconds for yourself, unless somebody of that name is on.
+            String last = args[args.length - 1];
+            if (args.length > 4 || last.matches("\\d+") && Bukkit.getPlayerExact(last) == null) {
+                seconds = seconds(last);
+                if (seconds < 1) {
+                    Reply.to(sender, Messages.get("commands.boss-bars.not-a-number-of-seconds",
+                            "value", last, "most", MAX_SECONDS));
+                    return true;
+                }
+                args = Arrays.copyOf(args, args.length - 1);
+            }
+        }
+        String name = named ? args[2] : "";
         int at = named ? 3 : 2;
         Player target = Targets.of(sender, verb.equals("toggle") ? null : args.length > at ? args[at] : null);
         if (target == null) {
@@ -84,9 +105,13 @@ public final class BossBarCommands implements Area {
         }
         switch (verb) {
             case "show":
-                boolean shown = ContentId.parse(args[2]).map(id -> bossBars.show(target, id)).orElse(Boolean.FALSE);
-                Reply.to(sender, shown
-                        ? Messages.get("commands.boss-bars.showing-to-rp-bossbar-auto",
+                int ticks = seconds * 20;
+                boolean shown = ContentId.parse(name).map(id -> ticks > 0
+                        ? bossBars.show(target, id, ticks) : bossBars.show(target, id)).orElse(Boolean.FALSE);
+                Reply.to(sender, shown && ticks > 0
+                        ? Messages.get("commands.boss-bars.showing-to-for", "name", name,
+                                "player", target.getName(), "count", seconds)
+                        : shown ? Messages.get("commands.boss-bars.showing-to-rp-bossbar-auto",
                                 "name", args[2], "player", target.getName())
                         : Messages.get("commands.boss-bars.no-boss-bar-called", "name", args[2]));
                 break;
@@ -97,7 +122,7 @@ public final class BossBarCommands implements Area {
                             "player", target.getName()));
                     break;
                 }
-                boolean hidden = ContentId.parse(args[2]).map(id -> bossBars.hide(target, id)).orElse(Boolean.FALSE);
+                boolean hidden = ContentId.parse(name).map(id -> bossBars.hide(target, id)).orElse(Boolean.FALSE);
                 Reply.to(sender, hidden
                         ? Messages.get("commands.boss-bars.hid-for-rp-bossbar-auto",
                                 "name", args[2], "player", target.getName())
@@ -118,6 +143,39 @@ public final class BossBarCommands implements Area {
                 break;
         }
         return true;
+    }
+
+    /** {@code /rp bossbar announce <id> <seconds|stop>}: one for everybody, for a time. */
+    private boolean announce(CommandSender sender, String[] args) {
+        if (args.length < 4) {
+            Reply.to(sender, Messages.get("commands.boss-bars.rp-bossbar-announce-id-seconds"));
+            return true;
+        }
+        boolean stop = args[3].equalsIgnoreCase("stop");
+        int seconds = stop ? 0 : seconds(args[3]);
+        if (!stop && seconds < 1) {
+            Reply.to(sender, Messages.get("commands.boss-bars.not-a-number-of-seconds",
+                    "value", args[3], "most", MAX_SECONDS));
+            return true;
+        }
+        boolean found = ContentId.parse(args[2]).map(id -> bossBars.announce(id, seconds * 20)).orElse(Boolean.FALSE);
+        Reply.to(sender, !found ? Messages.get("commands.boss-bars.no-boss-bar-called", "name", args[2])
+                : stop ? Messages.get("commands.boss-bars.stopped-announcing", "name", args[2])
+                : Messages.get("commands.boss-bars.announcing-for", "name", args[2], "count", seconds));
+        return true;
+    }
+
+    /** The most a time can be: a day. */
+    private static final int MAX_SECONDS = 86400;
+
+    /** A number of seconds, or 0 for what is not one. */
+    private static int seconds(String written) {
+        try {
+            int seconds = Integer.parseInt(written);
+            return seconds < 1 || seconds > MAX_SECONDS ? 0 : seconds;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private boolean list(CommandSender sender) {
@@ -159,13 +217,16 @@ public final class BossBarCommands implements Area {
             return Completions.matching(args[1], VERBS);
         }
         String verb = args[1].toLowerCase(Locale.ROOT);
-        boolean named = verb.equals("show") || verb.equals("hide");
+        boolean named = verb.equals("show") || verb.equals("hide") || verb.equals("announce");
         if (named && args.length == 3) {
             List<String> ids = new ArrayList<>(Completions.matchingIds(args[2], bossBars.ids()));
             if (verb.equals("hide")) {
                 ids.addAll(Completions.matching(args[2], "all"));
             }
             return ids;
+        }
+        if (args.length == 4 && verb.equals("announce")) {
+            return Completions.matching(args[3], List.of("30", "60", "300", "stop"));
         }
         if (args.length == (named ? 4 : 3) && VERBS.contains(verb) && !verb.equals("toggle")) {
             return Completions.matching(args[args.length - 1], Targets.names(sender, "bossbar"));

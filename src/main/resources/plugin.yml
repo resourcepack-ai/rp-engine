@@ -54,6 +54,7 @@ permissions:
       rpengine.scoreboard.toggle: true
       rpengine.bossbar: true
       rpengine.bossbar.show: true
+      rpengine.bossbar.announce: true
       rpengine.bossbar.hide: true
       rpengine.bossbar.auto: true
       rpengine.bossbar.toggle: true
@@ -237,11 +238,15 @@ permissions:
     default: op
     children:
       rpengine.bossbar.show: true
+      rpengine.bossbar.announce: true
       rpengine.bossbar.hide: true
       rpengine.bossbar.auto: true
       rpengine.bossbar.toggle: true
   rpengine.bossbar.show:
     description: Show yourself a boss bar of your choosing.
+    default: op
+  rpengine.bossbar.announce:
+    description: Show everybody a boss bar for a time.
     default: op
   rpengine.bossbar.hide:
     description: Hide one of your boss bars, or all of them.

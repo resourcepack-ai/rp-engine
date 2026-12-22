@@ -288,15 +288,20 @@ commands:
 
   # /rp bossbar
   boss-bars:
-    rp-bossbar-show-id-hide: "/rp bossbar [show <id>|hide <id|all>|auto|toggle] [player]"
+    rp-bossbar-show-id-hide: "/rp bossbar [show <id>|announce <id>|hide <id|all>|auto|toggle] [player]"
     you-need-rpengine-bossbar-for: "You need rpengine.bossbar.{verb} for that."
-    rp-bossbar-show-id-player: "/rp bossbar show <id> [player]"
+    rp-bossbar-show-id-player: "/rp bossbar show <id> [player] [seconds]"
+    rp-bossbar-announce-id-seconds: "/rp bossbar announce <id> <seconds|stop>"
+    not-a-number-of-seconds: "{value} is not a number of seconds from 1 to {most}."
     rp-bossbar-hide-id-all: "/rp bossbar hide <id|all> [player]"
     only-a-player-has-boss: "Only a player has boss bars to toggle."
     name-a-player-rp-bossbar: "Name a player: /rp bossbar {verb} {name} <player>"
     name-a-player-rp-bossbar-player: "Name a player: /rp bossbar {verb} <player>"
     change-the-boss-bars-of: "change the boss bars of"
     showing-to-rp-bossbar-auto: "Showing {name} to {player}. /rp bossbar auto ends it."
+    showing-to-for: "Showing {name} to {player} for {count} {count:second|seconds}."
+    announcing-for: "Showing {name} to everybody for {count} {count:second|seconds}. /rp bossbar announce {name} stop ends it."
+    stopped-announcing: "{name} is no longer shown to everybody."
     no-boss-bar-called: "No boss bar called {name}."
     hid-every-boss-bar-for: "Hid every boss bar for {player}. /rp bossbar toggle brings them back."
     hid-for-rp-bossbar-auto: "Hid {name} for {player}. /rp bossbar auto ends it."
@@ -914,7 +919,8 @@ help:
   # /rp bossbar
   boss-bars:
     list-the-boss-bars: "list the boss bars"
-    show-one: "show one"
+    show-one: "show one, for a time or until hidden"
+    show-one-to-everybody: "show one to everybody for a time"
     hide-one-or-all-of: "hide one, or all of them"
     back-to-the-usual-ones: "back to the usual ones"
     hide-yours-or-bring-them: "hide yours, or bring them back"
@@ -1248,6 +1254,11 @@ console:
   # Boss bars
   boss-bars:
     could-not-write-the-empty: "Could not write the empty bar, so its bar is drawn. {error}"
+    could-not-write-its-background: "Could not write its background. {error}"
+    there-is-no-room-left: "There is no room left in the Private Use Area for its background, across icons, screens, HUDs, scoreboards and boss bars together. It is shown without one."
+    text-boxes-and-rotate: "text:, boxes: and rotate: each say what it shows, and it has more than one of them. Using {used}:."
+    a-box-is-text-or: "A box is text, or text: with background: and if:. One was skipped."
+    ticks-is-outside: "{key}: {value} is outside 1 to 72000 ticks. Using {used}."
     it-has-no-text-and: "It has no text: and bar: false, so there is nothing to show."
     bar-false-draws-no-bar: "bar: false draws no bar, so its color:, style: and progress: do nothing."
     progress-is-not-a-number: "progress: {progress} is not a number from 0 to 1, a percentage like 75% or a fraction like 3/20. Using 1."

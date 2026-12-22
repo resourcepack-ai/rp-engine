@@ -491,6 +491,16 @@ public final class OverlayRuntime {
     }
 
     /**
+     * PlaceholderAPI's own spelling, read as ours: a plain {@code %name%} as
+     * {@code {name}}, one with arguments in it whole,
+     * {@code {%stat_{player_name}%}}.
+     */
+    public static String braced(String text) {
+        return text.indexOf('%') < 0 ? text : Placeholders.PERCENT.matcher(text).replaceAll(m ->
+                java.util.regex.Matcher.quoteReplacement("{" + (m.group(1) != null ? m.group(1) : m.group(2)) + "}"));
+    }
+
+    /**
      * The same, for one player — which is what makes a placeholder mean
      * anything at all.
      *
@@ -504,12 +514,7 @@ public final class OverlayRuntime {
         if (text == null || text.isEmpty()) {
             return text == null ? "" : text;
         }
-        if (text.indexOf('%') >= 0) {
-            // PlaceholderAPI's own spelling, read as ours: a plain %name% as
-            // {name}, one with arguments in it whole, {%stat_{player_name}%}.
-            text = Placeholders.PERCENT.matcher(text).replaceAll(m ->
-                    java.util.regex.Matcher.quoteReplacement("{" + (m.group(1) != null ? m.group(1) : m.group(2)) + "}"));
-        }
+        text = braced(text);
         if (text.indexOf('{') < 0) {
             return text;
         }

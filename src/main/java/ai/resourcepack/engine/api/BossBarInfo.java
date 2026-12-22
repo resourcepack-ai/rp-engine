@@ -57,7 +57,10 @@ public final class BossBarInfo {
         return id;
     }
 
-    /** The text above the bar, as written. */
+    /**
+     * The text above the bar, as written. One with several boxes has them all
+     * here, two spaces apart, and one that takes turns has the first.
+     */
     public String text() {
         return text;
     }

@@ -24,7 +24,7 @@ import java.util.Optional;
  * <p>Each is a boss bar of the player's own, so other plugins' boss bars and
  * a mob's are left as they were.
  *
- * <p>Main thread only, except {@link #ids} and {@link #info}.
+ * <p>Main thread only, except {@link #ids}, {@link #info} and {@link #announce}.
  */
 public interface BossBars {
 
@@ -41,6 +41,30 @@ public interface BossBars {
      * @return false if there is no such boss bar
      */
     boolean show(Player player, ContentId id);
+
+    /**
+     * Shows one to a player for a time, then takes it away again (unless it
+     * shows itself where they are, which it then goes back to doing).
+     *
+     * <p>While the time runs its text and progress can print it:
+     * {@code {time_left}} is the seconds left, {@code {time_clock}} the same
+     * as {@code 1:30}, and {@code {time_progress}} how much is left, from 1
+     * down to 0. Since 0.3.17.
+     *
+     * @param ticks how long for, twenty to the second
+     * @return false if there is no such boss bar
+     */
+    boolean show(Player player, ContentId id, int ticks);
+
+    /**
+     * Shows one to everybody for a time, whoever joins meanwhile included.
+     * Announcing it again starts the time again, and 0 ticks ends it. Players
+     * who have hidden theirs are left alone. It prints the time as
+     * {@link #show(Player, ContentId, int)} does. Any thread. Since 0.3.17.
+     *
+     * @return false if there is no such boss bar
+     */
+    boolean announce(ContentId id, int ticks);
 
     /**
      * Takes one off a player's screen, whether {@link #show} put it there or

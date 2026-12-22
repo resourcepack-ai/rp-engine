@@ -6,6 +6,7 @@ import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.ScoreboardInfo;
 import ai.resourcepack.engine.core.content.ContentFolderLoader;
 import ai.resourcepack.engine.core.font.GlyphAllocator;
+import ai.resourcepack.engine.core.font.PanelSkin;
 import ai.resourcepack.engine.core.font.TextWidth;
 import ai.resourcepack.engine.core.registry.ContentRegistryImpl;
 import org.junit.jupiter.api.Test;
@@ -74,7 +75,7 @@ class ScoreboardTest {
 
     @Test
     void aPanelIsAsTallAsItsLinesAndEveryPieceMeasuresItsWidth() {
-        ScoreboardPanel panel = ScoreboardPanel.builder().lines(4).padding(5, 5, 5, 5).radius(3).build();
+        ScoreboardPanel panel = ScoreboardPanel.builder().lines(4).padding(5, 5, 5, 5).build();
         // Four above the game's rectangle, its ten title rows, nine a line, three below.
         assertEquals(4 + 10 + 36 + 3, panel.height());
         assertEquals(12, panel.ascent());
@@ -93,8 +94,8 @@ class ScoreboardTest {
 
     @Test
     void aBigRadiusIsSmoothedAndGivenRoomAboveAndBelow() {
-        ScoreboardPanel panel = ScoreboardPanel.builder().lines(4).padding(5, 5, 5, 5).radius(10)
-                .fill(0xFF203040).build();
+        ScoreboardPanel panel = ScoreboardPanel.builder().lines(4).padding(5, 5, 5, 5)
+                .skin(PanelSkin.builder().radius(10).fill(0xFF203040).build()).build();
         // Six tenths of the radius, where the padding alone would have left four and three.
         assertEquals(6, panel.outTop());
         assertEquals(6, panel.outBottom());
@@ -120,7 +121,7 @@ class ScoreboardTest {
             }
         }
         ScoreboardPanel panel = ScoreboardPanel.builder().lines(3).padding(6, 6, 6, 6)
-                .texture("board", 4, 4, 4, 4).build();
+                .skin(PanelSkin.builder().texture("board", 4, 4, 4, 4).build()).build();
         BufferedImage left = panel.left(source);
         // Outside the game's rectangle a pixel ships exactly as the picture has it.
         assertEquals(source.getRGB(0, 0), left.getRGB(0, 0));
@@ -142,7 +143,7 @@ class ScoreboardTest {
 
     @Test
     void theTitleIsExactlyAsWideAsTheSidebarAndThePiecesSpanThePanel() {
-        ScoreboardPanel panel = ScoreboardPanel.builder().lines(3).padding(5, 5, 5, 5).radius(3).build();
+        ScoreboardPanel panel = ScoreboardPanel.builder().lines(3).padding(5, 5, 5, 5).build();
         int codepoint = 0xE100;
         TextWidth.glyph(codepoint + ScoreboardPanel.LEFT, panel.leftWidth());
         TextWidth.glyph(codepoint + ScoreboardPanel.RIGHT, panel.rightWidth());

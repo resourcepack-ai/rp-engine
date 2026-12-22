@@ -532,6 +532,8 @@ is written.
 ```java
 BossBars bossBars = engine.bossBars();           // 0.3.9+
 bossBars.show(player, id);            // this one too, wherever they are, until hide or reset
+bossBars.show(player, id, 600);       // for 600 ticks, then it goes by itself (0.3.17+)
+bossBars.announce(id, 600);           // to everybody for a time, joiners included (0.3.17+)
 bossBars.hide(player, id);            // take one away, even one that shows itself
 bossBars.reset(player);               // back to the boss bars of where they are
 bossBars.setHidden(player, true);     // none at all, until shown again
@@ -542,9 +544,10 @@ A player can have several at once. A boss bar's text and its `progress:` print
 the values you publish with `Overlays.set`, so that is how a plugin moves one:
 a boss bar written with `progress: "{wave_progress}"` follows
 `engine.overlays().set(player, "wave_progress", "0.4")` the next time it is
-filled in (its `update:`, a second by default). `ids()` and `info()` are safe
-from any thread; the rest are main thread only. See FORMAT.md for how one is
-written.
+filled in (its `update:`, a second by default). One shown for a time prints it
+as `{time_left}`, `{time_clock}` and `{time_progress}`. `ids()`, `info()` and
+`announce()` are safe from any thread; the rest are main thread only. See
+FORMAT.md for how one is written.
 
 ## Vehicles
 
