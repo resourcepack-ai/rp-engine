@@ -862,6 +862,9 @@ final class ItemsAdder {
         }
         item.string("permission").ifPresent(permission -> out.put("permission", permission));
         item.integer("max_stack_size").ifPresent(stack -> out.put("stack", stack));
+        // Their value names the folder the pictures are in (ns:tooltip/fancy);
+        // ours reads that spelling as well, and the pictures stay where they are.
+        item.string("tooltip_style").ifPresent(style -> out.put("tooltip-style", style));
 
         // A texture path is a file; ours is the path without the extension,
         // and both are rooted at the same place.

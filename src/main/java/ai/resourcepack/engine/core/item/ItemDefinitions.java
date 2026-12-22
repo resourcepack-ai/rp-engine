@@ -128,7 +128,8 @@ public final class ItemDefinitions {
                 .withVanillaRecipes(body.bool("vanilla-recipes").orElse(Boolean.FALSE))
                 .withParts(parts(body, definition.id(), origin, diagnostics))
                 .withTooltip(tooltip(body, origin, where, diagnostics))
-                .withTooltipValues(tooltipValues(body, origin, where, diagnostics)));
+                .withTooltipValues(tooltipValues(body, origin, where, diagnostics))
+                .withTooltipStyle(tooltipStyle(body, definition.id(), origin, where, diagnostics)));
     }
 
     /**
@@ -203,6 +204,52 @@ public final class ItemDefinitions {
             return null;
         }
         return id.get();
+    }
+
+    /**
+     * {@code tooltip-style:}, the box the game draws this item's tooltip in:
+     * {@code fancy} (in the item's own namespace) or {@code mypack:fancy}. The
+     * game reads {@code tooltip/fancy_background} and {@code tooltip/fancy_frame}
+     * from the GUI sprites of that namespace; {@code TooltipStyleAssets} puts
+     * them there. ItemsAdder's {@code tooltip_style} is read too, and its
+     * spelling of the value ({@code mypack:tooltip/fancy}, the folder its
+     * pictures are in) names the same box.
+     */
+    static String tooltipStyle(DefinitionNode body, ContentId item, String origin, String where,
+                               List<Diagnostic> diagnostics) {
+        String key = body.has("tooltip-style") ? "tooltip-style" : body.has("tooltip_style") ? "tooltip_style" : null;
+        if (key == null) {
+            return null;
+        }
+        String written = body.string(key).map(String::trim).orElse("");
+        String style = tooltipStyle(written, item.namespace());
+        if (style == null) {
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.items.tooltip-style-is-not-a", "value", written)));
+        }
+        return style;
+    }
+
+    /**
+     * A {@code tooltip-style:} value as the {@code namespace:name} the
+     * component takes, or null when it is not one. A bare name is in
+     * {@code namespace}; a leading {@code tooltip/} (ItemsAdder's spelling,
+     * which names the folder) is dropped, because the game adds it itself.
+     */
+    public static String tooltipStyle(String written, String namespace) {
+        if (written == null || written.isBlank()) {
+            return null;
+        }
+        String value = written.trim().toLowerCase(Locale.ROOT);
+        Optional<ContentId> id = ContentId.parse(value.contains(":") ? value : namespace + ":" + value);
+        if (id.isEmpty()) {
+            return null;
+        }
+        String path = id.get().path();
+        if (path.startsWith("tooltip/") && path.length() > "tooltip/".length()) {
+            path = path.substring("tooltip/".length());
+        }
+        return ContentId.of(id.get().namespace(), path).map(ContentId::toString).orElse(null);
     }
 
     /** Where Studio content is named, pushed or published alike. */

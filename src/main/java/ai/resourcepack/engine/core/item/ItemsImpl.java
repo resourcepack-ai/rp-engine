@@ -53,6 +53,8 @@ public final class ItemsImpl implements Items {
     private final Equipping equipping;
     /** Null below 1.21.5, where an item's {@code tooltip:} is ignored. */
     private final TooltipStacks tooltipStacks;
+    /** Whether this server has the {@code tooltip_style} component ({@code Feature.TOOLTIP_STYLES}). */
+    private final boolean tooltipStyles;
     private volatile Map<ContentId, ItemInfo> items;
 
     /**
@@ -73,6 +75,7 @@ public final class ItemsImpl implements Items {
         this.equipping = Equipping.forServer(compatibility);
         this.tooltipStacks = compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_TOOLTIPS)
                 ? new TooltipStacks() : null;
+        this.tooltipStyles = compatibility.has(ai.resourcepack.engine.api.Feature.TOOLTIP_STYLES);
         this.items = Map.of();
     }
 
@@ -181,6 +184,9 @@ public final class ItemsImpl implements Items {
         ItemTooltip tooltip = tooltipFor(item);
         if (tooltip == null) {
             nameAndLore(meta, item);
+            // A Studio tooltip is a box of its own, so a style is for the ones
+            // that show the item's own name and lore.
+            item.tooltipStyle().ifPresent(style -> tooltipStyle(meta, item, style));
         }
         ItemComponents.Warner warner = warnerFor(item);
         item.armor().ifPresent(slot -> equipping.wearable(meta, item.id(), slot, warner));
@@ -396,6 +402,17 @@ public final class ItemsImpl implements Items {
                     Messages.get("console.items.tooltip-no-studio-pack-this", "path", wanted.path()));
         }
         return found;
+    }
+
+    private void tooltipStyle(ItemMeta meta, ItemInfo item, String style) {
+        if (!tooltipStyles) {
+            tellOnce(item, "style-version", Messages.get("console.items.tooltip-style-needs-minecraft",
+                    "style", style, "since", ai.resourcepack.engine.api.Feature.TOOLTIP_STYLES.since()));
+            return;
+        }
+        if (!TooltipStyling.apply(meta, style)) {
+            tellOnce(item, "style|" + style, Messages.get("console.items.tooltip-style-is-not-a", "value", style));
+        }
     }
 
     private void tellOnce(ItemInfo item, String what, String problem) {

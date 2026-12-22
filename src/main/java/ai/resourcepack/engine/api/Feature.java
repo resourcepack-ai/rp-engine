@@ -83,6 +83,16 @@ public enum Feature {
                     + "honoured only when its base material already fits that slot."),
 
     /**
+     * A tooltip box of an item's own: {@code tooltip-style:} in its definition,
+     * the {@code tooltip_style} component, which draws the item's name and lore
+     * inside a frame and background the pack ships.
+     */
+    TOOLTIP_STYLES(
+            McVersion.of(1, 21, 2),
+            "Tooltip styles on items",
+            "An item's tooltip-style: is ignored and its tooltip is drawn in the game's own box."),
+
+    /**
      * Per-item armour artwork, through the pack's {@code equipment/} assets.
      *
      * <p>Distinct from {@link #EQUIPPABLE_ITEMS} and one release later: 1.21.2

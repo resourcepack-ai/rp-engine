@@ -476,6 +476,33 @@ when `tier` is `epic`, Rare when it is `rare`, and the last entry otherwise.
 Needs RP Engine 0.3.11 or newer, and a pack synced, published or exported
 after Studio gained placeholders.
 
+## A tooltip style
+
+`tooltip-style:` keeps the item's own name and lore and draws them in a box of
+the pack's own, the `tooltip_style` component:
+
+```yaml
+ruby_blade:
+  material: DIAMOND_SWORD
+  name: "&cRuby Blade"
+  tooltip-style: ruby        # or mypack:ruby
+```
+
+The box is two pictures, `assets/textures/tooltip/ruby_background.png` and
+`ruby_frame.png`, shaped like the game's own (`textures/gui/sprites/tooltip/`,
+100x100). The build copies them to `assets/<namespace>/textures/gui/sprites/tooltip/`,
+where the game reads them (a pack may ship them there itself), and gives a
+picture with no `gui` section in its `.mcmeta` the game's nine-slice: a border
+of 9 for the background and 10 for the frame, stretched in the middle, sized to
+the picture (one frame of it, when it is animated). A style with a picture
+missing is one warning at build naming the file.
+
+A bare name is in the item's namespace. ItemsAdder's `tooltip_style` is read
+too, and so is its spelling of the value, `mypack:tooltip/ruby` (the folder),
+which names the same box. A Studio `tooltip:` wins over a style: it is a box of
+its own. Needs Minecraft 1.21.2 (`Feature.TOOLTIP_STYLES`); older, one console
+line per item and the game's own box.
+
 ## WorldGuard
 
 Two region flags, if WorldGuard is installed:
@@ -3443,6 +3470,7 @@ What comes across:
 | `recipes.smithing` | `smithing` |
 | `recipes.anvil_repair` (`item` mended with `ingredient`) | `anvil` with `repair: 25%`, which is how theirs repairs |
 | `recipes.brewing` (ItemsAdderAdditions'; `base`, `ingredient`, `result`) | `brewing`, with `minecraft:awkward_potion` read as `potion/awkward` |
+| `tooltip_style` (pictures in `textures/tooltip/`) | `tooltip-style`, the pictures copied to where the game reads them |
 | `enabled: false` | skipped, as theirs is |
 
 A bare lowercase id in a recipe (`base: my_sword`) is the file's own, as theirs

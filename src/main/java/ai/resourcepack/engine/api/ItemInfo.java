@@ -39,6 +39,7 @@ public final class ItemInfo {
     private final Map<String, List<ContentId>> parts;
     private final ContentId tooltip;
     private final Map<String, String> tooltipValues;
+    private final String tooltipStyle;
 
     private ItemInfo(ContentId id, String material, String name, List<String> lore,
                      String texture, String modelFile, ContentId copiedFrom, String permission, String armor,
@@ -47,7 +48,9 @@ public final class ItemInfo {
                      Map<String, AnimationSettings> animations, ItemStats stats,
                      boolean hat, boolean keepOnDeath, Map<String, Double> hitboxes,
                      ContentId liquid, String armorTexture, boolean vanillaRecipes, String armor3d,
-                     Map<String, List<ContentId>> parts, ContentId tooltip, Map<String, String> tooltipValues) {
+                     Map<String, List<ContentId>> parts, ContentId tooltip, Map<String, String> tooltipValues,
+                     String tooltipStyle) {
+        this.tooltipStyle = tooltipStyle == null ? "" : tooltipStyle;
         this.tooltipValues = tooltipValues == null ? Map.of() : tooltipValues;
         this.id = id;
         this.material = material;
@@ -104,7 +107,8 @@ public final class ItemInfo {
                 "",
                 Map.of(),
                 null,
-                Map.of());
+                Map.of(),
+                "");
     }
 
     /**
@@ -119,7 +123,7 @@ public final class ItemInfo {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable,
                 actions == null || actions.isEmpty() ? Map.of() : Map.copyOf(actions),
-                animations, stats, hat, keepOnDeath, hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                animations, stats, hat, keepOnDeath, hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /**
@@ -135,21 +139,21 @@ public final class ItemInfo {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions,
                 animations == null || animations.isEmpty() ? Map.of() : Map.copyOf(animations), stats,
-                hat, keepOnDeath, hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                hat, keepOnDeath, hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /** The same item, with the vanilla numbers it carries. */
     public ItemInfo withStats(ItemStats stats) {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations,
-                stats == null ? ItemStats.none() : stats, hat, keepOnDeath, hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                stats == null ? ItemStats.none() : stats, hat, keepOnDeath, hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /** The same item, with the two small behaviours the engine does provide. */
     public ItemInfo withFlags(boolean hat, boolean keepOnDeath) {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
-                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /** The same item, with what a hit on each of its bones is worth. */
@@ -157,7 +161,7 @@ public final class ItemInfo {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
                 hitboxes == null || hitboxes.isEmpty() ? Map.of() : Map.copyOf(hitboxes),
-                liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /**
@@ -169,7 +173,7 @@ public final class ItemInfo {
     public ItemInfo withLiquid(ContentId liquid) {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
-                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /**
@@ -183,7 +187,7 @@ public final class ItemInfo {
     public ItemInfo withArmorTexture(String armorTexture) {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
-                hitboxes, liquid, armorTexture == null ? "" : armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                hitboxes, liquid, armorTexture == null ? "" : armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /**
@@ -362,7 +366,7 @@ public final class ItemInfo {
     public ItemInfo withArmor3d(String armor3d) {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
-                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d == null ? "" : armor3d, parts, tooltip, tooltipValues);
+                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d == null ? "" : armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /**
@@ -379,7 +383,7 @@ public final class ItemInfo {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
                 hitboxes, liquid, armorTexture, vanillaRecipes, armor3d,
-                copy.isEmpty() ? Map.of() : java.util.Collections.unmodifiableMap(copy), tooltip, tooltipValues);
+                copy.isEmpty() ? Map.of() : java.util.Collections.unmodifiableMap(copy), tooltip, tooltipValues, tooltipStyle);
     }
 
     /**
@@ -405,7 +409,7 @@ public final class ItemInfo {
     public ItemInfo withTooltip(ContentId tooltip) {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
-                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /** The Studio tooltip this item wears, as {@code studio:<id>}, or empty. */
@@ -425,7 +429,26 @@ public final class ItemInfo {
                 : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(values));
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
-                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
+    }
+
+    /**
+     * The same item, drawn with a tooltip box of its own: {@code tooltip-style:}
+     * in its definition, as the {@code namespace:name} of the box. The game draws
+     * {@code tooltip/<name>_background} and {@code tooltip/<name>_frame} from that
+     * namespace around the item's ordinary name and lore, on Minecraft 1.21.2 and
+     * newer. A Studio {@link #tooltip()} replaces the box with its own picture,
+     * so an item wearing one ignores this.
+     */
+    public ItemInfo withTooltipStyle(String tooltipStyle) {
+        return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
+                armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
+                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
+    }
+
+    /** The tooltip box this item is drawn with, as {@code namespace:name}, or empty for the game's own. */
+    public Optional<String> tooltipStyle() {
+        return tooltipStyle.isEmpty() ? Optional.empty() : Optional.of(tooltipStyle);
     }
 
     /** This item's values for its tooltip's placeholders, by name; empty when it sets none. */
@@ -450,7 +473,7 @@ public final class ItemInfo {
     public ItemInfo withVanillaRecipes(boolean vanillaRecipes) {
         return new ItemInfo(id, material, name, lore, texture, modelFile, copiedFrom, permission,
                 armor, maxStack, glow, unbreakable, actions, animations, stats, hat, keepOnDeath,
-                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues);
+                hitboxes, liquid, armorTexture, vanillaRecipes, armor3d, parts, tooltip, tooltipValues, tooltipStyle);
     }
 
     /**

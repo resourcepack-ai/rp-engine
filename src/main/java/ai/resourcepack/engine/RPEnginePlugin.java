@@ -3206,6 +3206,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 .with(new FontAssets(getConfig().getBoolean("pack.fast-fonts", false)))
                 .with(new BlockAssets(blockStates))
                 .with(new ai.resourcepack.engine.core.bossbar.BossBarAssets())
+                .with(new ai.resourcepack.engine.core.item.TooltipStyleAssets())
                 .merging(merging.packs());
         if (!rigsApart) {
             builder.with(rigAssets);
