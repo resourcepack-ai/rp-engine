@@ -4,6 +4,8 @@ import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.VfxInfo;
 import ai.resourcepack.engine.api.VfxOptions;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -114,8 +116,8 @@ final class Projectiles {
      */
     static boolean launch(SkillRuntime runtime, SkillCastImpl cast, Object target, String mode) {
         if (LIVE.size() >= MAX_LIVE) {
-            runtime.warnOnce("projectiles", "More than " + MAX_LIVE + " skill projectiles at once; new ones are "
-                    + "refused until some land.");
+            runtime.warnOnce("projectiles",
+                    Messages.get("console.skills.more-than-skill-projectiles-at", "max-live", MAX_LIVE));
             return false;
         }
         LivingEntity caster = cast.caster();
@@ -238,7 +240,7 @@ final class Projectiles {
                         .follow(flight.bullet).loopFor((int) Math.min(MAX_TICKS, flight.maxTicks))
                         .scale(Math.max(0.05, cast.number("vfxscale", 1))).build());
             } else {
-                runtime.warnOnce("vfx:" + vfx, "No VFX " + vfx + " (a projectile's bullet).");
+                runtime.warnOnce("vfx:" + vfx, Messages.get("console.skills.no-vfx-a-projectiles-bullet", "vfx", vfx));
             }
         }
     }
@@ -439,7 +441,7 @@ final class Projectiles {
         boolean players = cast.bool("hitplayers", true, "hp");
         boolean others = cast.bool("hitnonplayers", false, "hnp");
         List<SkillLine> onBounce = runtime.inline(cast.raw("onbounce", "ob", "onbounceskill", "onhit", "oh"),
-                cast.context.mob + " chain");
+                Messages.get("console.skills.chain", "mob", cast.context.mob));
         SkillContext context = cast.context.child(List.of());
         Set<UUID> touched = new HashSet<>();
         touched.add(cast.caster().getUniqueId());

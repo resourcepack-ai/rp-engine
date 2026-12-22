@@ -7,6 +7,7 @@ import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.ModelInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.armor3d.Armor3dSet;
 import ai.resourcepack.engine.core.model.ModelDefinitions;
 import ai.resourcepack.engine.core.model.ModelRigs;
@@ -209,8 +210,7 @@ public final class ItemAssets implements PackContributor {
             // One line for the lot rather than one per piece: it is a fact
             // about the server, and each item is still named.
             into.warn("items", String.join(", ", vanillaDrawn),
-                    "worn armour draws with vanilla art on this Minecraft, which reads a pack's equipment "
-                            + "art from 1.21.4. The art is packed and the items work; run 1.21.4 or newer to see it.");
+                    Messages.get("console.items.worn-armour-draws-with-vanilla"));
         }
     }
 
@@ -284,7 +284,8 @@ public final class ItemAssets implements PackContributor {
                 held.put(definition.id(), parent);
             } else if (into != null) {
                 into.warn(definition.id().namespace() + "/items", definition.id().path(),
-                        "held: is item, tool or rod, not \"" + raw.get().trim() + "\". The material's pose was used.");
+                        Messages.get("console.items.held-is-item-tool-or",
+                                "value", raw.get().trim()));
             }
         }
     }
@@ -338,7 +339,7 @@ public final class ItemAssets implements PackContributor {
                 gui.put(definition.id(), new String[]{model.trim(), null});
             } else if (into != null) {
                 into.warn(definition.id().namespace() + "/items", definition.id().path(),
-                        "gui: is a model, or {texture: ...} for a flat icon. It was left out.");
+                        Messages.get("console.items.gui-is-a-model-or"));
             }
         }
     }
@@ -470,9 +471,8 @@ public final class ItemAssets implements PackContributor {
             if (source(into, namespace, path, ".bbmodel").isEmpty()
                     && source(into, namespace, path, ".json").isEmpty()) {
                 into.warn(namespace + "/items", look.piece.path(),
-                        "place " + look.where + ": " + look.id + " is not an item, and there is no model at "
-                                + "assets/models/" + path + ".json or assets/models/" + path + ".bbmodel. "
-                                + "The piece draws as the missing model in that look.");
+                        Messages.get("console.items.place-is-not-an-item",
+                                "where", look.where, "id", look.id, "path", path));
                 continue;
             }
             writeItem(ItemInfo.of(look.id, look.materials.first(), null, null, "item/" + path, path,
@@ -541,8 +541,9 @@ public final class ItemAssets implements PackContributor {
                     part = blockItems.stream().filter(one -> one.id().equals(option)).findFirst().orElse(null);
                 }
                 if (part == null) {
-                    into.warn(item.id().namespace() + "/items", item.id().path(), "parts." + slot.getKey()
-                            + ": " + option + " is not an item any pack defines, so it draws nothing.");
+                    into.warn(item.id().namespace() + "/items", item.id().path(),
+                            Messages.get("console.items.parts-is-not-an-item",
+                            "key", slot.getKey(), "option", option));
                     continue;
                 }
                 ContentId model = part.modelId();
@@ -580,29 +581,20 @@ public final class ItemAssets implements PackContributor {
             addLegacy(material, numbers.of(id), modelRef);
             if (LegacyItemModels.isAwkward(material)) {
                 into.warn(namespace + "/items", id.path(),
-                        "On this Minecraft a custom model is a predicate inside "
-                                + material.toLowerCase(java.util.Locale.ROOT)
-                                + "'s own model file, and vanilla's copy of that file cannot be "
-                                + "reproduced here. This item works, but plain "
-                                + material.toLowerCase(java.util.Locale.ROOT)
-                                + " may look wrong for everybody on the server. Build it on a "
-                                + "simpler material, or run Minecraft 1.21.4 or newer.");
+                        Messages.get("console.items.on-this-minecraft-a-custom",
+                                "material", material.toLowerCase(java.util.Locale.ROOT)));
             }
             if (firstPerson.containsKey(id)) {
                 into.warn(namespace + "/items", id.path(),
-                        "first-person: needs Minecraft 1.21.4 or newer, where an item can be drawn by where "
-                                + "it is seen. On this one the item's own model is drawn in first person too.");
+                        Messages.get("console.items.first-person-needs-minecraft-1"));
             }
             if (!item.parts().isEmpty()) {
                 into.warn(namespace + "/items", id.path(),
-                        "parts: needs Minecraft 1.21.4 or newer, where the client can draw an item out of "
-                                + "several models. On this one it is drawn as its own texture or model, "
-                                + "whatever parts it holds; the parts are still kept on every stack.");
+                        Messages.get("console.items.parts-needs-minecraft-1-21"));
             }
             if (gui.containsKey(id)) {
                 into.warn(namespace + "/items", id.path(),
-                        "gui: needs Minecraft 1.21.4 or newer, where an item can be drawn by where "
-                                + "it is seen. On this one the item's own model is drawn in inventories too.");
+                        Messages.get("console.items.gui-needs-minecraft-1-21"));
             }
             if (used != null) {
                 List<String[]> predicates = UseStates.legacyPredicates(used.pull, used.at, used.charged,
@@ -748,8 +740,8 @@ public final class ItemAssets implements PackContributor {
             // Copying into another namespace would repaint that namespace's
             // armour - vanilla's, for minecraft:gold - for everybody.
             into.warn(namespace + "/items", item.id().path(),
-                    "armor-art was ignored, because armor-texture names art in " + textureNamespace
-                            + ", which this pack does not own.");
+                    Messages.get("console.items.armor-art-was-ignored-because",
+                            "texture-namespace", textureNamespace));
             return true;
         }
         if (into.has(target)) {
@@ -759,7 +751,7 @@ public final class ItemAssets implements PackContributor {
         Optional<byte[]> bytes = into.read(from);
         if (bytes.isEmpty()) {
             into.warn(namespace + "/items", item.id().path(),
-                    "armor-art: No texture at " + from + ". The item works but is worn as a missing texture.");
+                    Messages.get("console.items.armor-art-no-texture-at", "from", from));
             return false;
         }
         into.add(target, bytes.get());
@@ -842,10 +834,9 @@ public final class ItemAssets implements PackContributor {
         if (source.isEmpty()) {
             into.error(namespace + "/items", item.id().path(),
                     ModelSources.isLocation(name)
-                            ? "No model at " + ModelSources.describe(namespace, name, ".json") + "."
-                            : "No model at assets/models/" + name + ".bbmodel or assets/models/" + name
-                                    + ".json. Save the Blockbench project into assets/models/ "
-                                    + "and it is read directly.");
+                            ? Messages.get("console.items.no-model-at",
+                                    "where", ModelSources.describe(namespace, name, ".json"))
+                            : Messages.get("console.items.no-model-at-assets-models", "name", name));
             // Falls back to the sprite, so the item still exists and still
             // stacks. An item that vanishes because its art is missing is a
             // much worse failure than one that renders wrong. The error above
@@ -858,8 +849,8 @@ public final class ItemAssets implements PackContributor {
         Optional<Geometry.Model> model = Geometry.read(source.get().bytes(), source.get().textureNamespace());
         if (model.isEmpty()) {
             into.error(namespace + "/items", item.id().path(),
-                    sourcePath + " is not a model file. Blockbench writes one "
-                            + "with File > Export > Java Block/Item model.");
+                    Messages.get("console.items.not-a-model-file-blockbench",
+                            "source-path", sourcePath));
             writeSprite(item, namespace, modelPath, false, into);
             return;
         }
@@ -929,17 +920,15 @@ public final class ItemAssets implements PackContributor {
         List<UseStates.Look> pull = states.pull;
         if (!pull.isEmpty() && numbered && !UseStates.legacyPullable(material)) {
             into.warn(namespace + "/items", item.id().path(),
-                    "pull: below Minecraft 1.21.4 only a BOW or a CROSSBOW can be drawn back. "
-                            + "On this one the item keeps its own look while it is used.");
+                    Messages.get("console.items.pull-below-minecraft-1-21"));
             pull = List.of();
         }
         UseStates.Look charged = states.charged;
         UseStates.Look firework = states.firework;
         if ((charged != null || firework != null) && !UseStates.chargeable(material)) {
             into.warn(namespace + "/items", item.id().path(),
-                    "charged: and charged-firework: are a crossbow's loaded looks, and a "
-                            + material.toLowerCase(java.util.Locale.ROOT)
-                            + " is never loaded. Build it on CROSSBOW to use them.");
+                    Messages.get("console.items.charged-and-charged-firework-are",
+                            "material", material.toLowerCase(java.util.Locale.ROOT)));
             charged = null;
             firework = null;
         }
@@ -1006,9 +995,12 @@ public final class ItemAssets implements PackContributor {
         if (model.isEmpty()) {
             into.error(namespace + "/items", item.id().path(),
                     source.isEmpty()
-                            ? label + ": no model at " + (ModelSources.isInline(name) ? "(inline model)"
-                            : ModelSources.describe(namespace, name, ".json")) + "."
-                            : label + ": " + source.get().path() + " is not a model file.");
+                            ? ModelSources.isInline(name)
+                            ? Messages.get("console.items.no-model-at-inline-model", "label", label)
+                            : Messages.get("console.items.no-model-at-2",
+                                    "label", label, "where", ModelSources.describe(namespace, name, ".json"))
+                            : Messages.get("console.items.not-a-model-file",
+                                    "label", label, "path", source.get().path()));
             return false;
         }
         // The source stays: unlike the item's own model, one of these is often
@@ -1077,8 +1069,8 @@ public final class ItemAssets implements PackContributor {
                 localName(name));
         if (converted.isEmpty()) {
             into.error(namespace + "/items", item.id().path(),
-                    sourcePath + " has no cube geometry in it. A mesh cannot become a "
-                            + "Minecraft model; convert it to cubes in Blockbench first.");
+                    Messages.get("console.items.has-no-cube-geometry-in",
+                            "source-path", sourcePath));
             return Optional.empty();
         }
 
@@ -1158,11 +1150,12 @@ public final class ItemAssets implements PackContributor {
         // than reconciled later.
         for (String unknown : ModelRigs.applyHitboxes(rig.get(), item.hitboxes())) {
             into.warn(namespace + "/items", item.id().path(),
-                    "place.hitboxes." + unknown + " names no bone in this model.");
+                    Messages.get("console.items.place-hitboxes-names-no-bone", "unknown", unknown));
         }
         for (String unknown : ModelRigs.apply(rig.get(), item.animations())) {
             into.warn(namespace + "/items", item.id().path(),
-                    "place.animations." + unknown + " names no animation in this model.");
+                    Messages.get("console.items.place-animations-names-no-animation",
+                            "unknown", unknown));
         }
         rigs.put(item.id().toString(), rig.get());
     }
@@ -1177,7 +1170,7 @@ public final class ItemAssets implements PackContributor {
             return;
         }
         into.warn(namespace + "/items", item.id().path(),
-                "No texture at " + texturePath + ". The item works but renders as a missing texture.");
+                Messages.get("console.items.no-texture-at-the-item", "texture-path", texturePath));
     }
 
     private static byte[] json(String text) {

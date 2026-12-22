@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.command;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.armor3d.WornArmour;
 import ai.resourcepack.engine.core.cosmetic.Cosmetic;
 import ai.resourcepack.engine.core.cosmetic.Cosmetics;
@@ -36,16 +37,16 @@ public final class CosmeticCommands implements Area {
 
     @Override
     public String title() {
-        return "Cosmetics";
+        return Messages.get("help.titles.cosmetics");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("cosmetic", "list the cosmetics you can wear"),
-                Help.of("cosmetic", "wear <cosmetic> [player]", "put one on, in its slot"),
-                Help.of("cosmetic", "remove <slot|all> [player]", "take one off"),
-                Help.of("cosmetic", "self", "see your own, in F5"));
+                Help.of("cosmetic", Messages.get("help.cosmetics.list-the-cosmetics-you-can")),
+                Help.of("cosmetic", "wear <cosmetic> [player]", Messages.get("help.cosmetics.put-one-on-in-its")),
+                Help.of("cosmetic", "remove <slot|all> [player]", Messages.get("help.cosmetics.take-one-off")),
+                Help.of("cosmetic", "self", Messages.get("help.cosmetics.see-your-own-in-f5")));
     }
 
     @Override
@@ -118,81 +119,93 @@ public final class CosmeticCommands implements Area {
             }
         }
         if (cosmetics.all().isEmpty()) {
-            Reply.note(sender, "No cosmetics yet. Add one to a content folder's cosmetics/.");
+            Reply.note(sender, Messages.get("commands.cosmetics.no-cosmetics-yet-add-one"));
             return true;
         }
         if (shown.isEmpty()) {
-            Reply.note(sender, "You don't have any cosmetics to wear yet.");
+            Reply.note(sender, Messages.get("commands.cosmetics.you-dont-have-any-cosmetics"));
             return true;
         }
         Map<String, String> on = sender instanceof Player player ? cosmetics.worn(player) : Map.of();
-        Reply.heading(sender, "Cosmetics", Reply.plural(shown.size(), "cosmetic"));
+        Reply.heading(sender, Messages.get("commands.cosmetics.cosmetics"),
+                Messages.get("commands.cosmetics.cosmetic", "count", shown.size()));
         for (Cosmetic cosmetic : shown) {
             boolean wearing = cosmetic.id().equals(on.get(cosmetic.slot()));
-            Reply.row(sender, cosmetic.id(), cosmetic.name() + " (" + cosmetic.slot() + ")"
-                    + (wearing ? ", wearing" : ""));
+            Reply.row(sender, cosmetic.id(), wearing
+                    ? Messages.get("commands.cosmetics.wearing",
+                            "cosmetic", cosmetic.name(), "slot", cosmetic.slot())
+                    : cosmetic.name() + " (" + cosmetic.slot() + ")");
         }
         return true;
     }
 
     private boolean wear(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            Reply.error(sender, "Which one? /rp cosmetic wear <cosmetic> [player]");
+            Reply.error(sender, Messages.get("commands.cosmetics.which-one-rp-cosmetic-wear"));
             return true;
         }
         Cosmetic cosmetic = cosmetics.find(args[2]);
         if (cosmetic == null) {
-            Reply.error(sender, "No cosmetic called " + Reply.accent(args[2]) + ". /rp cosmetic lists them.");
+            Reply.error(sender, Messages.get("commands.cosmetics.no-cosmetic-called-rp-cosmetic", "name", args[2]));
             return true;
         }
         Player player = Targets.of(sender, args.length >= 4 ? args[3] : null);
         if (player == null) {
-            Reply.error(sender, args.length >= 4 ? "Nobody called " + args[3] + " is online." : "Name a player.");
+            Reply.error(sender, args.length >= 4
+                    ? Messages.get("commands.cosmetics.nobody-called-is-online", "player", args[3])
+                    : Messages.get("commands.cosmetics.name-a-player"));
             return true;
         }
         if (!Targets.permitted(sender, "cosmetic", player)) {
-            Targets.refuse(sender, "cosmetic", "dress");
+            Targets.refuse(sender, "cosmetic", Messages.get("commands.cosmetics.dress"));
             return true;
         }
         // Putting it on yourself needs the cosmetic's own node; staff dressing
         // somebody else, and the console, do not.
         boolean self = sender instanceof Player acting && acting.getUniqueId().equals(player.getUniqueId());
         if (self && !Cosmetics.mayWear(sender, cosmetic)) {
-            Reply.error(sender, "You don't have " + Reply.accent(cosmetic.name()) + ".");
+            Reply.error(sender, Messages.get("commands.cosmetics.you-dont-have", "cosmetic", cosmetic.name()));
             return true;
         }
         String was = cosmetics.wear(player, cosmetic);
         Cosmetic replaced = was == null || was.equals(cosmetic.id()) ? null : cosmetics.find(was);
-        Reply.to(player, "You're wearing " + Reply.accent(cosmetic.name())
-                + (replaced != null ? " instead of " + replaced.name() : "") + ".");
+        Reply.to(player, replaced != null
+                ? Messages.get("commands.cosmetics.youre-wearing-instead-of",
+                        "cosmetic", cosmetic.name(), "replaced", replaced.name())
+                : Messages.get("commands.cosmetics.youre-wearing", "cosmetic", cosmetic.name()));
         if (!worn.showsSelf(player)) {
-            Reply.note(player, "Everyone else sees it. /rp cosmetic self shows it to you too, in F5.");
+            Reply.note(player, Messages.get("commands.cosmetics.everyone-else-sees-it-rp"));
         }
         if (sender != player) {
-            Reply.to(sender, "Dressed " + player.getName() + " in " + cosmetic.name() + ".");
+            Reply.to(sender, Messages.get("commands.cosmetics.dressed-in",
+                    "player", player.getName(), "cosmetic", cosmetic.name()));
         }
         return true;
     }
 
     private boolean remove(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            Reply.error(sender, "Which slot? /rp cosmetic remove <slot|all> [player]");
+            Reply.error(sender, Messages.get("commands.cosmetics.which-slot-rp-cosmetic-remove"));
             return true;
         }
         Player player = Targets.of(sender, args.length >= 4 ? args[3] : null);
         if (player == null) {
-            Reply.error(sender, args.length >= 4 ? "Nobody called " + args[3] + " is online." : "Name a player.");
+            Reply.error(sender, args.length >= 4
+                    ? Messages.get("commands.cosmetics.nobody-called-is-online", "player", args[3])
+                    : Messages.get("commands.cosmetics.name-a-player"));
             return true;
         }
         if (!Targets.permitted(sender, "cosmetic", player)) {
-            Targets.refuse(sender, "cosmetic", "undress");
+            Targets.refuse(sender, "cosmetic", Messages.get("commands.cosmetics.undress"));
             return true;
         }
         String which = args[2].toLowerCase(java.util.Locale.ROOT);
         List<String> gone = which.equals("all") ? cosmetics.clear(player) : listOf(cosmetics.remove(player, which));
         if (gone.isEmpty()) {
-            Reply.note(sender, (sender == player ? "You have" : player.getName() + " has")
-                    + " nothing on in " + Reply.accent(which) + ".");
+            Reply.note(sender, sender == player
+                    ? Messages.get("commands.cosmetics.you-have-nothing-on-in", "which", which)
+                    : Messages.get("commands.cosmetics.has-nothing-on-in",
+                            "player", player.getName(), "which", which));
             return true;
         }
         List<String> names = new ArrayList<>();
@@ -200,9 +213,10 @@ public final class CosmeticCommands implements Area {
             Cosmetic cosmetic = cosmetics.find(id);
             names.add(cosmetic == null ? id : cosmetic.name());
         }
-        Reply.to(player, "Took off " + String.join(", ", names) + ".");
+        Reply.to(player, Messages.get("commands.cosmetics.took-off", "names", String.join(", ", names)));
         if (sender != player) {
-            Reply.to(sender, "Took " + String.join(", ", names) + " off " + player.getName() + ".");
+            Reply.to(sender, Messages.get("commands.cosmetics.took-off-2",
+                    "names", String.join(", ", names), "player", player.getName()));
         }
         return true;
     }
@@ -213,14 +227,14 @@ public final class CosmeticCommands implements Area {
 
     private boolean self(CommandSender sender) {
         if (!(sender instanceof Player)) {
-            Reply.error(sender, "Only a player has a self to see.");
+            Reply.error(sender, Messages.get("commands.cosmetics.only-a-player-has-a"));
             return true;
         }
         // The same switch as /rp armor self: both are drawn by one loop.
         boolean now = worn.toggleSelf((Player) sender);
         Reply.to(sender, now
-                ? "You'll see your own cosmetics and 3D armour now, in F5. /rp cosmetic self hides them again."
-                : "Your own cosmetics and 3D armour are hidden from you again. Everyone else still sees them.");
+                ? Messages.get("commands.cosmetics.youll-see-your-own-cosmetics")
+                : Messages.get("commands.cosmetics.your-own-cosmetics-and-3d"));
         return true;
     }
 }

@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.model;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.api.Keyframe;
 import ai.resourcepack.engine.api.Placement;
@@ -524,8 +525,7 @@ public final class RigAnimator implements Listener {
     /** Says what {@link #reaped} took out, once per sweep rather than once per part. */
     private void reportReaped(int orphans) {
         if (orphans > 0) {
-            host.logger().info("Removed " + orphans + " orphaned rig part"
-                    + (orphans == 1 ? "" : "s") + " left behind by an earlier session.");
+            host.logger().info(Messages.get("console.models.removed-orphaned-rig-part-left", "count", orphans));
         }
     }
 

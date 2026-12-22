@@ -5,6 +5,7 @@ import ai.resourcepack.engine.api.Easing;
 import ai.resourcepack.engine.api.ShaderObject;
 import ai.resourcepack.engine.api.ShaderObjectInfo;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -318,7 +319,8 @@ public final class Driven implements ShaderObject {
             if (s.replay() && info.state(s.state()).orElse(-1) == state) {
                 replay();
             } else if (!state(s.state())) {
-                runtime.log().warning("3D object " + id() + " has no state " + s.state() + " (sequence " + sequence.name() + ").");
+                runtime.log().warning(Messages.get("console.shader-objects.3d-object-has-no-state",
+                        "id", id(), "state", s.state(), "sequence", sequence.name()));
             }
         } else if (step instanceof ObjectSequence.Seed s) {
             seed(s.seed());

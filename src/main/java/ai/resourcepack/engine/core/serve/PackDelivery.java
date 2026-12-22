@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.serve;
 import ai.resourcepack.engine.api.BuiltPack;
 import ai.resourcepack.engine.api.Feature;
 import ai.resourcepack.engine.api.event.PackSendEvent;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.entity.Player;
 
 import java.util.List;
@@ -177,10 +179,8 @@ public final class PackDelivery {
             BuiltPack top = adding.get(adding.size() - 1);
             if (!warnedAboutStacking) {
                 warnedAboutStacking = true;
-                logger.warning("This server's Minecraft holds one resource pack at a time, so "
-                        + "of the " + adding.size() + " bundles a player was due, only the last "
-                        + "(" + top.bundle() + ") is sent. Stacking bundles needs Minecraft "
-                        + Feature.PACK_STACKING.since() + ".");
+                logger.warning(Messages.get("console.hosting.this-servers-minecraft-holds-one",
+                        "count", adding.size(), "bundle", top.bundle(), "since", Feature.PACK_STACKING.since()));
             }
             adding = List.of(top);
         }
@@ -309,11 +309,9 @@ public final class PackDelivery {
         }
         if (!warnedAboutFallback) {
             warnedAboutFallback = true;
-            logger.warning(player.getName() + "'s game could not download " + failedUrl + " (" + status + ") from "
-                    + "ResourcePack AI's pack host, so it was sent this server's own copy from " + host.publicAddress()
-                    + " (host.fallback-on-download-failure), as is anybody else it happens to. Most likely their "
-                    + "own connection; if it is every player, set host.mode to own-port in config.yml. "
-                    + "Said once per restart.");
+            logger.warning(Messages.get("console.hosting.game-could-not-download-from",
+                    "player", player.getName(), "url", failedUrl, "status", status,
+                    "public-address", host.publicAddress()));
         }
         return true;
     }
@@ -340,21 +338,16 @@ public final class PackDelivery {
         }
         String advice;
         if (host.onPackHost(url)) {
-            advice = "That is ResourcePack AI's pack host, so this is most likely the player's own connection. "
-                    + "If every player sees it, set host.mode to same-port or own-port in config.yml.";
+            advice = Messages.get("console.hosting.that-is-resourcepack-ais-pack");
         } else if (host.mode() == PackHost.Mode.OWN_PORT || (fallback != null && url.startsWith(host.publicAddress()))) {
-            advice = "That address comes from host.public-address in config.yml and has to be one the PLAYER'S "
-                    + "computer can reach: this server's public IP or domain, with the port in host.port open to the "
-                    + "internet (on a hosting panel, that usually means allocating the port to this server). "
-                    + (host.mode() == PackHost.Mode.OWN_PORT
-                    ? "Or set host.mode to upload, which needs neither."
-                    : "host.fallback-on-download-failure sends players there when the pack host fails them.");
+            advice = host.mode() == PackHost.Mode.OWN_PORT
+                    ? Messages.get("console.hosting.that-address-comes-from-host")
+                    : Messages.get("console.hosting.that-address-comes-from-host-public");
         } else {
-            advice = "That is this server's game port, which a player behind a proxy (Velocity, BungeeCord) cannot "
-                    + "download from. Set host.mode to upload in config.yml.";
+            advice = Messages.get("console.hosting.that-is-this-servers-game");
         }
-        logger.warning(player.getName() + "'s game could not download " + url + " (" + status + "). "
-                + advice + " Said once per restart.");
+        logger.warning(Messages.get("console.hosting.game-could-not-download-said",
+                "player", player.getName(), "url", url, "status", status, "advice", advice));
     }
 
     /** Forgets what the fallback knew about a player who left. */

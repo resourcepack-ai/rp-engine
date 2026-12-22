@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.MusicInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.music.MusicRuntime;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -29,16 +30,16 @@ public final class MusicCommands implements Area {
 
     @Override
     public String title() {
-        return "Music";
+        return Messages.get("help.titles.music");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("music", "list the music"),
-                Help.of("music play", "<id> [player]", "start some"),
-                Help.of("music stop", "[player]", "stop it"),
-                Help.of("music skip", "[player]", "next track"));
+                Help.of("music", Messages.get("help.music.list-the-music")),
+                Help.of("music play", "<id> [player]", Messages.get("help.music.start-some")),
+                Help.of("music stop", "[player]", Messages.get("help.music.stop-it")),
+                Help.of("music skip", "[player]", Messages.get("help.music.next-track")));
     }
 
     @Override
@@ -48,11 +49,11 @@ public final class MusicCommands implements Area {
         }
         String verb = args[1].toLowerCase(Locale.ROOT);
         if (!VERBS.contains(verb)) {
-            Reply.to(sender, "/rp music [play <id>|stop|skip] [player]");
+            Reply.to(sender, Messages.get("commands.music.rp-music-play-id-stop"));
             return true;
         }
         if (!sender.hasPermission("rpengine.music." + verb)) {
-            Reply.error(sender, "You need rpengine.music." + verb + " for that.");
+            Reply.error(sender, Messages.get("commands.music.you-need-rpengine-music-for", "verb", verb));
             return true;
         }
         if (verb.equals("play")) {
@@ -60,65 +61,67 @@ public final class MusicCommands implements Area {
         }
         Player target = Targets.of(sender, args.length > 2 ? args[2] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp music " + verb + " <player>");
+            Reply.to(sender, Messages.get("commands.music.name-a-player-rp-music", "verb", verb));
             return true;
         }
         if (!Targets.permitted(sender, "music", target)) {
-            Targets.refuse(sender, "music", verb + " the music for");
+            Targets.refuse(sender, "music", Messages.get("commands.music.music-for", "verb", verb));
             return true;
         }
         if (verb.equals("stop")) {
             music.stop(target);
-            Reply.to(sender, "Stopped the music for " + target.getName() + ".");
+            Reply.to(sender, Messages.get("commands.music.stopped-the-music-for", "player", target.getName()));
             return true;
         }
         Reply.to(sender, music.skip(target)
-                ? "Skipped to the next track for " + target.getName() + "."
-                : "Nothing is playing for " + target.getName() + ".");
+                ? Messages.get("commands.music.skipped-to-the-next-track", "player", target.getName())
+                : Messages.get("commands.music.nothing-is-playing-for", "player", target.getName()));
         return true;
     }
 
     private boolean list(CommandSender sender) {
         if (music.ids().isEmpty()) {
-            Reply.to(sender, "No music loaded. A pack declares it in music/.");
+            Reply.to(sender, Messages.get("commands.music.no-music-loaded-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Music", Reply.plural(music.ids().size(), "piece")
-                + ", /rp music play <id> to hear one");
+        Reply.heading(sender, Messages.get("commands.music.music"),
+                Messages.get("commands.music.piece-rp-music-play-id", "count", music.ids().size()));
         for (ContentId id : music.ids()) {
             MusicInfo info = music.info(id).orElse(null);
             if (info == null) {
                 continue;
             }
-            Reply.row(sender, id.toString(), Reply.plural(info.tracks().size(), "track")
-                    + (info.shuffle() ? " · shuffled" : "")
-                    + (info.placed() ? "" : " · by command only"));
+            Reply.row(sender, id.toString(), Messages.get("commands.music.track",
+                    "count", info.tracks().size(),
+                    "shuffled", (info.shuffle() ? Messages.get("commands.music.shuffled") : ""),
+                    "by-command", (info.placed() ? "" : Messages.get("commands.music.by-command-only"))));
         }
         if (sender instanceof Player player) {
-            music.playing(player).ifPresent(id -> Reply.to(sender, "Playing for you: " + id
-                    + music.track(player).map(track -> " (" + track + ")").orElse("")));
+            music.playing(player).ifPresent(id -> Reply.to(sender, Messages.get("commands.music.playing-for-you",
+                    "id", id, "track", music.track(player).map(track -> " (" + track + ")").orElse(""))));
         }
         return true;
     }
 
     private boolean play(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            Reply.to(sender, "/rp music play <id> [player]");
+            Reply.to(sender, Messages.get("commands.music.rp-music-play-id-player"));
             return true;
         }
         Player target = Targets.of(sender, args.length > 3 ? args[3] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp music play <id> <player>");
+            Reply.to(sender, Messages.get("commands.music.name-a-player-rp-music-play"));
             return true;
         }
         if (!Targets.permitted(sender, "music", target)) {
-            Targets.refuse(sender, "music", "start music for");
+            Targets.refuse(sender, "music", Messages.get("commands.music.start-music-for"));
             return true;
         }
         boolean played = ContentId.parse(args[2]).map(id -> music.play(target, id)).orElse(Boolean.FALSE);
         Reply.to(sender, played
-                ? "Playing " + args[2] + " for " + target.getName() + ". /rp music stop ends it."
-                : "No music called " + args[2] + ".");
+                ? Messages.get("commands.music.playing-for-rp-music-stop",
+                        "name", args[2], "player", target.getName())
+                : Messages.get("commands.music.no-music-called", "name", args[2]));
         return true;
     }
 

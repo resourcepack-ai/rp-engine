@@ -8,6 +8,7 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.PackMeta;
 import ai.resourcepack.engine.api.SoundInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.PackFiles;
 
 import java.util.ArrayList;
@@ -79,8 +80,9 @@ public final class SoundDefinitions {
         Optional<OggInfo> read = OggInfo.read(bytes.get());
         if (read.isEmpty() || !read.get().vorbis()) {
             diagnostics.add(Diagnostic.warning(definition.origin(), definition.id().path(),
-                    path + (read.isEmpty() ? " is not an Ogg file" : " is an Ogg file but not Vorbis (Opus, perhaps)")
-                            + ", so it will play as silence. Minecraft only plays Ogg Vorbis: export it again as that."));
+                    read.isEmpty()
+                            ? Messages.get("console.sounds.not-an-ogg-file-so", "path", path)
+                            : Messages.get("console.sounds.ogg-file-but-not-vorbis", "path", path)));
             return sound;
         }
         // A length somebody wrote wins: they may have trimmed a tail of
@@ -101,8 +103,8 @@ public final class SoundDefinitions {
         String category = body.string("category").orElse("master").trim().toLowerCase(Locale.ROOT);
         if (!SoundInfo.CATEGORIES.contains(category)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "category: " + category + " is not one of " + sorted()
-                            + ". Using master, which means the player's master slider."));
+                    Messages.get("console.sounds.category-is-not-one-of",
+                            "category", category, "sorted", sorted())));
             category = "master";
         }
 
@@ -138,14 +140,15 @@ public final class SoundDefinitions {
             value = Float.parseFloat(declared.get().trim());
         } catch (NumberFormatException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + declared.get() + " is not a number. Using " + fallback + "."));
+                    Messages.get("console.sounds.not-a-number-using",
+                            "key", key, "value", declared.get(), "used", fallback)));
             return fallback;
         }
         if (!Float.isFinite(value) || value < min || value > max) {
             float clamped = Math.max(min, Math.min(max, Float.isFinite(value) ? value : fallback));
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + declared.get() + " is outside " + min + " to " + max
-                            + ". Using " + clamped + "."));
+                    Messages.get("console.sounds.outside-to-using",
+                            "key", key, "value", declared.get(), "min", min, "max", max, "used", clamped)));
             return clamped;
         }
         return value;

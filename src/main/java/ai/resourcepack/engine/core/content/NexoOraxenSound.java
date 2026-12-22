@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,22 +56,21 @@ final class NexoOraxenSound {
             int colon = id.indexOf(':');
             if (replace || id.startsWith("minecraft:")) {
                 diagnostics.add(Diagnostic.warning(origin, declared,
-                        "replaces a vanilla sound. RP Engine sounds are new events in the pack's own namespace; "
-                                + "put a vanilla replacement in overrides/sounds.json instead."));
+                        Messages.get("console.imports.nexo-oraxen.replaces-a-vanilla-sound-rp")));
                 continue;
             }
             if (colon >= 0) {
                 if (!id.substring(0, colon).equals(namespace)) {
                     diagnostics.add(Diagnostic.warning(origin, declared,
-                            "is in another namespace, and a sound here belongs to the pack folder's (" + namespace
-                                    + "), so it was skipped. Rename the folder, or the id."));
+                            Messages.get("console.imports.nexo-oraxen.in-another-namespace-and-a",
+                                    "namespace", namespace)));
                     continue;
                 }
                 id = id.substring(colon + 1);
             } else {
                 diagnostics.add(Diagnostic.warning(origin, declared,
-                        "has no namespace, so Nexo/Oraxen registered it as minecraft:" + id + ". It is "
-                                + namespace + ":" + id + " here; anything playing it by its old name needs the new one."));
+                        Messages.get("console.imports.nexo-oraxen.has-no-namespace-so-nexo",
+                                "id", id, "namespace", namespace)));
             }
 
             List<String> files = new ArrayList<>(entry.strings("sound"));
@@ -83,20 +84,21 @@ final class NexoOraxenSound {
                 }
             }
             if (files.isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, declared, "names no sound file, so it was skipped."));
+                diagnostics.add(Diagnostic.warning(origin, declared,
+                        Messages.get("console.imports.nexo-oraxen.names-no-sound-file-so")));
                 continue;
             }
             String file = file(files.get(0), namespace);
             if (file == null) {
                 diagnostics.add(Diagnostic.warning(origin, declared,
-                        "plays " + files.get(0) + ", outside this pack's namespace. RP Engine cannot copy somebody "
-                                + "else's audio, so it was skipped."));
+                        Messages.get("console.imports.nexo-oraxen.plays-outside-this-packs-namespace",
+                                "file", files.get(0))));
                 continue;
             }
             if (files.size() > 1) {
                 diagnostics.add(Diagnostic.warning(origin, declared,
-                        "picks one of " + files.size() + " files at random. An RP Engine sound plays one file, "
-                                + "so only " + files.get(0) + " came across."));
+                        Messages.get("console.imports.nexo-oraxen.picks-one-of-files-at",
+                                "count", files.size(), "file", files.get(0))));
             }
 
             Map<String, Object> sound = new LinkedHashMap<>();
@@ -114,8 +116,8 @@ final class NexoOraxenSound {
             }
             if (!skipped.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, declared,
-                        String.join(", ", skipped) + " have no RP Engine equivalent and were skipped. "
-                                + "The sound itself still plays."));
+                        Messages.get("console.imports.nexo-oraxen.have-no-rp-engine-equivalent",
+                                "skipped", String.join(", ", skipped))));
             }
         }
         return out;

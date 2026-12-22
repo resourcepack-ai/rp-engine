@@ -1,5 +1,7 @@
 package ai.resourcepack.engine;
 
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.common.host.PackUploader;
@@ -586,6 +588,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onLoad() {
+        // Before anything can log: what it says comes out of messages.yml.
+        ai.resourcepack.engine.core.config.MessagesFile.load(getDataFolder().toPath(), getLogger()::warning);
         // Asked before the worlds load, so the answer is back for the startup banner.
         ai.resourcepack.common.update.UpdateCheck.early(this, SPIGOT_RESOURCE);
         // Before onEnable, and it has to be: WorldGuard parses its regions
@@ -637,7 +641,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             // Present but not usable — a version whose classes moved. Said once
             // and otherwise ignored: an optional integration is optional, and
             // it must not be the reason a server loses its whole plugin.
-            getLogger().info(pluginName + " is present, but its integration could not be started.");
+            getLogger().info(Messages.get("console.general.present-but-its-integration-could",
+                    "plugin-name", pluginName));
             return false;
         }
     }
@@ -652,7 +657,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 () -> ai.resourcepack.engine.core.version.Vanilla.maxHealth().orElse(null));
         banner = ai.resourcepack.common.banner.StartupBanner.begin(this)
                 .name("RP Engine")
-                .tagline("Custom items, models, emotes and screens from a folder of YAML.")
+                .tagline(Messages.get("console.general.custom-items-models-emotes-and"))
                 .docs("https://resourcepack.ai/docs/rp-engine");
         hooks.clear();
         // Who shows an audience-scoped spawn to its viewers; see Spawning.forAudience.
@@ -666,7 +671,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 reloadConfig();
             }
         } catch (IOException | IllegalArgumentException e) {
-            getLogger().warning("Could not update config.yml (" + e.getMessage() + "). It is read as it is.");
+            getLogger().warning(Messages.get("console.general.could-not-update-config-yml", "error", e.getMessage()));
         }
         // Asks SpigotMC, not us: see UpdateCheck for why, and for exactly what
         // the request carries (nothing about this server). Asked now, so the
@@ -683,11 +688,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     // The store first, then our Discord, which is where release
                     // notes and help are: one line, because every op sees it on
                     // every join.
-                    ai.resourcepack.engine.core.Chat.links(player, style.prefix() + style.accent() + update.latest()
-                                    + style.body() + " is out (you have " + update.running() + "). ",
+                    ai.resourcepack.engine.core.Chat.links(player, style.prefix()
+                                    + Messages.get("commands.general.update-out",
+                                    "latest", update.latest(), "running", update.running()) + " ",
                             " §8· ",
-                            new String[] {style.accent() + "Update", update.url()},
-                            new String[] {net.md_5.bungee.api.ChatColor.of("#8c9eff") + "Discord",
+                            new String[] {Messages.get("commands.general.update-link"), update.url()},
+                            new String[] {Messages.get("commands.general.discord-link"),
                                     ai.resourcepack.common.banner.StartupBanner.DISCORD});
                 });
         banner.updates(updates);
@@ -758,7 +764,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 overlays.bedrockViewers(bedrock::isBedrock);
                 hooks.add("Geyser");
             } catch (RuntimeException | NoClassDefFoundError e) {
-                getLogger().warning("Geyser is here but the bridge would not start: " + e.getMessage());
+                getLogger().warning(Messages.get("console.general.geyser-is-here-but-the", "error", e.getMessage()));
             }
         }
         distribution = new DistributionManager(this, bedrock, new ProtocolResolver(getLogger()),
@@ -782,7 +788,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 registerPushedContent();
                 return;
             }
-            StudioContent read = StudioContent.read(json, "the published pack's content", getLogger());
+            StudioContent read = StudioContent.read(json,
+                    Messages.get("console.general.published-packs-content"), getLogger());
             if (read != null) {
                 pushedPacks.publishedArrived(read);
                 registerPushedContent();
@@ -791,7 +798,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         rigs = new RigStore(getDataFolder());
         rigs.load(getLogger());
         if (rigs.loaded() > 0) {
-            banner.ok("Rigs", plural(rigs.loaded(), "animation rig") + " from rigs.json");
+            banner.ok("Rigs", Messages.get("console.general.animation-rig-from-rigs-json", "count", rigs.loaded()));
         }
         animator = new RigAnimator(library, rigs);
         animator.bedrock(bedrock);
@@ -806,8 +813,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         emoteStore = new EmoteStore(getDataFolder());
         emoteStore.load(getLogger());
         if (emoteStore.loadedEmotes() > 0 || emoteStore.loadedGroups() > 0) {
-            banner.ok("Emotes", plural(emoteStore.loadedEmotes(), "emote") + " and "
-                    + plural(emoteStore.loadedGroups(), "group") + " from emotes.json");
+            banner.ok("Emotes", Messages.get("console.general.emote-and-group-from-emotes",
+                    "loaded-emotes", emoteStore.loadedEmotes(), "loaded-groups", emoteStore.loadedGroups()));
         }
         skinCache = new SkinCache(this);
         bakeOnJoin = getConfig().getBoolean("emotes.bake-on-join", true);
@@ -843,7 +850,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             if (banner != null) {
                 banner.ok("Dialogs", note);
             } else {
-                getLogger().info("Dialogs: " + note + ". /rp dialogs lists them.");
+                getLogger().info(Messages.get("console.general.dialogs-rp-dialogs-lists-them", "note", note));
             }
         });
         dialogs = new ai.resourcepack.engine.core.dialog.DialogsImpl(
@@ -1166,7 +1173,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 String written = typed.contains(":") ? typed : item.namespace() + ":" + typed;
                 ai.resourcepack.engine.core.armor3d.Armor3dSet set = armor3dSets.find(written);
                 if (set == null) {
-                    return "armor3d: there is no 3D armour set called " + written;
+                    return Messages.get("console.general.armor3d-there-is-no-3d", "value", written);
                 }
                 ai.resourcepack.engine.core.armor3d.Armor3dSet.Piece piece =
                         ai.resourcepack.engine.core.armor3d.Armor3dSet.Piece.forArmor(slot)
@@ -1175,7 +1182,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 // reported "has no boots" for every piece it had just dressed.
                 java.util.Optional<ai.resourcepack.engine.core.armor3d.Armor3dSet.Worn> worn = set.piece(piece);
                 if (worn.isEmpty()) {
-                    return "armor3d: " + written + " has no " + piece.wire();
+                    return Messages.get("console.general.armor3d-has-no",
+                            "value", written, "piece", piece.wire());
                 }
                 dresser.dress(meta, set, worn.get(), armourOwnLooks.contains(item));
                 return null;
@@ -1349,7 +1357,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         });
         sync.onDropped(this::syncEnded);
         if (sync.announcesPresence() && !sync.open()) {
-            getLogger().warning("Could not reach studio, so this server is not announcing presence yet; retrying.");
+            getLogger().warning(Messages.get("console.general.could-not-reach-studio-so"));
         }
         // Codes a previous run held are claimed back once the socket is up,
         // each as its player joins. Off this thread: a Studio that is down
@@ -1445,13 +1453,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 new ai.resourcepack.engine.core.command.Armor3dCommands(armor3dSets, armor3dWardrobe,
                         wornArmour, compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_STRING_TAGS)
                                 ? null
-                                : "3D armour needs Minecraft 1.21.4 or newer: its art is named by a string "
-                                        + "custom_model_data, which older servers cannot carry."),
+                                : Messages.get("console.general.3d-armour-needs-minecraft-1")),
                 new ai.resourcepack.engine.core.command.CosmeticCommands(cosmetics, wornArmour,
                         compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_STRING_TAGS)
                                 ? null
-                                : "Cosmetics need Minecraft 1.21.4 or newer: their art is named by a string "
-                                        + "custom_model_data, which older servers cannot carry."),
+                                : Messages.get("console.general.cosmetics-need-minecraft-1-21")),
                 new ai.resourcepack.engine.core.command.TextEffectCommands(textEffects),
                 new ai.resourcepack.engine.core.command.VfxCommands(vfxCatalogue, vfxRuntime),
                 new ai.resourcepack.engine.core.command.TransitionCommands(transitionRuntime),
@@ -1477,7 +1483,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             if (registered == null) {
                 // plugin.yml and this list disagreeing is a packaging mistake,
                 // and a silent one: the command simply does nothing in game.
-                getLogger().warning("plugin.yml declares no /" + name + ".");
+                getLogger().warning(Messages.get("console.general.plugin-yml-declares-no", "name", name));
                 continue;
             }
             if (!players && name.equals("emote")) {
@@ -1498,6 +1504,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      */
     private void reloadContent(CommandSender to) {
         reloadConfig();
+        ai.resourcepack.engine.core.config.MessagesFile.load(getDataFolder().toPath(), problem -> {
+            getLogger().warning(problem);
+            if (to instanceof Player) {
+                EngineCommand.say(to, problem);
+            }
+        });
         EngineOptions.chatStyle(getConfig());
         EngineOptions.emotes(getConfig(), compatibility, this);
         EngineOptions.seatOffset(getConfig(), seats, vehicles);
@@ -1539,14 +1551,14 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 StudioContent read = StudioContent.read(Files.readString(entry.getValue()), where, getLogger());
                 if (read != null && !read.isEmpty()) {
                     found.add(read);
-                    getLogger().info("Studio pack " + entry.getKey() + "/: " + read.huds().size()
-                            + " shader object(s) and HUD(s), " + read.dialogs().size() + " dialog(s), "
-                            + read.screens().size() + " screen(s), " + read.sounds().size() + " sound(s), "
-                            + read.icons().size() + " icon(s)");
+                    getLogger().info(Messages.get("console.general.studio-pack-shader-object-s",
+                            "key", entry.getKey(), "huds", read.huds().size(), "dialogs", read.dialogs().size(),
+                            "screens", read.screens().size(), "sounds", read.sounds().size(),
+                            "icons", read.icons().size()));
                 }
             } catch (IOException e) {
                 report(to, "content", List.of(ai.resourcepack.engine.api.Diagnostic.warning(where,
-                        "Could not be read: " + e.getMessage())));
+                        Messages.get("console.general.could-not-be-read", "error", e.getMessage()))));
             }
         }
         pushedPacks.local(found);
@@ -1566,8 +1578,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             for (String name : new java.util.TreeSet<>(vehicle.sounds().values())) {
                 ContentId.parse(name).map(known::get).filter(SoundInfo::stereo).ifPresent(sound ->
                         out.add(ai.resourcepack.engine.api.Diagnostic.warning(vehicle.id().toString(),
-                                name + " is a stereo file, so it will be heard at full volume everywhere in range "
-                                        + "rather than from the vehicle. Export it as mono.")));
+                                Messages.get("console.general.stereo-file-so-it-will",
+                                        "name", name))));
             }
         }
         return out;
@@ -1669,8 +1681,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         for (ai.resourcepack.engine.core.textfx.TextEffectDefinitions.Authored effect : parsed.effects().values()) {
             Integer index = indices.get(effect.id());
             if (index == null) {
-                to.sendMessage("[RPEngine] text-effects: " + effect.id() + " was left out: a pack can tell "
-                        + shaders.maxEffects() + " effects apart and this server has more.");
+                Chat.send(to, Messages.get("commands.general.text-effects-was-left-out",
+                        "id", effect.id(), "max-effects", shaders.maxEffects()));
                 continue;
             }
             named.put(effect.id(), new ai.resourcepack.engine.api.TextEffectInfo(effect.id(), effect.name(),
@@ -1726,7 +1738,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         MergeResult merged = rigs.updateFromJson(ModelRigs.manifest(AUTHORED_RIGS, found).toString());
         if (!merged.ok()) {
-            getLogger().warning("content rigs: " + merged.error());
+            getLogger().warning(Messages.get("console.general.content-rigs", "error", merged.error()));
         }
     }
 
@@ -1749,10 +1761,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             // Not a guess: every decision downstream is version-shaped, and
             // picking a version for a server that reported something
             // unreadable would silently put it in a mode nobody chose.
-            getLogger().severe("Could not read this server's Minecraft version from \""
-                    + raw + "\". RP Engine cannot tell what it is allowed to do here, so it "
-                    + "is not starting. Please report this along with your server software "
-                    + "and version.");
+            getLogger().severe(Messages.get("console.general.could-not-read-this-servers", "value", raw));
             return false;
         }
 
@@ -1765,11 +1774,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         compatibility = Compatibility.of(parsed.get(), configured);
 
         if (!compatibility.supported()) {
-            getLogger().severe("RP Engine needs Minecraft " + McVersion.OLDEST_SUPPORTED
-                    + " or newer and this server is " + compatibility.version()
-                    + ". Placed models are display entities, which do not exist before "
-                    + McVersion.OLDEST_SUPPORTED + ", so there is no reduced mode to fall "
-                    + "back to. Not starting.");
+            getLogger().severe(Messages.get("console.general.rp-engine-needs-minecraft-or",
+                    "oldest-supported", McVersion.OLDEST_SUPPORTED, "version", compatibility.version()));
             return false;
         }
 
@@ -1778,8 +1784,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             getLogger().info(line);
         }
         if (banner != null) {
-            banner.ok("Minecraft", compatibility.version() + (reduced.isEmpty() ? ""
-                    : ", with some features reduced (listed above)"));
+            banner.ok("Minecraft", reduced.isEmpty()
+                    ? compatibility.version().toString()
+                    : Messages.get("console.general.with-some-features-reduced-listed",
+                            "version", compatibility.version()));
         }
         return true;
     }
@@ -1955,9 +1963,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private void rebuildRigs(boolean resend) {
         RigAssets rigAssets = bakeRigs();
         publishRigs(rigAssets, true);
-        getLogger().info("Rebuilt the emote rigs pack: " + plural(rigAssets.count(), "rig")
-                + (rigPack == null ? "" : " (" + rigPack.sha1().substring(0, 8) + ")")
-                + "; the server's bundle is unchanged.");
+        getLogger().info(rigPack == null
+                ? Messages.get("console.general.rebuilt-the-emote-rigs-pack", "count", rigAssets.count())
+                : Messages.get("console.general.rebuilt-the-emote-rigs-pack-rig",
+                        "count", rigAssets.count(), "hash", rigPack.sha1().substring(0, 8)));
         getServer().getPluginManager().callEvent(packs.rebuilt());
         for (Player player : getServer().getOnlinePlayers()) {
             if (resend) {
@@ -2016,8 +2025,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         boolean drawable = ai.resourcepack.engine.core.emote.ProfileRigs.supports(compatibility.packFormat());
         if (rigsOn && fromPlayers && !drawable && !warnedRigSkins) {
             warnedRigSkins = true;
-            getLogger().warning("emotes.rig-skins is 'player', but this Minecraft version has no shader to draw "
-                    + "rigs from players' own skins yet (26.1 to 26.4 do). Rigs are baked into the pack instead.");
+            getLogger().warning(Messages.get("console.general.emotes-rig-skins-is-player"));
         }
         ai.resourcepack.engine.core.emote.ProfileRigs.enable(rigsOn && fromPlayers && drawable);
         RigAssets rigAssets = RigAssets.bake(skinCache, rigsOn);
@@ -2052,7 +2060,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                         compatibility.packFormat(),
                         getConfig().getString("pack.description", "RP Engine") + " - emote rigs");
             } catch (IOException e) {
-                getLogger().warning("Could not write the emote rigs pack: " + e.getMessage());
+                getLogger().warning(Messages.get("console.general.could-not-write-the-emote", "error", e.getMessage()));
             }
         }
         rigPack = written;
@@ -2117,7 +2125,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             return RigAssets.write(self.files(), "rig-" + self.key(), ownRigFolder().resolve(self.key() + ".zip"),
                     compatibility.packFormat(), "RP Engine - your rig");
         } catch (IOException e) {
-            getLogger().warning("Could not write a rig pack for " + self.key() + ": " + e.getMessage());
+            getLogger().warning(Messages.get("console.general.could-not-write-a-rig",
+                    "key", self.key(), "error", e.getMessage()));
             return null;
         }
     }
@@ -2209,8 +2218,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     /** {@code /rp push}: forget what they are holding and send it again. */
     private void sendPack(Player player) {
         sessions.forget(player.getUniqueId());
-        player.sendMessage(EngineCommand.prefix()
-                + (delivery.apply(player, desiredFor(player)) ? "Sent." : "Nothing to send."));
+        EngineCommand.say(player, delivery.apply(player, desiredFor(player))
+                ? Messages.get("commands.general.sent")
+                : Messages.get("commands.general.nothing-to-send"));
     }
 
     /**
@@ -2266,20 +2276,25 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 });
             });
             if (!refused.isEmpty()) {
-                getLogger().warning("Left out " + refused.size() + " pushed skill line(s) a synced pack may not "
-                        + "run here (" + ai.resourcepack.engine.core.sync.StudioRelay.CONSOLE_PERMISSION
-                        + " lets a push run them): " + String.join("; ", refused.subList(0, Math.min(5, refused.size())))
-                        + (refused.size() > 5 ? "; ..." : ""));
+                getLogger().warning(refused.size() > 5
+                        ? Messages.get("console.general.left-out-pushed-skill-line",
+                                "count", refused.size(),
+                                "permission", ai.resourcepack.engine.core.sync.StudioRelay.CONSOLE_PERMISSION,
+                                "lines", String.join("; ", refused.subList(0, Math.min(5, refused.size()))))
+                        : Messages.get("console.general.left-out-pushed-skill-line-s",
+                                "count", refused.size(),
+                                "permission", ai.resourcepack.engine.core.sync.StudioRelay.CONSOLE_PERMISSION,
+                                "lines", String.join("; ", refused.subList(0, Math.min(5, refused.size())))));
             }
             // A pushed mob with no skills still replaces an authored one's.
             pushedAll.mobs().keySet().forEach(id -> lines.putIfAbsent(id, List.of()));
         }
         ai.resourcepack.engine.core.skill.SkillDefinitions.Result all =
                 ai.resourcepack.engine.core.skill.SkillDefinitions.withPushed(authoredSkills, "studio", lines, stances,
-                        metaskills, "Studio push", skills.names());
+                        metaskills, Messages.get("console.general.studio-push"), skills.names());
         List<ai.resourcepack.engine.api.Diagnostic> pushedProblems =
                 all.diagnostics().subList(authoredSkills.diagnostics().size(), all.diagnostics().size());
-        report(getServer().getConsoleSender(), "pushed skills", pushedProblems);
+        report(getServer().getConsoleSender(), Messages.get("console.general.pushed-skills"), pushedProblems);
         skills.replace(all);
     }
 
@@ -2458,7 +2473,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         if (placements != null) {
             // Every furnace written back the same way, cooking state and all.
             guarded("furnaces", placements.furnaces()::closeAll);
-            guarded("brewing stands", placements.brewers()::closeAll);
+            guarded(Messages.get("console.general.brewing-stands"), placements.brewers()::closeAll);
         }
         if (growth != null) {
             growth.stop();
@@ -2526,7 +2541,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         try {
             step.run();
         } catch (RuntimeException e) {
-            getLogger().warning("Could not tidy up " + what + " while stopping: " + e);
+            getLogger().warning(Messages.get("console.general.could-not-tidy-up-while", "what", what, "error", e));
         }
     }
 
@@ -2673,12 +2688,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             proxyBridge.register();
             proxyBridge.identity(packSquash::sourceOf);
             delivery.proxy(proxyBridge);
-            startup("Proxy", "Packs go through RPE Proxy (proxy.enabled)");
+            startup("Proxy", Messages.get("console.general.packs-go-through-rpe-proxy"));
         }
         // Read here and only here: the listener is registered once.
         if (getConfig().getBoolean("send.before-join", false) && mode != PackHost.Mode.NONE
                 && proxyBridge != null) {
-            getLogger().warning("send.before-join is ignored with proxy.enabled: RPE Proxy sends the packs.");
+            getLogger().warning(Messages.get("console.general.send-before-join-is-ignored"));
         } else if (getConfig().getBoolean("send.before-join", false) && mode != PackHost.Mode.NONE) {
             boolean hooked = delivery.stacks() && PaperPreJoin.register(this, new PaperPreJoin.Source() {
                 @Override
@@ -2705,10 +2720,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 }
             });
             if (hooked) {
-                startup("Sending", "Before join (send.before-join)");
+                startup("Sending", Messages.get("console.general.before-join-send-before-join"));
             } else {
-                getLogger().warning("send.before-join needs Paper 1.21.7 or newer, which this server is not, "
-                        + "so packs are sent when a player joins instead.");
+                getLogger().warning(Messages.get("console.general.send-before-join-needs-paper"));
             }
         }
         // So our other plugins (Dialog Engine, MC GUI) know a pack of ours
@@ -2733,15 +2747,16 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
         switch (mode) {
             case NONE:
-                startup("Hosting", "Off (host.mode: none). Packs are built in plugins/"
-                        + getDataFolder().getName() + "/output but not served.");
+                startup("Hosting", Messages.get("console.general.off-host-mode-none-packs",
+                        "name", getDataFolder().getName()));
                 // Nobody is sent a pack from here, so no other plugin of ours
                 // may count on ours carrying its shaders.
                 servesPacks = false;
                 tellSiblings();
                 return;
             case UPLOAD:
-                startup("Hosting", "Uploaded to " + uploader.base() + " (host.mode: upload)");
+                startup("Hosting", Messages.get("console.general.uploaded-to-host-mode-upload",
+                        "base", uploader.base()));
 
                 // Read here and only here, like the rest of host: the listener
                 // it needs is started once, so a reload could not honour it.
@@ -2752,17 +2767,16 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                         int boundPort = packHost.start(port);
                         delivery.fallBackLocally();
 
-                        startup("Fallback", "Port " + boundPort + " as " + address
-                                + " (host.fallback-on-download-failure)");
+                        startup("Fallback", Messages.get("console.general.port-as-host-fallback-on",
+                                "bound-port", boundPort, "address", address));
 
                         for (String problem : PackHost.addressProblems(address, boundPort)) {
-                            getLogger().warning("host.fallback-on-download-failure: " + problem
-                                    + " This is only the fallback; packs from the pack host are not affected.");
+                            getLogger().warning(Messages.get("console.general.host-fallback-on-download-failure",
+                                    "error", problem));
                         }
                     } catch (IOException e) {
-                        getLogger().warning("Could not listen on port " + port
-                                + " for local fallback: " + e.getMessage()
-                                + ". Official pack hosting remains available.");
+                        getLogger().warning(Messages.get("console.general.could-not-listen-on-port",
+                                "port", port, "error", e.getMessage()));
                     }
                 }
 
@@ -2770,14 +2784,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 return;
             case SAME_PORT:
                 if (proxied) {
-                    getLogger().warning("host.mode is same-port, but this server is behind a proxy (Velocity or "
-                            + "BungeeCord), which only passes Minecraft through: players will not be able to "
-                            + "download packs. Set host.mode to upload or own-port in config.yml.");
+                    getLogger().warning(Messages.get("console.general.host-mode-is-same-port"));
                 }
                 if (packHost.startSamePort()) {
-                    startup("Hosting", "The game port (host.mode: same-port)");
+                    startup("Hosting", Messages.get("console.general.game-port-host-mode-same"));
                 } else {
-                    getLogger().warning("Packs are built but not served. Set host.mode to upload or own-port in config.yml.");
+                    getLogger().warning(Messages.get("console.general.packs-are-built-but-not"));
                 }
                 return;
             default:
@@ -2785,14 +2797,14 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         try {
             int port = packHost.start(getConfig().getInt("host.port", 8181));
-            startup("Hosting", "Port " + port + " as " + address + " (host.mode: own-port)");
+            startup("Hosting", Messages.get("console.general.port-as-host-mode-own",
+                    "port", port, "address", address));
             for (String problem : PackHost.addressProblems(address, port)) {
                 getLogger().warning(problem);
             }
         } catch (IOException e) {
-            getLogger().warning("Could not listen on port " + getConfig().getInt("host.port", 8181)
-                    + ": " + e.getMessage() + ". Packs are built but not served. Set host.mode to upload in "
-                    + "config.yml to need no port at all.");
+            getLogger().warning(Messages.get("console.general.could-not-listen-on-port-packs",
+                    "port", getConfig().getInt("host.port", 8181), "error", e.getMessage()));
         }
     }
 
@@ -2807,8 +2819,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         if (getConfig().contains("host.mode", true)) {
             String said = getConfig().getString("host.mode");
             return PackHost.Mode.parse(said).orElseGet(() -> {
-                getLogger().warning("host.mode \"" + said + "\" is not upload, same-port, own-port or none, "
-                        + "so packs are uploaded.");
+                getLogger().warning(Messages.get("console.general.host-mode-is-not-upload", "said", said));
                 return PackHost.Mode.UPLOAD;
             });
         }
@@ -2872,7 +2883,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         boolean frozen = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(paper)
                 .getBoolean("block-updates.disable-tripwire-updates", false);
         if (frozen) {
-            getLogger().info("Paper freezes tripwire, so plants (base: tripwire) have 32 states rather than 2.");
+            getLogger().info(Messages.get("console.general.paper-freezes-tripwire-so-plants"));
         }
         return frozen;
     }
@@ -2897,7 +2908,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             rebuildNextWhy = why;
             rebuildNextResend |= resend;
             if (!queued && !(to instanceof ConsoleCommandSender)) {
-                EngineCommand.say(to, "A rebuild is already running. This one starts when it finishes.");
+                EngineCommand.say(to, Messages.get("commands.general.rebuild-is-already-running-this"));
             }
             return;
         }
@@ -2911,14 +2922,16 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             Files.createDirectories(output);
             Files.writeString(output.resolve("README.txt"), OUTPUT_README);
         } catch (IOException e) {
-            to.sendMessage("[RPEngine] Could not prepare " + getDataFolder() + ": " + e.getMessage());
+            Chat.send(to, Messages.get("commands.general.could-not-prepare",
+                    "data-folder", getDataFolder(), "error", e.getMessage()));
             return;
         }
 
         // A resource pack zip dropped into content/ becomes a folder first. See PlainPack.
         PlainPack.Unpacked unpacked = PlainPack.unpackZips(content, getDataFolder().toPath().resolve(PlainPack.UNPACKED));
         for (String zip : unpacked.unpacked()) {
-            String line = "Unpacked " + zip + " in content/. The zip is now in " + PlainPack.UNPACKED + "/.";
+            String line = Messages.get("console.general.unpacked-in-content-the-zip",
+                    "zip", zip, "unpacked", PlainPack.UNPACKED);
             getLogger().info(line);
             if (!(to instanceof ConsoleCommandSender)) {
                 EngineCommand.say(to, line);
@@ -3005,7 +3018,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         authoredEntities = parsedEntities.entities();
         ai.resourcepack.engine.core.entity.MobLoot.Tables dropTables =
                 ai.resourcepack.engine.core.entity.MobLoot.tables(loaded);
-        report(to, "drop tables", dropTables.diagnostics());
+        report(to, Messages.get("console.general.drop-tables"), dropTables.diagnostics());
         creatures.options(parsedEntities.options(), dropTables.tables());
         ai.resourcepack.engine.core.entity.Spawners.Result parsedSpawners =
                 ai.resourcepack.engine.core.entity.Spawners.parse(loaded);
@@ -3217,7 +3230,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         report(to, "recipes", parsedRecipes.diagnostics());
         recipeIds = List.copyOf(parsedRecipes.recipes().keySet());
         for (String problem : recipes.replace(parsedRecipes.recipes())) {
-            getLogger().warning("recipe " + problem);
+            getLogger().warning(Messages.get("console.general.recipe", "error", problem));
         }
 
         // The content folder has just replaced the registry wholesale, which
@@ -3277,13 +3290,14 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             publishRigs(rigAssets, rigsApart);
             buildBedrockContent(output);
 
-            String summary = plural(loaded.packs().size(), "pack") + ", "
-                    + plural(loaded.definitions().size(), "definition") + ", "
-                    + plural(built.size(), "bundle") + " built, "
-                    + plural(recipes.size(), "recipe")
-                    + (recipes.replacedCount() > 0 ? " (" + recipes.replacedCount() + " replacing vanilla's)" : "")
-                    + (rigAssets.count() > 0 ? ", " + plural(rigAssets.count(), "emote rig")
-                            + (rigPack != null ? " (a pack of their own, stacked on top)" : "") : "");
+            String summary = Messages.get("console.general.pack-definition-bundle-built-recipe",
+                    "packs", loaded.packs().size(), "definitions", loaded.definitions().size(),
+                    "built", built.size(), "recipes", recipes.size(),
+                    "replaced", (recipes.replacedCount() > 0 ? Messages.get("console.general.replacing-vanillas",
+                            "replaced-count", recipes.replacedCount()) : ""),
+                    "rigs", (rigAssets.count() > 0 ? rigPack != null
+                    ? Messages.get("console.general.emote-rig-a-pack-of", "count", rigAssets.count())
+                    : Messages.get("console.general.emote-rig", "count", rigAssets.count()) : ""));
             if (banner != null && to instanceof ConsoleCommandSender) {
                 banner.ok("Content", summary);
             } else {
@@ -3338,7 +3352,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         building = true;
         if (!(to instanceof ConsoleCommandSender)) {
-            EngineCommand.say(to, "Content reloaded. Building the packs...");
+            EngineCommand.say(to, Messages.get("commands.general.content-reloaded-building-the-packs"));
         }
         Tasks.async(this, () -> {
             BuiltZips made = null;
@@ -3357,9 +3371,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                         return;
                     }
                     if (problem != null) {
-                        getLogger().log(java.util.logging.Level.SEVERE, "Building the packs failed", problem);
-                        to.sendMessage("[RPEngine] Building the packs failed: " + problem
-                                + ". Players keep the last build. The console has the details.");
+                        getLogger().log(java.util.logging.Level.SEVERE,
+                                Messages.get("console.general.building-the-packs-failed"), problem);
+                        Chat.send(to, Messages.get("commands.general.building-the-packs-failed-players",
+                                "error", problem));
                     } else {
                         finish.accept(zips);
                     }
@@ -3418,13 +3433,13 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private void checkShaderClashes() {
         List<Map.Entry<String, BuiltPack>> ours = new ArrayList<>();
         for (BuiltPack pack : builtMerged) {
-            ours.add(Map.entry("RP Engine's bundle '" + pack.bundle() + "'", pack));
+            ours.add(Map.entry(Messages.get("console.general.rp-engines-bundle", "bundle", pack.bundle()), pack));
         }
         if (rigPack != null) {
-            ours.add(Map.entry("RP Engine's emote rigs pack", rigPack));
+            ours.add(Map.entry(Messages.get("console.general.rp-engines-emote-rigs-pack"), rigPack));
         }
         for (BuiltPack pack : studioPacks.values()) {
-            ours.add(Map.entry("a pack pushed from Studio", pack));
+            ours.add(Map.entry(Messages.get("console.general.pack-pushed-from-studio"), pack));
         }
         shaderClashes.check(ours);
     }
@@ -3562,7 +3577,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             wanted.add(node.getKey());
             if (manager.getPermission(node.getKey()) == null) {
                 manager.addPermission(new org.bukkit.permissions.Permission(node.getKey(),
-                        "Wears the " + node.getValue() + " rank tag (%rpengine_tag%)",
+                        Messages.get("console.general.wears-the-rank-tag-rpengine",
+                                "name", node.getValue()),
                         org.bukkit.permissions.PermissionDefault.FALSE));
             }
         }
@@ -3578,8 +3594,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private void report(CommandSender to, String stage, List<Diagnostic> diagnostics) {
         for (Diagnostic diagnostic : diagnostics) {
             // The logger adds its own [RPEngine], so this one does not.
-            String line = diagnostic.severity().name().toLowerCase(Locale.ROOT)
-                    + " in " + stage + ": " + diagnostic;
+            String line = Messages.get("console.general.in",
+                    "severity", diagnostic.severity().name().toLowerCase(Locale.ROOT), "stage", stage,
+                    "diagnostic", diagnostic);
             if (diagnostic.severity() == Diagnostic.Severity.ERROR) {
                 getLogger().warning(line);
             } else {
@@ -3589,11 +3606,6 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 EngineCommand.say(to, line);
             }
         }
-    }
-
-    /** "1 item", "2 items". Cheap, and its absence is the sort of thing that reads as unfinished. */
-    private static String plural(int count, String noun) {
-        return count + " " + noun + (count == 1 ? "" : "s");
     }
 
     /**
@@ -3713,15 +3725,13 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             bedrock.serverContent(result);
             long onButtons = bedrockIcons.stream().filter(icon -> icon.codepoint() < BEDROCK_OWN_GLYPHS_END).count();
             if (onButtons > 0) {
-                getLogger().warning(plural((int) onButtons, "icon") + " in the Bedrock pack "
-                        + (onButtons == 1 ? "is" : "are") + " on U+E000 to U+E1FF, where Bedrock draws its own"
-                        + " controller and keyboard buttons: Bedrock players see ours in their place. Set glyphs.first"
-                        + " to E200 in config.yml to move them.");
+                getLogger().warning(Messages.get("console.general.icon-in-the-bedrock-pack",
+                        "count", (int) onButtons, "on-buttons", onButtons));
             }
             if (!result.empty()) {
-                getLogger().info("Bedrock pack built: " + result.items().size() + " items, "
-                        + result.models() + " models, " + result.sounds() + " sounds, "
-                        + result.icons() + " icons, " + result.armour() + " armour pieces.");
+                getLogger().info(Messages.get("console.general.bedrock-pack-built-items-models",
+                        "count", result.items().size(), "models", result.models(), "sounds", result.sounds(),
+                        "icons", result.icons(), "armour", result.armour()));
             }
             if (export) {
                 exportBedrock(result);
@@ -3737,7 +3747,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 });
             }
         } catch (java.io.IOException | RuntimeException e) {
-            getLogger().warning("Could not build the Bedrock pack: " + e.getMessage());
+            getLogger().warning(Messages.get("console.general.could-not-build-the-bedrock", "error", e.getMessage()));
         }
     }
 
@@ -3755,8 +3765,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 ? java.util.OptionalInt.of(number.intValue())
                 : ai.resourcepack.engine.core.font.GlyphAllocator.parseStart(String.valueOf(raw));
         if (parsed.isEmpty()) {
-            getLogger().warning("glyphs.first in config.yml is \"" + raw + "\", which is not a character from E000 to"
-                    + " F8FF. Using E000.");
+            getLogger().warning(Messages.get("console.general.glyphs-first-in-config-yml", "value", raw));
             return first;
         }
         return parsed.getAsInt();
@@ -3771,16 +3780,18 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             ai.resourcepack.engine.core.bedrock.BedrockExport.Written written =
                     ai.resourcepack.engine.core.bedrock.BedrockExport.write(result, packs, mappings, defaultBundle);
             if (written.pack() != null && (written.packChanged() || written.mappingsChanged())) {
-                getLogger().info("Bedrock export: " + written.pack()
-                        + (written.mappings() != null ? " and " + written.mappings() : "")
-                        + (result != null && result.version() != null ? ", version " + result.version() : "")
-                        + ". Geyser reads both from its packs/ and custom_mappings/ folders when it starts.");
+                getLogger().info(Messages.get("console.general.bedrock-export-geyser-reads-both",
+                        "pack", written.pack(),
+                        "mappings", (written.mappings() != null ? Messages.get("console.general.and",
+                                "mappings", written.mappings()) : ""),
+                        "version", (result != null && result.version() != null ? Messages.get("console.general.version",
+                                "version", result.version()) : "")));
             }
             getServer().getPluginManager().callEvent(new ai.resourcepack.engine.api.event.BedrockExportEvent(
                     written.pack(), written.mappings(), result == null ? null : result.version(),
                     written.packChanged(), written.mappingsChanged()));
         } catch (java.io.IOException | RuntimeException e) {
-            getLogger().warning("Could not write the Bedrock export: " + e.getMessage());
+            getLogger().warning(Messages.get("console.general.could-not-write-the-bedrock", "error", e.getMessage()));
         }
     }
 
@@ -3844,7 +3855,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             return pushed;
         }
         String bundle = "studio-merged-" + pushed.sha1().substring(0, Math.min(12, pushed.sha1().length()));
-        BuiltPack merged = shaderClashes.merged(pushed, "a pack pushed from Studio", bundle,
+        BuiltPack merged = shaderClashes.merged(pushed, Messages.get("console.general.pack-pushed-from-studio"), bundle,
                 mergedFolder().resolve(bundle + ".zip"));
         if (merged != pushed && servedMerges.add(merged.bundle() + "|" + merged.sha1())) {
             packHost.register(merged);
@@ -3861,7 +3872,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private List<BuiltPack> withMergedShaders(List<BuiltPack> packs) {
         List<BuiltPack> out = new ArrayList<>(packs.size());
         for (BuiltPack pack : packs) {
-            out.add(shaderClashes.merged(pack, "RP Engine's bundle '" + pack.bundle() + "'", pack.bundle(),
+            out.add(shaderClashes.merged(pack,
+                    Messages.get("console.general.rp-engines-bundle", "bundle", pack.bundle()), pack.bundle(),
                     mergedFolder().resolve(pack.bundle() + ".zip")));
         }
         return out;
@@ -3966,8 +3978,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             }
             Player player = getServer().getPlayerExact(name);
             if (player != null) {
-                EngineCommand.say(player, "Your Studio sync on code " + code
-                        + " has ended. Press Sync in Studio for a new code.");
+                EngineCommand.say(player, Messages.get("commands.general.your-studio-sync-on-code", "code", code));
             }
         });
     }
@@ -3990,9 +4001,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             }
             if (!carried && !warnedNoProxy) {
                 warnedNoProxy = true;
-                getLogger().warning(player.getName() + "'s connection does not run through RPE Proxy, so this server "
-                        + "sent them the packs itself. Install RPE Proxy on the proxy (Velocity), or set proxy.enabled "
-                        + "to false. Said once per restart.");
+                getLogger().warning(Messages.get("console.general.connection-does-not-run-through",
+                        "player", player.getName()));
             }
             awaitingProxy.remove(player.getUniqueId());
             releasePacks(player);
@@ -4028,8 +4038,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             awaitingOthers.add(joined.getUniqueId());
             Tasks.onLater(this, joined, () -> {
                 if (!stale(joined) && awaitingOthers.contains(joined.getUniqueId()) && joinOrder().waited(false)) {
-                    getLogger().info("No other plugin has sent a resource pack at join for a while, "
-                            + "so RP Engine's are sent at once again.");
+                    getLogger().info(Messages.get("console.general.no-other-plugin-has-sent"));
                 }
                 releaseForOthers(joined);
             }, OTHERS_WAIT_TICKS);
@@ -4149,16 +4158,15 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         Tasks.on(this, player, () -> {
             if (player.isOnline() && !stale(player) && !holdingPacks.contains(player.getUniqueId())
                     && delivery.restack(player, desiredFor(player))) {
-                getLogger().info("Another plugin sent " + player.getName() + " a resource pack after RP Engine's, "
-                        + "so RP Engine's were sent again, on top of it.");
+                getLogger().info(Messages.get("console.general.another-plugin-sent-a-resource",
+                        "player", player.getName()));
                 // Sent as they joined, by a plugin that is not ours: the next
                 // join can wait for it. One sent later (a world change, a
                 // menu opening) is nothing a join could have waited for.
                 Long joined = joinedAt.get(player.getUniqueId());
                 if (sibling == null && joined != null && System.currentTimeMillis() - joined < JOIN_WINDOW_MILLIS
                         && joinOrder().sawLate()) {
-                    getLogger().info("From the next join on, RP Engine's packs wait up to three seconds for that "
-                            + "plugin's and go after it, so players get one loading screen, not two.");
+                    getLogger().info(Messages.get("console.general.from-the-next-join-on"));
                 }
             }
         });

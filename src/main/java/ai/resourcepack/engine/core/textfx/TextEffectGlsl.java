@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.textfx;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -163,43 +165,45 @@ public final class TextEffectGlsl {
         String text = stripComments(glsl);
         List<String> problems = new ArrayList<>();
         if (LOOPS.matcher(text).find()) {
-            problems.add("while/do loops aren't allowed: use a for with a constant bound.");
+            problems.add(Messages.get("console.text-effects.while-do-loops-arent-allowed"));
         }
         if (DIRECTIVE.matcher(text).find()) {
-            problems.add("Preprocessor directives (#define, #if...) aren't allowed: use const values.");
+            problems.add(Messages.get("console.text-effects.preprocessor-directives-define-if-arent"));
         }
         if (GLOBALS.matcher(text).find()) {
-            problems.add("No uniforms, samplers, textures or GameTime: read the letter with G(p) and the time from f.t.");
+            problems.add(Messages.get("console.text-effects.no-uniforms-samplers-textures-or"));
         }
         if (BUILT_IN.matcher(text).find()) {
-            problems.add("No gl_ built-ins.");
+            problems.add(Messages.get("console.text-effects.no-gl-built-ins"));
         }
         if (MAIN.matcher(text).find()) {
-            problems.add("Don't write main: write vec4 effect(Fx f).");
+            problems.add(Messages.get("console.text-effects.dont-write-main-write-vec4"));
         }
         if (DISCARD.matcher(text).find()) {
-            problems.add("Don't discard: return alpha 0.");
+            problems.add(Messages.get("console.text-effects.dont-discard-return-alpha-0"));
         }
         if (RESERVED.matcher(text).find()) {
-            problems.add("Names starting rtx are the linker's.");
+            problems.add(Messages.get("console.text-effects.names-starting-rtx-are-the"));
         }
         Matcher loop = FOR.matcher(text);
         while (loop.find()) {
             Matcher bound = BOUND.matcher(loop.group(2).strip());
             if (!bound.find()) {
-                problems.add("Loop for (" + loop.group(1) + ";" + loop.group(2) + ";" + loop.group(3)
-                        + ") needs a literal bound, like i < 8.");
+                problems.add(Messages.get("console.text-effects.loop-for-needs-a-literal",
+                        "group", loop.group(1), "group-2", loop.group(2), "group-3", loop.group(3)));
                 continue;
             }
             if (Math.abs(Long.parseLong(bound.group(1))) > maxLoop) {
-                problems.add("A loop runs to " + bound.group(1) + "; the limit is " + maxLoop + ".");
+                problems.add(Messages.get("console.text-effects.loop-runs-to-the-limit",
+                        "group", bound.group(1), "max-loop", maxLoop));
             }
         }
         if (!ENTRY.matcher(text).find()) {
-            problems.add("There's no vec4 effect(Fx f) function.");
+            problems.add(Messages.get("console.text-effects.theres-no-vec4-effect-fx"));
         }
         if (text.length() > maxSource) {
-            problems.add("The source is " + text.length() + " characters; the limit is " + maxSource + ".");
+            problems.add(Messages.get("console.text-effects.source-is-characters-the-limit",
+                    "count", text.length(), "max-source", maxSource));
         }
         return problems;
     }

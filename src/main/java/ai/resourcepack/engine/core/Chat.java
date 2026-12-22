@@ -117,6 +117,9 @@ public final class Chat {
      * click, and a component message would only cost it its colours.
      */
     public static void send(CommandSender who, String line) {
+        if (line.isEmpty()) {
+            return;
+        }
         if (!(who instanceof Player)) {
             who.sendMessage(line);
             return;
@@ -368,7 +371,9 @@ public final class Chat {
                 fillIn ? ClickEvent.Action.SUGGEST_COMMAND : ClickEvent.Action.RUN_COMMAND,
                 command));
         shown.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                new Text(fillIn ? "Click to fill this in" : "Click to run this")));
+                new Text(fillIn
+                        ? Messages.get("players.general.click-to-fill-in")
+                        : Messages.get("players.general.click-to-run"))));
         return shown;
     }
 

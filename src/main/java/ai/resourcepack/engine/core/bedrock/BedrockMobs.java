@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.bedrock;
 
 import ai.resourcepack.common.scheduler.Tasks;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
@@ -125,7 +127,8 @@ final class BedrockMobs {
                 definitions[slot] = definition;
                 count++;
             } catch (Exception | LinkageError e) {
-                plugin.getLogger().warning("Couldn't register Bedrock mob slot " + slot + ": " + e);
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-register-bedrock-mob-slot",
+                        "slot", slot, "error", e));
             }
         }
         for (int slot = 1; slot <= StudioMobNames.POOL; slot++) {
@@ -135,7 +138,8 @@ final class BedrockMobs {
                 studioDefinitions[slot] = definition;
                 count++;
             } catch (Exception | LinkageError e) {
-                plugin.getLogger().warning("Couldn't register Bedrock Studio mob slot " + slot + ": " + e);
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-register-bedrock-studio-mob",
+                        "slot", slot, "error", e));
             }
         }
         return count;
@@ -268,7 +272,7 @@ final class BedrockMobs {
                 }, 100, TimeUnit.MILLISECONDS);
             });
         } catch (Exception | LinkageError e) {
-            plugin.getLogger().warning("Couldn't draw a mob's model for Bedrock: " + e);
+            plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-draw-a-mobs-model", "error", e));
         }
     }
 

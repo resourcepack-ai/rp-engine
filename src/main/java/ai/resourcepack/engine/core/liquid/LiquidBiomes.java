@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.liquid;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.LiquidInfo;
 import ai.resourcepack.common.datapack.DataPackFolder;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -139,7 +141,7 @@ public final class LiquidBiomes {
             }
             changed |= removeOthers(biomes, wanted);
         } catch (IOException e) {
-            log.warning("Could not write the liquid colour datapack: " + e.getMessage());
+            log.warning(Messages.get("console.liquids.could-not-write-the-liquid", "error", e.getMessage()));
             return;
         }
 
@@ -150,9 +152,7 @@ public final class LiquidBiomes {
             restartWanted = true;
         }
         if (restartWanted && !wanted.isEmpty()) {
-            log.info("Liquid colours were written to " + root
-                    + ". Restart the server for them to take effect:"
-                    + " biomes are registered at startup and a reload cannot add one.");
+            log.info(Messages.get("console.liquids.liquid-colours-were-written-to", "root", root));
         }
     }
 
@@ -273,11 +273,10 @@ public final class LiquidBiomes {
             for (Path path : all) {
                 Files.deleteIfExists(path);
             }
-            log.warning("Removed " + root + ": it holds liquid colours in a biome format"
-                    + " this Minecraft cannot read, and would stop the server starting.");
+            log.warning(Messages.get("console.liquids.removed-it-holds-liquid-colours", "root", root));
         } catch (IOException e) {
-            log.warning("Could not remove " + root + " (" + e.getMessage() + "). Delete it before"
-                    + " the next restart: this Minecraft cannot read its biomes and will not start.");
+            log.warning(Messages.get("console.liquids.could-not-remove-delete-it",
+                    "root", root, "error", e.getMessage()));
         }
     }
 

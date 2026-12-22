@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.StorageSpec;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -75,7 +77,7 @@ public final class StorageDefinitions {
             return type.map(one -> StorageSpec.of(one, StorageSpec.DEFAULT_ROWS, null, null, null));
         }
         diagnostics.add(Diagnostic.warning(origin, where,
-                "storage: should be a block of settings, true, or a type. It holds nothing."));
+                Messages.get("console.containers.storage-should-be-a-block")));
         return Optional.empty();
     }
 
@@ -97,13 +99,13 @@ public final class StorageDefinitions {
             Optional<Integer> declared = storage.integer("rows");
             if (declared.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "storage rows: " + storage.raw("rows") + " is not a whole number. Using "
-                                + StorageSpec.DEFAULT_ROWS + "."));
+                        Messages.get("console.containers.storage-rows-is-not-a",
+                                "value", storage.raw("rows"), "default-rows", StorageSpec.DEFAULT_ROWS)));
             } else if (declared.get() < 1 || declared.get() > StorageSpec.MAX_ROWS) {
                 rows = Math.max(1, Math.min(StorageSpec.MAX_ROWS, declared.get()));
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "storage rows: " + declared.get() + " is outside 1-" + StorageSpec.MAX_ROWS
-                                + " (a container screen is at most a double chest). Using " + rows + "."));
+                        Messages.get("console.containers.storage-rows-is-outside-1",
+                                "value", declared.get(), "max-rows", StorageSpec.MAX_ROWS, "rows", rows)));
             } else {
                 rows = declared.get();
             }
@@ -111,8 +113,7 @@ public final class StorageDefinitions {
                 // Not an error worth refusing, but worth saying: the author
                 // asked for a size and will not get it.
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "storage rows: does nothing for an enderchest, which opens the player's own "
-                                + "ender chest at whatever size the game makes it."));
+                        Messages.get("console.containers.storage-rows-does-nothing-for")));
             }
         }
 
@@ -133,8 +134,7 @@ public final class StorageDefinitions {
             return Optional.of(StorageSpec.Type.valueOf(key));
         } catch (IllegalArgumentException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "storage type: " + written + " is not one of chest, personal, enderchest, disposal, "
-                            + "shulker. Using chest."));
+                    Messages.get("console.containers.storage-type-is-not-one", "value", written)));
             return Optional.of(StorageSpec.Type.CHEST);
         }
     }
@@ -159,8 +159,8 @@ public final class StorageDefinitions {
         String lower = written.toLowerCase(Locale.ROOT);
         if (!SOUND.matcher(lower).matches()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "storage " + key + ": " + written + " is not a sound key like "
-                            + "minecraft:block.chest.open. Using the default."));
+                    Messages.get("console.containers.storage-is-not-a-sound",
+                            "key", key, "value", written)));
             return null;
         }
         return lower;

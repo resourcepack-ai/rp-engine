@@ -7,6 +7,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -84,8 +86,8 @@ public final class TextEffectDefinitions {
             if (preset.isPresent()) {
                 Optional<TextEffectPresets.Preset> found = presets.find(preset.get());
                 if (found.isEmpty()) {
-                    diagnostics.add(Diagnostic.error(origin, where, "preset: " + preset.get()
-                            + " is not one of the presets. /rp effects presets lists them. Skipped."));
+                    diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.text-effects.preset-is-not-one-of",
+                            "preset", preset.get())));
                     continue;
                 }
                 glsl = found.get().glsl();
@@ -99,13 +101,14 @@ public final class TextEffectDefinitions {
                 } else if (file.isPresent()) {
                     glsl = readFile == null ? null : readFile.apply(file.get().trim());
                     if (glsl == null || glsl.isBlank()) {
-                        diagnostics.add(Diagnostic.error(origin, where, "file: " + file.get()
-                                + " is not a file in the content folder. Skipped."));
+                        diagnostics.add(Diagnostic.error(origin, where,
+                                Messages.get("console.text-effects.file-is-not-a-file",
+                                "file", file.get())));
                         continue;
                     }
                 } else {
                     diagnostics.add(Diagnostic.error(origin, where,
-                            "A Text Effect needs preset: (one of /rp effects presets), glsl: or file:. Skipped."));
+                            Messages.get("console.text-effects.text-effect-needs-preset-one")));
                     continue;
                 }
                 pad = pad(body, shaders.maxPad(), origin, where, diagnostics);
@@ -113,8 +116,9 @@ public final class TextEffectDefinitions {
                 if (!problems.isEmpty()) {
                     // Refused, not shipped broken: one effect that does not
                     // compile would take the whole pack down with it.
-                    diagnostics.add(Diagnostic.error(origin, where, "Its code breaks the rules every Text Effect "
-                            + "is held to, so it was left out: " + String.join(" ", problems)));
+                    diagnostics.add(Diagnostic.error(origin, where,
+                            Messages.get("console.text-effects.its-code-breaks-the-rules",
+                            "problems", String.join(" ", problems))));
                     continue;
                 }
             }
@@ -134,7 +138,8 @@ public final class TextEffectDefinitions {
             return out;
         }
         if (!(raw instanceof List<?> list) || list.size() != 4) {
-            diagnostics.add(Diagnostic.warning(origin, where, "pad: should be four numbers, [left, top, right, bottom]. Using none."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.text-effects.pad-should-be-four-numbers")));
             return out;
         }
         for (int i = 0; i < 4; i++) {
@@ -146,8 +151,8 @@ public final class TextEffectDefinitions {
             }
             int side = (int) Math.round(Math.max(0, Math.min(max, Double.isFinite(n) ? n : 0)));
             if (side != n) {
-                diagnostics.add(Diagnostic.warning(origin, where, "pad: " + list.get(i) + " is not a whole number from 0 to "
-                        + max + ". Using " + side + "."));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.text-effects.pad-is-not-a-whole",
+                        "value", list.get(i), "max", max, "side", side)));
             }
             out[i] = side;
         }

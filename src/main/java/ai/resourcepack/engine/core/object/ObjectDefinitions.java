@@ -9,6 +9,8 @@ import ai.resourcepack.engine.api.Easing;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.ShaderObjectInfo;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,8 +74,9 @@ public final class ObjectDefinitions {
             if (forId.isPresent()) {
                 Optional<ContentId> parsed = ContentId.parse(forId.get().trim());
                 if (parsed.isEmpty()) {
-                    diagnostics.add(Diagnostic.warning(origin, where, "for: " + forId.get()
-                            + " is not an object id like studio:nuke. Skipped."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.shader-objects.for-is-not-an-object",
+                            "for-id", forId.get())));
                     continue;
                 }
                 target = parsed.get();
@@ -81,13 +84,13 @@ public final class ObjectDefinitions {
                 Optional<String> model = body.string("model");
                 if (model.isEmpty() || !model.get().contains(":")) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "An object needs model: (the item model that draws it, like rpai:shader3d_0), "
-                                    + "or for: (the object these sequences are for). Skipped."));
+                            Messages.get("console.shader-objects.object-needs-model-the-item")));
                     continue;
                 }
                 double size = body.decimal("size").orElse(1.0);
                 if (!(size > 0) || size > 256) {
-                    diagnostics.add(Diagnostic.warning(origin, where, "size: " + size + " is outside 0 to 256. Using 1."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.shader-objects.size-is-outside-0-to", "size", size)));
                     size = 1;
                 }
                 Map<String, Integer> states = new LinkedHashMap<>();
@@ -96,8 +99,9 @@ public final class ObjectDefinitions {
                     states.put(named.get(i).trim().toLowerCase(Locale.ROOT), i);
                 }
                 if (named.size() > ShaderObjectInfo.MAX_STATES) {
-                    diagnostics.add(Diagnostic.warning(origin, where, "Only the first "
-                            + ShaderObjectInfo.MAX_STATES + " states can be shown; the rest are ignored."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.shader-objects.only-the-first-states-can",
+                            "max-states", ShaderObjectInfo.MAX_STATES)));
                 }
                 objects.put(target, new ShaderObjectInfo(target, model.get().trim(), size, states, null));
             }
@@ -107,14 +111,16 @@ public final class ObjectDefinitions {
                 continue;
             }
             if (!(raw instanceof Map<?, ?> map)) {
-                diagnostics.add(Diagnostic.warning(origin, where, "sequences: should be names, each a list of steps."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.shader-objects.sequences-should-be-names-each")));
                 continue;
             }
             Map<String, ObjectSequence> own = sequences.computeIfAbsent(target, k -> new LinkedHashMap<>());
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 String name = String.valueOf(entry.getKey()).trim().toLowerCase(Locale.ROOT);
                 if (!(entry.getValue() instanceof List<?> list)) {
-                    diagnostics.add(Diagnostic.warning(origin, where + " " + name, "A sequence is a list of steps."));
+                    diagnostics.add(Diagnostic.warning(origin, where + " " + name,
+                            Messages.get("console.shader-objects.sequence-is-a-list-of")));
                     continue;
                 }
                 List<ObjectSequence.Step> steps = new ArrayList<>();
@@ -141,13 +147,14 @@ public final class ObjectDefinitions {
                 case "settle":
                     return new ObjectSequence.Settle();
                 default:
-                    diagnostics.add(Diagnostic.warning(origin, where, "Unknown step: " + word + "."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.shader-objects.unknown-step", "word", word)));
                     return null;
             }
         }
         if (!(raw instanceof Map<?, ?> map) || map.size() != 1) {
-            diagnostics.add(Diagnostic.warning(origin, where, "A step is one word (remove, restart, settle) "
-                    + "or one key: state, seed, move, turn, size, wait, sound, command."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.shader-objects.step-is-one-word-remove")));
             return null;
         }
         Map.Entry<?, ?> only = map.entrySet().iterator().next();
@@ -170,7 +177,8 @@ public final class ObjectDefinitions {
                 double[] to = vector(args.get("to"));
                 double[] by = vector(args.get("by"));
                 if ((to == null) == (by == null)) {
-                    diagnostics.add(Diagnostic.warning(origin, where, "move: needs exactly one of to: [x, y, z] or by: [x, y, z]."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.shader-objects.move-needs-exactly-one-of")));
                     return null;
                 }
                 return new ObjectSequence.Move(to, by, ticks(args.get("over"), origin, where, diagnostics),
@@ -187,7 +195,8 @@ public final class ObjectDefinitions {
                 Double to = args.get("to") == null ? null : number(args.get("to"), 1);
                 Double times = args.get("times") == null ? null : number(args.get("times"), 1);
                 if ((to == null) == (times == null)) {
-                    diagnostics.add(Diagnostic.warning(origin, where, "size: needs exactly one of to: (blocks) or times: (a multiple)."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.shader-objects.size-needs-exactly-one-of")));
                     return null;
                 }
                 return new ObjectSequence.Resize(to, times, ticks(args.get("over"), origin, where, diagnostics),
@@ -202,7 +211,8 @@ public final class ObjectDefinitions {
             case "command":
                 return new ObjectSequence.Command(String.valueOf(value).trim().replaceFirst("^/", ""));
             default:
-                diagnostics.add(Diagnostic.warning(origin, where, "Unknown step: " + key + "."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.shader-objects.unknown-step-2", "key", key)));
                 return null;
         }
     }
@@ -224,7 +234,8 @@ public final class ObjectDefinitions {
             double value = Double.parseDouble(text) * scale;
             return (int) Math.max(0, Math.min(MAX_TICKS, Math.round(value)));
         } catch (NumberFormatException e) {
-            diagnostics.add(Diagnostic.warning(origin, where, raw + " is not a time: write ticks (40) or seconds (2s)."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.shader-objects.not-a-time-write-ticks", "value", raw)));
             return 0;
         }
     }
@@ -235,7 +246,8 @@ public final class ObjectDefinitions {
         }
         Optional<Easing> easing = Easing.of(String.valueOf(raw));
         if (easing.isEmpty()) {
-            diagnostics.add(Diagnostic.warning(origin, where, "ease: " + raw + " is not linear, in, out or in_out."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.shader-objects.ease-is-not-linear-in", "value", raw)));
         }
         return easing.orElse(Easing.IN_OUT);
     }

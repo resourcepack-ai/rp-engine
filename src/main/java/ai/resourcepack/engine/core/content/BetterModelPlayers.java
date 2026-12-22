@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.content;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Diagnostic;
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -77,12 +79,14 @@ final class BetterModelPlayers {
         try {
             JsonElement parsed = JsonParser.parseString(new String(source, StandardCharsets.UTF_8));
             if (!parsed.isJsonObject()) {
-                diagnostics.add(Diagnostic.warning(origin, file, "is not a Blockbench project, so it was skipped."));
+                diagnostics.add(Diagnostic.warning(origin, file,
+                        Messages.get("console.imports.bettermodel.not-a-blockbench-project-so")));
                 return out;
             }
             project = parsed.getAsJsonObject();
         } catch (JsonParseException e) {
-            diagnostics.add(Diagnostic.warning(origin, file, "is not a Blockbench project, so it was skipped."));
+            diagnostics.add(Diagnostic.warning(origin, file,
+                    Messages.get("console.imports.bettermodel.not-a-blockbench-project-so")));
             return out;
         }
         JsonArray animations = project.has("animations") && project.get("animations").isJsonArray()
@@ -148,19 +152,17 @@ final class BetterModelPlayers {
         }
         if (expressions) {
             diagnostics.add(Diagnostic.warning(origin, file,
-                    "has Molang in its keyframes, which nothing here evaluates, so those values are zero."));
+                    Messages.get("console.imports.bettermodel.has-molang-in-its-keyframes")));
         }
         if (torsoMerged) {
             diagnostics.add(Diagnostic.warning(origin, file,
-                    "moves more than one of its hip, waist and chest; the emote rig has one body bone, so the most "
-                            + "specific that moves is the body, and the arms and head do not ride it as they do in "
-                            + "BetterModel."));
+                    Messages.get("console.imports.bettermodel.moves-more-than-one-of")));
         }
         ignored.removeIf(name -> name.equals("shadow") || name.startsWith("tag_"));
         if (!ignored.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, file,
-                    "the bones " + String.join(", ", ignored) + " are not ones a player emote has (held items and "
-                            + "the cape are the game's), so their keyframes were skipped."));
+                    Messages.get("console.imports.bettermodel.bones-are-not-ones-a",
+                            "ignored", String.join(", ", ignored))));
         }
         return out;
     }

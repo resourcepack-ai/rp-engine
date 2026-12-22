@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.EmoteResult;
 import ai.resourcepack.engine.api.event.EmoteEndEvent;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.emote.EmoteDirector;
 import ai.resourcepack.engine.core.emote.EmoteInvites;
 import org.bukkit.command.CommandSender;
@@ -34,14 +35,14 @@ public final class EmoteCommands implements Area {
 
     @Override
     public String title() {
-        return "Emotes";
+        return Messages.get("help.titles.emotes");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("emotes", "list the emotes"),
-                Help.of("emote", "<name|stop>", "play one on yourself"));
+                Help.of("emotes", Messages.get("help.emotes.list-the-emotes")),
+                Help.of("emote", "<name|stop>", Messages.get("help.emotes.play-one-on-yourself")));
     }
 
     /**
@@ -67,7 +68,7 @@ public final class EmoteCommands implements Area {
     public boolean run(CommandSender sender, String sub, String[] args) {
         if (sub.equals("emotes")) {
             if (emotes.ids().isEmpty()) {
-                Reply.to(sender, "No emotes. They arrive with a studio push.");
+                Reply.to(sender, Messages.get("players.emotes.none-loaded"));
             }
             for (String id : emotes.ids()) {
                 Reply.to(sender, id);
@@ -100,15 +101,16 @@ public final class EmoteCommands implements Area {
             // asks; somebody typing it on its own wants to know what there is.
             List<String> names = emotes.ids().stream().sorted().toList();
             if (names.isEmpty()) {
-                Reply.to(player, "This server has no emotes yet.");
+                Reply.to(player, Messages.get("players.emotes.none-on-this-server"));
             } else {
-                Reply.to(player, "Emotes: " + String.join(", ", names) + ". /emote <name> to play one.");
+                Reply.to(player, Messages.get("players.emotes.list",
+                        "names", String.join(", ", names)));
             }
             return true;
         }
         if (args[0].equalsIgnoreCase("stop")) {
             emotes.stop(player, false, EmoteEndEvent.Cause.STOPPED);
-            Reply.to(player, "Stopped.");
+            Reply.to(player, Messages.get("players.emotes.stopped"));
             return true;
         }
 
@@ -137,7 +139,7 @@ public final class EmoteCommands implements Area {
         // emote, and a caution about latency in front of an emote that ignored
         // it is noise somebody learns to skip.
         if (emotes.showingSelf(player.getUniqueId())) {
-            for (String line : SHOW_YOURSELF_WARNING) Reply.to(player, line);
+            for (String line : SHOW_YOURSELF_WARNING) Reply.to(player, Messages.get(line));
         }
         return true;
     }
@@ -156,18 +158,18 @@ public final class EmoteCommands implements Area {
      */
     private boolean performFor(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/emote <player> <name|stop> [--showYourself], from the console.");
+            Reply.to(sender, Messages.get("players.emotes.usage-from-console"));
             return true;
         }
         Player target = Targets.of(sender, args[0]);
         if (target == null) {
-            Reply.error(sender, "Nobody called " + args[0] + " is online.");
+            Reply.error(sender, Messages.get("players.emotes.not-online", "player", args[0]));
             return true;
         }
         boolean showYourself = hasShowYourself(args);
         String[] rest = withoutFlags(Arrays.copyOfRange(args, 1, args.length));
         if (rest.length == 0) {
-            Reply.to(sender, "/emote <player> <name|stop> [--showYourself], from the console.");
+            Reply.to(sender, Messages.get("players.emotes.usage-from-console"));
             return true;
         }
         org.bukkit.plugin.Plugin plugin = org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(EmoteCommands.class);
@@ -179,7 +181,7 @@ public final class EmoteCommands implements Area {
             }
             EmoteInvites.Request request = invites.resolve(rest);
             if (request != null && !request.castNames().isEmpty()) {
-                Reply.error(sender, "An emote that names other players has to be started by a player.");
+                Reply.error(sender, Messages.get("players.emotes.cast-needs-a-player"));
                 return;
             }
             EmoteResult result = emotes.perform(target, List.of(rest), showYourself);
@@ -192,7 +194,7 @@ public final class EmoteCommands implements Area {
                 return;
             }
             if (emotes.showingSelf(target.getUniqueId())) {
-                for (String line : SHOW_YOURSELF_WARNING) Reply.to(target, line);
+                for (String line : SHOW_YOURSELF_WARNING) Reply.to(target, Messages.get(line));
             }
         });
         return true;
@@ -218,9 +220,9 @@ public final class EmoteCommands implements Area {
      * is carried on is sized for the people WATCHING them.
      */
     private static final List<String> SHOW_YOURSELF_WARNING = List.of(
-            "Showing you your own set. For testing only —",
-            "it will lag behind you, because your rig is a server",
-            "entity and your body is not. Don't leave it on in production.");
+            "players.emotes.showing-yourself-1",
+            "players.emotes.showing-yourself-2",
+            "players.emotes.showing-yourself-3");
 
     /** Whether the flag is among these words, in any position and any case. */
     static boolean hasShowYourself(String[] args) {
@@ -266,7 +268,7 @@ public final class EmoteCommands implements Area {
     public boolean reply(CommandSender sender, String[] args) {
         if (!(sender instanceof Player) || args.length < 2
                 || !invites.reply((Player) sender, args[0], args[1])) {
-            Reply.to(sender, "/emotereply <accept|deny> <token>");
+            Reply.to(sender, Messages.get("players.emotes.usage-reply"));
         }
         return true;
     }
@@ -288,38 +290,38 @@ public final class EmoteCommands implements Area {
     static String refusal(EmoteResult result) {
         switch (result.reason()) {
             case UNKNOWN_EMOTE:
-                return "No emote called that. /emote to see them.";
+                return Messages.get("players.emotes.unknown-emote");
             case NO_EMOTES:
-                return "This server has no emotes yet.";
+                return Messages.get("players.emotes.none-on-this-server");
             case NO_RIGS_IN_PACK:
-                return "The pack has no emote rigs in it.";
+                return Messages.get("players.emotes.pack-without-rigs");
             case NO_RIG_FOR_PLAYER:
-                return "There is no rig for you in this pack.";
+                return Messages.get("players.emotes.no-rig-for-you");
             case ALREADY_EMOTING:
-                return "You're already doing one - /emote stop first.";
+                return Messages.get("players.emotes.already-playing-stop-first");
             case NOT_ON_GROUND:
-                return "You need to be on the ground.";
+                return Messages.get("players.emotes.need-the-ground");
             case IN_WATER:
-                return "Not in water.";
+                return Messages.get("players.emotes.not-in-water");
             case FLYING:
-                return "Not while flying.";
+                return Messages.get("players.emotes.not-while-flying");
             case GLIDING:
-                return "Not while gliding.";
+                return Messages.get("players.emotes.not-while-gliding");
             case RIDING:
-                return "Not while riding.";
+                return Messages.get("players.emotes.not-while-riding");
             case IN_SPECTATOR:
-                return "Not in spectator.";
+                return Messages.get("players.emotes.not-in-spectator");
             case NO_ROOM:
-                return "Not enough room here.";
+                return Messages.get("players.emotes.not-enough-room");
             case IN_BLOCK:
-                return "Not inside a block.";
+                return Messages.get("players.emotes.not-inside-a-block");
             case SOLO_EMOTE:
-                return "That emote needs other players.";
+                return Messages.get("players.emotes.needs-other-players");
             case COOLDOWN:
-                return "Wait a few seconds before the next one.";
+                return Messages.get("players.emotes.wait-a-few-seconds");
             case CANCELLED:
             default:
-                return "You can't emote here.";
+                return Messages.get("players.emotes.not-allowed-here");
         }
     }
 }

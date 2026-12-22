@@ -8,6 +8,8 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.OverlayInfo;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -84,8 +86,7 @@ public final class OverlayDefinitions {
             Integer codepoint = codepoints.get(definition.id());
             if (codepoint == null) {
                 diagnostics.add(Diagnostic.error(definition.origin(), definition.id().path(),
-                        "There is no room left in the Private Use Area, across icons, "
-                                + "screens and HUDs together."));
+                        Messages.get("console.huds.there-is-no-room-left")));
                 continue;
             }
             if (kind == ContentKind.HUD && definition.body().string("json").isPresent()) {
@@ -115,13 +116,12 @@ public final class OverlayDefinitions {
         String file = definition.body().string("json").orElse("");
         String json = readFile.apply(file);
         if (json == null || json.isBlank()) {
-            diagnostics.add(Diagnostic.error(origin, where, "json: " + file + " is not a file in this pack."));
+            diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.huds.json-is-not-a-file", "file", file)));
             return Optional.empty();
         }
         Optional<OverlayInfo> hud = ai.resourcepack.engine.core.sync.StudioContent.authoredHud(definition.id(), json);
         if (hud.isEmpty()) {
-            diagnostics.add(Diagnostic.error(origin, where, "json: " + file
-                    + " is not a HUD exported from Studio (it has no title, the overlay's picture)."));
+            diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.huds.json-is-not-a-hud", "file", file)));
         }
         return hud;
     }
@@ -140,8 +140,8 @@ public final class OverlayDefinitions {
             container = body.string("container").orElse("chest_9x6").trim().toLowerCase(Locale.ROOT);
             if (!CONTAINERS.contains(container)) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "container: " + container + " is not a container the game has. "
-                                + "One of: " + sorted() + "."));
+                        Messages.get("console.huds.container-is-not-a-container",
+                                "container", container, "sorted", sorted())));
                 return Optional.empty();
             }
         } else {
@@ -151,8 +151,8 @@ public final class OverlayDefinitions {
                     slot = OverlayInfo.Slot.valueOf(declared.get().trim().toUpperCase(Locale.ROOT));
                 } catch (IllegalArgumentException e) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "slot: " + declared.get() + " is not action_bar or boss_bar. "
-                                    + "Using action_bar."));
+                            Messages.get("console.huds.slot-is-not-action-bar",
+                                    "value", declared.get())));
                 }
             }
         }
@@ -182,18 +182,18 @@ public final class OverlayDefinitions {
 
         if (height < 1 || height > 256) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "height: " + height + " is outside 1 to 256, which is all a glyph can be. Using 256."));
+                    Messages.get("console.huds.height-is-outside-1-to", "height", height)));
             height = 256;
         }
         if (ascent > height) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "ascent: " + ascent + " is greater than height: " + height
-                            + ", which the game refuses to draw at all. Using " + height + "."));
+                    Messages.get("console.huds.ascent-is-greater-than-height",
+                            "ascent", ascent, "height", height)));
             ascent = height;
         }
         if (offset < 0 || offset > 512) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "offset: " + offset + " is outside 0 to 512. Using 0."));
+                    Messages.get("console.huds.offset-is-outside-0-to", "offset", offset)));
             offset = 0;
         }
 

@@ -5,6 +5,7 @@ import ai.resourcepack.engine.api.EntityInfo;
 import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.api.Models;
 import ai.resourcepack.engine.api.Placement;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.block.BlockStates;
 import ai.resourcepack.engine.core.block.CustomBlocks;
 import ai.resourcepack.engine.core.entity.CustomEntities;
@@ -67,23 +68,23 @@ public final class ModelCommands implements Area {
 
     @Override
     public String title() {
-        return "In the world";
+        return Messages.get("help.titles.in-the-world");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("models", "[radius]", "placed models near you"),
-                Help.of("blocks", "every custom block, and states left"),
-                Help.of("purge", "[radius]", "remove orphaned ones"),
-                Help.of("entities", "list the custom entities"),
-                Help.of("spawn", "<id> [x y z] [n] [lvl]", "spawn mobs"),
-                Help.of("egg", "<id> [player] [n]", "a spawn egg"),
-                Help.of("spawner", "create <name> <mob>", "a spawner here"),
-                Help.of("spawner", "set <name> <key> <value>", "tune it"),
-                Help.of("spawner", "list|info|remove [name]", "spawners"),
-                Help.of("bind", "<id>", "put a model on the mob you face"),
-                Help.of("unbind", "take it off again"));
+                Help.of("models", "[radius]", Messages.get("help.models.placed-models-near-you")),
+                Help.of("blocks", Messages.get("help.models.every-custom-block-and-states")),
+                Help.of("purge", "[radius]", Messages.get("help.models.remove-orphaned-ones")),
+                Help.of("entities", Messages.get("help.models.list-the-custom-entities")),
+                Help.of("spawn", "<id> [x y z] [n] [lvl]", Messages.get("help.models.spawn-mobs")),
+                Help.of("egg", "<id> [player] [n]", Messages.get("help.models.spawn-egg")),
+                Help.of("spawner", "create <name> <mob>", Messages.get("help.models.spawner-here")),
+                Help.of("spawner", "set <name> <key> <value>", Messages.get("help.models.tune-it")),
+                Help.of("spawner", "list|info|remove [name]", Messages.get("help.models.spawners")),
+                Help.of("bind", "<id>", Messages.get("help.models.put-a-model-on-the")),
+                Help.of("unbind", Messages.get("help.models.take-it-off-again")));
     }
 
     @Override
@@ -166,59 +167,59 @@ public final class ModelCommands implements Area {
      */
     private boolean bind(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "Only a player can look at something.");
+            Reply.to(sender, Messages.get("commands.models.only-a-player-can-look"));
             return true;
         }
         if (args.length < 2) {
-            Reply.to(sender, "/rp bind <id>");
+            Reply.to(sender, Messages.get("commands.models.rp-bind-id"));
             return true;
         }
         Player player = (Player) sender;
         Optional<ContentId> id = ContentId.parse(args[1]);
         if (id.isEmpty() || items.info(id.get()).isEmpty()) {
-            Reply.error(player, args[1] + " is not an item on this server.");
+            Reply.error(player, Messages.get("commands.models.not-an-item-on-this", "name", args[1]));
             return true;
         }
         Entity target = lookingAt(player);
         if (target == null) {
-            Reply.error(player, "Look at a mob within " + (int) REACH + " blocks.");
+            Reply.error(player, Messages.get("commands.models.look-at-a-mob-within", "distance", (int) REACH));
             return true;
         }
         // A mob is the world's; another PLAYER is a person, and dressing them
         // in a model is acting on somebody else.
         if (target instanceof Player other && !Targets.permitted(sender, "bind", other)) {
-            Targets.refuse(sender, "bind", "put a model on");
+            Targets.refuse(sender, "bind", Messages.get("commands.models.put-a-model-on"));
             return true;
         }
         if (bound.bind(target, id.get(), 1f)) {
-            Reply.to(player, "That " + target.getType().name().toLowerCase(java.util.Locale.ROOT)
-                    + " is wearing " + Reply.accent(id.get()) + " now.");
+            Reply.to(player, Messages.get("commands.models.that-is-wearing-now",
+                    "type", target.getType().name().toLowerCase(java.util.Locale.ROOT), "id", id.get()));
         } else {
             // The one ordinary way this fails: an id that is an item but has
             // no model behind it, so there is nothing to put on anything.
-            Reply.error(player, "Nothing to wear. " + args[1] + " has no model.");
+            Reply.error(player, Messages.get("commands.models.nothing-to-wear-has-no", "name", args[1]));
         }
         return true;
     }
 
     private boolean unbind(CommandSender sender) {
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "Only a player can look at something.");
+            Reply.to(sender, Messages.get("commands.models.only-a-player-can-look"));
             return true;
         }
         Player player = (Player) sender;
         Entity target = lookingAt(player);
         if (target == null) {
-            Reply.error(player, "Look at a mob within " + (int) REACH + " blocks.");
+            Reply.error(player, Messages.get("commands.models.look-at-a-mob-within", "distance", (int) REACH));
             return true;
         }
         if (target instanceof Player other && !Targets.permitted(sender, "unbind", other)) {
-            Targets.refuse(sender, "unbind", "take a model off");
+            Targets.refuse(sender, "unbind", Messages.get("commands.models.take-a-model-off"));
             return true;
         }
         Reply.to(player, bound.unbind(target)
-                ? "Took it off."
-                : "That one is not wearing anything of ours.");
+                ? Messages.get("commands.models.took-it-off")
+                : Messages.get("commands.models.that-one-is-not-wearing"));
         return true;
     }
 
@@ -238,7 +239,7 @@ public final class ModelCommands implements Area {
 
     private boolean models(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "Only a player can look around them.");
+            Reply.to(sender, Messages.get("commands.models.only-a-player-can-look-around"));
             return true;
         }
         Player looking = (Player) sender;
@@ -257,7 +258,7 @@ public final class ModelCommands implements Area {
             }
         }
         if (found.isEmpty()) {
-            Reply.to(sender, "No models within " + (int) radius + " blocks.");
+            Reply.to(sender, Messages.get("commands.models.no-models-within-blocks", "distance", (int) radius));
             return true;
         }
         // Nearest first, because the one somebody is asking about is almost
@@ -265,16 +266,21 @@ public final class ModelCommands implements Area {
         found.sort(Comparator.comparingDouble(
                 hitbox -> hitbox.getLocation().distanceSquared(looking.getLocation())));
 
-        Reply.heading(sender, "Models", Reply.plural(found.size(), "model")
-                + " within " + (int) radius + " blocks");
+        Reply.heading(sender, Messages.get("commands.models.models"), Messages.get("commands.models.model-within-blocks",
+                "count", found.size(), "distance", (int) radius));
         for (Interaction hitbox : found) {
             Location at = hitbox.getLocation();
             int away = (int) Math.round(at.distance(looking.getLocation()));
             Optional<ContentId> piece = placements.idOf(hitbox);
             Reply.row(sender, piece.map(Object::toString).orElseGet(() -> studioLabel(hitbox)),
-                    at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ()
-                            + " · " + away + "m"
-                            + (piece.isEmpty() ? " · Studio" : placements.isOrphan(hitbox) ? " · orphan" : ""));
+                    piece.isEmpty()
+                            ? Messages.get("commands.models.m-studio",
+                                    "x", at.getBlockX(), "y", at.getBlockY(), "z", at.getBlockZ(), "away", away)
+                            : placements.isOrphan(hitbox)
+                            ? Messages.get("commands.models.m-orphan",
+                                    "x", at.getBlockX(), "y", at.getBlockY(), "z", at.getBlockZ(), "away", away)
+                            : Messages.get("commands.models.m",
+                                    "x", at.getBlockX(), "y", at.getBlockY(), "z", at.getBlockZ(), "away", away));
         }
         return true;
     }
@@ -294,7 +300,7 @@ public final class ModelCommands implements Area {
 
     private boolean purge(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "Only a player can purge around them.");
+            Reply.to(sender, Messages.get("commands.models.only-a-player-can-purge"));
             return true;
         }
         Player around = (Player) sender;
@@ -309,8 +315,8 @@ public final class ModelCommands implements Area {
             placements.idOf(hitbox).ifPresent(id -> placements.remove(hitbox, id, around, false));
             removed++;
         }
-        Reply.to(sender, "Removed " + Reply.plural(removed, "orphan") + " within " + (int) radius
-                + " blocks. Models a pack still defines were left alone.");
+        Reply.to(sender, Messages.get("commands.models.removed-orphan-within-blocks-models",
+                "count", removed, "distance", (int) radius));
         return true;
     }
 
@@ -324,25 +330,33 @@ public final class ModelCommands implements Area {
      */
     private boolean blocks(CommandSender sender) {
         if (customBlocks.ids().isEmpty()) {
-            Reply.to(sender, "No custom blocks loaded. A pack declares them in blocks/.");
+            Reply.to(sender, Messages.get("commands.models.no-custom-blocks-loaded-a"));
             return true;
         }
-        Reply.heading(sender, "Custom blocks",
-                Reply.plural(customBlocks.ids().size(), "block"));
+        Reply.heading(sender, Messages.get("commands.models.custom-blocks"),
+                Messages.get("commands.models.block", "count", customBlocks.ids().size()));
         for (ContentId id : customBlocks.ids()) {
             customBlocks.info(id).ifPresent(block -> Reply.row(sender, id.toString(),
-                    (block.shape() == ai.resourcepack.engine.api.BlockInfo.Shape.CUBE
-                            ? block.base().name().toLowerCase(Locale.ROOT)
-                            + (block.states().size() > 1 ? " · " + block.states().size() + " states" : "")
-                            : block.shape().name().toLowerCase(Locale.ROOT) + " · "
-                            + states.existingShaped(block).orElse("none left"))
-                            + " · hardness " + block.hardness()
-                            + block.tool().map(tool -> " · " + tool).orElse("")));
+                    block.shape() == ai.resourcepack.engine.api.BlockInfo.Shape.CUBE
+                            ? block.states().size() > 1
+                            ? Messages.get("commands.models.states-hardness",
+                                    "base", block.base().name().toLowerCase(Locale.ROOT), "count", block.states().size(),
+                                    "hardness", block.hardness(),
+                                    "tool", block.tool().map(tool -> " · " + tool).orElse(""))
+                            : Messages.get("commands.models.hardness",
+                                    "base", block.base().name().toLowerCase(Locale.ROOT), "hardness", block.hardness(),
+                                    "tool", block.tool().map(tool -> " · " + tool).orElse(""))
+                            : Messages.get("commands.models.hardness-2",
+                                    "shape", block.shape().name().toLowerCase(Locale.ROOT),
+                                    "existing-shaped", states.existingShaped(block).orElse(Messages.get("commands.models.none-left")),
+                                    "hardness", block.hardness(),
+                                    "tool", block.tool().map(tool -> " · " + tool).orElse(""))));
         }
         for (ai.resourcepack.engine.api.BlockInfo.Base base
                 : ai.resourcepack.engine.api.BlockInfo.Base.values()) {
-            Reply.note(sender, base.name().toLowerCase(Locale.ROOT) + ": "
-                    + states.remaining(base) + " of " + BlockStates.capacity(base) + " states left");
+            Reply.note(sender, Messages.get("commands.models.of-states-left",
+                    "base", base.name().toLowerCase(Locale.ROOT), "remaining", states.remaining(base),
+                    "capacity", BlockStates.capacity(base)));
         }
         for (ai.resourcepack.engine.api.BlockInfo.Shape shape
                 : ai.resourcepack.engine.api.BlockInfo.Shape.values()) {
@@ -353,18 +367,19 @@ public final class ModelCommands implements Area {
                 org.bukkit.Material material = org.bukkit.Material.matchMaterial(name);
                 return material != null && material.isBlock();
             });
-            Reply.note(sender, shape.name().toLowerCase(Locale.ROOT) + ": " + left + " left");
+            Reply.note(sender, Messages.get("commands.models.left",
+                    "shape", shape.name().toLowerCase(Locale.ROOT), "left", left));
         }
         return true;
     }
 
     private boolean entities(CommandSender sender) {
         if (creatures.ids().isEmpty()) {
-            Reply.to(sender, "No entities loaded. A pack declares them in entities/.");
+            Reply.to(sender, Messages.get("commands.models.no-entities-loaded-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Entities", Reply.plural(creatures.ids().size(), "kind")
-                + ", spawn one with /rp spawn <id>");
+        Reply.heading(sender, Messages.get("commands.models.entities"),
+                Messages.get("commands.models.kind-spawn-one-with-rp", "count", creatures.ids().size()));
         for (ContentId id : creatures.ids()) {
             Reply.row(sender, id.toString(), creatures.info(id).map(ModelCommands::describe).orElse(""));
         }
@@ -375,7 +390,7 @@ public final class ModelCommands implements Area {
     private static String describe(EntityInfo entity) {
         StringBuilder said = new StringBuilder(entity.type().toLowerCase(Locale.ROOT));
         if (entity.health() > 0) {
-            said.append(" · ").append(trim(entity.health())).append(" hp");
+            said.append(" · ").append(trim(entity.health())).append(Messages.get("commands.models.hp"));
         }
         if (entity.scale() != 1f) {
             said.append(" · ").append(trim(entity.scale())).append("x");
@@ -398,27 +413,29 @@ public final class ModelCommands implements Area {
      */
     private boolean egg(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp egg <id> [player] [amount]");
+            Reply.to(sender, Messages.get("commands.models.rp-egg-id-player-amount"));
             return true;
         }
         Optional<ContentId> id = ContentId.parse(args[1]);
         if (id.isEmpty() || creatures.info(id.get()).isEmpty()) {
-            Reply.to(sender, "No entity called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.models.no-entity-called", "name", args[1]));
             return true;
         }
         Player target = Targets.of(sender, args.length > 2 ? args[2] : null);
         if (target == null) {
-            Reply.to(sender, args.length > 2 ? "Nobody called " + args[2] + " is online." : "Name a player.");
+            Reply.to(sender, args.length > 2
+                    ? Messages.get("commands.models.nobody-called-is-online", "player", args[2])
+                    : Messages.get("commands.models.name-a-player"));
             return true;
         }
         if (!Targets.permitted(sender, "egg", target)) {
-            Targets.refuse(sender, "egg", "give an egg to");
+            Targets.refuse(sender, "egg", Messages.get("commands.models.give-an-egg-to"));
             return true;
         }
         int amount = args.length > 3 ? Args.amount(args[3]) : 1;
         creatures.egg(id.get(), amount).ifPresent(egg -> target.getInventory().addItem(egg));
-        Reply.to(sender, "Gave " + target.getName() + " " + amount + " " + args[1] + " egg"
-                + (amount == 1 ? "." : "s."));
+        Reply.to(sender, Messages.get("commands.models.gave-egg",
+                "player", target.getName(), "count", amount, "name", args[1]));
         return true;
     }
 
@@ -429,12 +446,12 @@ public final class ModelCommands implements Area {
      */
     private boolean spawn(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp spawn <id> [x y z [world]] [count] [level]");
+            Reply.to(sender, Messages.get("commands.models.rp-spawn-id-x-y"));
             return true;
         }
         Optional<ContentId> id = ContentId.parse(args[1]);
         if (id.isEmpty() || creatures.info(id.get()).isEmpty()) {
-            Reply.to(sender, "No entity called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.models.no-entity-called", "name", args[1]));
             return true;
         }
         Location at = null;
@@ -456,7 +473,7 @@ public final class ModelCommands implements Area {
             at = ((org.bukkit.command.BlockCommandSender) sender).getBlock().getLocation().add(0.5, 1, 0.5);
         }
         if (at == null || at.getWorld() == null) {
-            Reply.to(sender, "From the console: /rp spawn <id> <x> <y> <z> [world] [count] [level].");
+            Reply.to(sender, Messages.get("commands.models.from-the-console-rp-spawn"));
             return true;
         }
         int count = 1;
@@ -469,14 +486,16 @@ public final class ModelCommands implements Area {
                 level = Math.max(1, Math.min(1000, Integer.parseInt(args[next + 1])));
             }
         } catch (NumberFormatException e) {
-            Reply.to(sender, "The count and the level are whole numbers.");
+            Reply.to(sender, Messages.get("commands.models.count-and-the-level-are"));
             return true;
         }
         String name = args[1];
         int asked = count;
         creatures.spawnAt(at, id.get(), level, count, made -> Reply.to(sender, made == 0
-                ? "Could not spawn " + name + " there."
-                : "Spawned " + (asked == 1 ? "" : made + " x ") + name + "."));
+                ? Messages.get("commands.models.could-not-spawn-there", "name", name)
+                : asked == 1
+                ? Messages.get("commands.models.spawned", "name", name)
+                : Messages.get("commands.models.spawned-x", "made", made, "name", name)));
         return true;
     }
 

@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.vehicle;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
@@ -152,8 +153,10 @@ public final class PassengerTeleport {
     /** A line for the startup report, once it is known which arm is in use. */
     String describe() {
         if (withFlags != null) {
-            return "retaining passengers (Paper)";
+            return Messages.get("console.vehicles.retaining-passengers-paper");
         }
-        return refused ? "velocity — this server refuses to teleport a ridden entity" : "teleport";
+        return refused
+                ? Messages.get("console.vehicles.velocity-this-server-refuses-to")
+                : Messages.get("console.vehicles.teleport");
     }
 }

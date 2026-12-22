@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.emote;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.Images;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -185,8 +186,7 @@ public final class SkinCache {
         Tasks.async(plugin, () -> {
             byte[] bytes = fetch(url);
             if (bytes == null) {
-                log.warning("Could not fetch " + name + "'s skin for their emote rig from " + url
-                        + ". They wear the default rig until it can be fetched.");
+                log.warning(Messages.get("console.emotes.could-not-fetch-s-skin", "name", name, "url", url));
                 return;
             }
             // Kept as the client draws it, so a pre-1.8 sheet is 64x64 on disk.
@@ -208,7 +208,8 @@ public final class SkinCache {
                 }
                 Files.writeString(meta, want, StandardCharsets.UTF_8);
             } catch (IOException e) {
-                log.warning("Could not keep " + name + "'s skin for their emote rig: " + e.getMessage());
+                log.warning(Messages.get("console.emotes.could-not-keep-s-skin",
+                        "name", name, "error", e.getMessage()));
                 return;
             }
             Tasks.on(plugin, player, () -> tellIfUnbaked(player, key));
@@ -236,12 +237,10 @@ public final class SkinCache {
         }
         if (ProfileRigs.enabled() && ProfileRigs.known(key)) {
             // Their rig is drawn from their own skin already; only the cape is the pack's.
-            log.info(player.getName() + " wears a cape design the rigs pack has not held before. Their rig "
-                    + "shows it to everybody who is sent a pack after the next rebuild; until then it has no cape.");
+            log.info(Messages.get("console.emotes.wears-a-cape-design-the", "player", player.getName()));
             return true;
         }
-        log.info(player.getName() + "'s skin is kept for their emote rig. They see it straight away; "
-                + "everybody else does once a rebuild has run and their client has the new pack.");
+        log.info(Messages.get("console.emotes.skin-is-kept-for-their", "player", player.getName()));
         return true;
     }
 
@@ -297,7 +296,8 @@ public final class SkinCache {
             }
             return key;
         } catch (IOException e) {
-            log.warning("Could not keep the puppet skin " + label + ": " + e.getMessage());
+            log.warning(Messages.get("console.emotes.could-not-keep-the-puppet",
+                    "label", label, "error", e.getMessage()));
             return null;
         }
     }
@@ -385,7 +385,8 @@ public final class SkinCache {
             }
             return new RigBaker.Skin(key, png, variant, cape);
         } catch (IOException e) {
-            log.warning("Could not read " + file.getName() + " from " + FOLDER + ": " + e.getMessage());
+            log.warning(Messages.get("console.emotes.could-not-read-from",
+                    "file", file.getName(), "folder", FOLDER, "error", e.getMessage()));
             return null;
         }
     }

@@ -5,6 +5,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.ItemAction;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -53,8 +55,8 @@ public final class ItemActions {
             ItemAction.Trigger trigger = ItemAction.Trigger.parse(written).orElse(null);
             if (trigger == null) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "actions: " + written + " is not something an item can do. One of: "
-                                + triggerNames() + "."));
+                        Messages.get("console.items.actions-is-not-something-an",
+                                "value", written, "trigger-names", triggerNames())));
                 continue;
             }
             List<ItemAction> steps = steps(actions, written, origin, where, diagnostics);
@@ -71,8 +73,7 @@ public final class ItemActions {
         List<DefinitionNode> written = actions.nodes(trigger);
         if (written.isEmpty() && actions.raw(trigger) != null) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "actions." + trigger + " is a list of steps, each one key: "
-                            + "- message: \"hello\"."));
+                    Messages.get("console.items.actions-is-a-list-of", "trigger", trigger)));
             return steps;
         }
 
@@ -82,17 +83,17 @@ public final class ItemActions {
                 // hint of that at all — the second key silently joins the
                 // first step's map and is never run.
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "actions." + trigger + " has a step with " + step.keys().size()
-                                + " keys (" + String.join(", ", step.keys())
-                                + "). Each step is its own list entry, with one key."));
+                        Messages.get("console.items.actions-has-a-step-with",
+                                "trigger", trigger, "count", step.keys().size(),
+                                "keys", String.join(", ", step.keys()))));
                 continue;
             }
             String verb = step.keys().iterator().next();
             ItemAction.Kind kind = ItemAction.Kind.parse(verb).orElse(null);
             if (kind == null) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "actions." + trigger + ": " + verb + " is not something this can do. One of: "
-                                + kindNames() + "."));
+                        Messages.get("console.items.actions-is-not-something-this",
+                                "trigger", trigger, "verb", verb, "kind-names", kindNames())));
                 continue;
             }
             steps.add(ItemAction.of(kind, step.string(verb).orElse("")));
@@ -114,7 +115,8 @@ public final class ItemActions {
                 String problem = problemWith(step);
                 if (problem != null) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "actions." + entry.getKey().written() + ": " + problem));
+                            Messages.get("console.items.actions",
+                                    "key", entry.getKey().written(), "error", problem)));
                 }
             }
         }
@@ -137,8 +139,8 @@ public final class ItemActions {
                 ItemAction.Trigger.REMOVE)) {
             if (actions.containsKey(trigger)) {
                 diagnostics.add(Diagnostic.warning(origin, id.path(),
-                        "actions." + trigger.written() + " runs on a placed model or a custom block, and this "
-                                + "item has no place: block, so it never will."));
+                        Messages.get("console.items.actions-runs-on-a-placed",
+                                "trigger", trigger.written())));
             }
         }
     }
@@ -147,24 +149,30 @@ public final class ItemActions {
         switch (step.kind()) {
             case COOLDOWN:
             case TAKE:
-                return step.number().isPresent() ? null
-                        : step.kind().name().toLowerCase(Locale.ROOT) + ": "
-                                + step.argument() + " is not a number.";
+                return step.number().isPresent()
+                        ? null
+                        : Messages.get("console.items.not-a-number",
+                                "kind", step.kind().name().toLowerCase(Locale.ROOT), "argument", step.argument());
             case GIVE:
                 String[] words = step.words();
                 if (words.length == 0 || ContentId.parse(words[0]).isEmpty()) {
-                    return "give: " + step.argument() + " is not a namespace:id.";
+                    return Messages.get("console.items.give-is-not-a-namespace",
+                            "argument", step.argument());
                 }
                 return null;
             case PARTICLE:
-                return step.words().length >= 1 ? null : "particle has nothing after it.";
+                return step.words().length >= 1
+                        ? null
+                        : Messages.get("console.items.particle-has-nothing-after-it");
             case DIALOG:
-                return step.words().length >= 1 && ContentId.parse(step.words()[0]).isPresent() ? null
-                        : "dialog: " + step.argument() + " is not a namespace:id.";
+                return step.words().length >= 1 && ContentId.parse(step.words()[0]).isPresent()
+                        ? null
+                        : Messages.get("console.items.dialog-is-not-a-namespace",
+                                "argument", step.argument());
             case EFFECT:
-                return step.words().length >= 2 ? null
-                        : "effect: " + step.argument()
-                                + " needs a type and a duration, like SPEED 10 1.";
+                return step.words().length >= 2
+                        ? null
+                        : Messages.get("console.items.effect-needs-a-type-and", "argument", step.argument());
             case MESSAGE:
             case BROADCAST:
             case ACTIONBAR:
@@ -172,7 +180,8 @@ public final class ItemActions {
             case RUN:
             case PERMISSION:
                 return step.argument().isEmpty()
-                        ? step.kind().name().toLowerCase(Locale.ROOT) + " has nothing after it."
+                        ? Messages.get("console.items.has-nothing-after-it",
+                                "kind", step.kind().name().toLowerCase(Locale.ROOT))
                         : null;
             default:
                 return null;

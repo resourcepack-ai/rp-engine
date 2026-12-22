@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.serve;
 import ai.resourcepack.common.host.PackUploader;
 import ai.resourcepack.engine.api.BuiltPack;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -460,8 +462,7 @@ public final class PackHost {
         String address = player == null ? null : playerAddress.apply(player);
         if (address == null || address.isEmpty()) {
             if (player != null) {
-                sayOnce("Could not tell which address a player used to reach this server, so they cannot be sent a "
-                        + "link to its game port. Set host.mode to upload or own-port in config.yml.");
+                sayOnce(Messages.get("console.hosting.could-not-tell-which-address"));
             }
             return Optional.empty();
         }
@@ -532,20 +533,17 @@ public final class PackHost {
         }
         String reason = why.getMessage() == null ? why.toString() : why.getMessage();
         if (listening()) {
-            sayOnce("Could not upload " + pack.bundle() + " to the pack host (" + reason + "), so this server is "
-                    + "serving it from " + publicAddress + " instead (host.fallback-on-download-failure).");
+            sayOnce(Messages.get("console.hosting.could-not-upload-to-the",
+                    "bundle", pack.bundle(), "reason", reason, "public-address", publicAddress));
         } else if (!gamePortReachable) {
-            sayOnce("Could not upload " + pack.bundle() + " to the pack host (" + reason + "), and this server is "
-                    + "behind a proxy, so it cannot be served on the game port instead. Players will not be sent it "
-                    + "until an upload works; to serve it yourself, set host.mode to own-port in config.yml.");
+            sayOnce(Messages.get("console.hosting.could-not-upload-to-the-pack",
+                    "bundle", pack.bundle(), "reason", reason));
         } else if (startSamePort()) {
-            sayOnce("Could not upload " + pack.bundle() + " to the pack host (" + reason + "), so this server is "
-                    + "serving it on its game port instead. Players cannot download it from there if this server "
-                    + "is behind a proxy (Velocity, BungeeCord): then set host.mode to own-port in config.yml.");
+            sayOnce(Messages.get("console.hosting.could-not-upload-to-the-pack-host",
+                    "bundle", pack.bundle(), "reason", reason));
         } else {
-            sayOnce("Could not upload " + pack.bundle() + " to the pack host (" + reason + "), and could not serve "
-                    + "it on the game port either, so players will not be sent it. Set host.mode to own-port in "
-                    + "config.yml, with a port and an address players can reach.");
+            sayOnce(Messages.get("console.hosting.could-not-upload-to-the-pack-host-and",
+                    "bundle", pack.bundle(), "reason", reason));
         }
     }
 
@@ -616,27 +614,26 @@ public final class PackHost {
         try {
             uri = new URI(address == null ? "" : address.trim());
         } catch (URISyntaxException e) {
-            problems.add("host.public-address \"" + address + "\" is not a URL. It should look like http://play.example.com:"
-                    + port + ".");
+            problems.add(Messages.get("console.hosting.host-public-address-is-not",
+                    "address", address, "port", port));
             return problems;
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (uri.getHost() == null || !(scheme.equals("http") || scheme.equals("https"))) {
-            problems.add("host.public-address \"" + address + "\" is not an http:// URL with a host in it. It should look like "
-                    + "http://play.example.com:" + port + ".");
+            problems.add(Messages.get("console.hosting.host-public-address-is-not-an",
+                    "address", address, "port", port));
             return problems;
         }
         String host = uri.getHost();
         if (host.equalsIgnoreCase("localhost") || host.startsWith("127.") || host.equals("[::1]") || host.equals("::1")
                 || host.equals("0.0.0.0")) {
-            problems.add("host.public-address is " + address + ", which to a player means THEIR OWN computer, so only "
-                    + "somebody playing on this machine can download packs. Set it to this server's public IP or "
-                    + "domain, e.g. http://play.example.com:" + port + ".");
+            problems.add(Messages.get("console.hosting.host-public-address-is-which",
+                    "address", address, "port", port));
         }
         int said = uri.getPort() >= 0 ? uri.getPort() : scheme.equals("https") ? 443 : 80;
         if (port > 0 && said != port) {
-            problems.add("host.public-address points at port " + said + " but the pack host listens on " + port
-                    + " (host.port). Unless a proxy or port forward maps one to the other, players cannot download packs.");
+            problems.add(Messages.get("console.hosting.host-public-address-points-at",
+                    "said", said, "port", port));
         }
         return problems;
     }

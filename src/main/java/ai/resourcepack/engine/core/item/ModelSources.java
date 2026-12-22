@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.item;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -61,7 +63,7 @@ public final class ModelSources {
             // A model written into the definition itself is its own file.
             return extension.equals(".json")
                     ? Optional.of(new Found(name.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                    "(inline model)", namespace, false))
+                    Messages.get("console.items.inline-model"), namespace, false))
                     : Optional.empty();
         }
         for (String[] candidate : candidates(namespace, name, extension)) {
@@ -97,7 +99,7 @@ public final class ModelSources {
         for (String[] candidate : candidates(namespace, name, extension)) {
             paths.add(candidate[0]);
         }
-        return String.join(" or ", paths);
+        return String.join(Messages.get("console.items.or"), paths);
     }
 
     /**

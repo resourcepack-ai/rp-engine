@@ -6,6 +6,7 @@ import ai.resourcepack.engine.api.VfxInfo;
 import ai.resourcepack.engine.api.VfxOptions;
 import ai.resourcepack.engine.api.VfxPlay;
 import ai.resourcepack.engine.api.Vehicle;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.common.scheduler.Tasks;
 
@@ -168,7 +169,7 @@ public final class VfxRuntime implements Vfx {
                 play.end();
             }
         } catch (RuntimeException e) {
-            plugin.getLogger().warning("VFX " + play.entry.info().id() + " stopped: " + e);
+            plugin.getLogger().warning(Messages.get("console.vfx.vfx-stopped", "id", play.entry.info().id(), "error", e));
             play.end();
         }
     }
@@ -415,7 +416,7 @@ public final class VfxRuntime implements Vfx {
                 try {
                     return options.stopWhen().test(this);
                 } catch (RuntimeException e) {
-                    plugin.getLogger().warning("A VFX's stopWhen check threw, so the loop ended: " + e);
+                    plugin.getLogger().warning(Messages.get("console.vfx.vfxs-stopwhen-check-threw-so", "error", e));
                     return true;
                 }
             }

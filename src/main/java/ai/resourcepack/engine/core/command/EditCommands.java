@@ -7,6 +7,7 @@ import ai.resourcepack.engine.api.ContentRegistry;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.api.VehicleInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.edit.EditSessions;
 import ai.resourcepack.engine.core.vehicle.VehicleRuntime;
 
@@ -66,14 +67,14 @@ public final class EditCommands implements Area {
 
     @Override
     public String title() {
-        return "Editing";
+        return Messages.get("help.titles.editing");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("edit", "<id>", "open it in the editor in your browser"),
-                Help.of("edit", "close", "end the editor links you have open"));
+                Help.of("edit", "<id>", Messages.get("help.editor.open-it-in-the-editor")),
+                Help.of("edit", "close", Messages.get("help.editor.end-the-editor-links-you")));
     }
 
     @Override
@@ -87,7 +88,7 @@ public final class EditCommands implements Area {
     @Override
     public boolean run(CommandSender sender, String sub, String[] args) {
         if (!enabled) {
-            Reply.error(sender, "Editing in a browser is switched off in config.yml (edit.enabled).");
+            Reply.error(sender, Messages.get("commands.editor.editing-in-a-browser-is"));
             return true;
         }
         if (args.length < 2) {
@@ -100,14 +101,14 @@ public final class EditCommands implements Area {
         if (raw.equalsIgnoreCase("close")) {
             int closed = sessions.close(sender);
             Reply.to(sender, closed == 0
-                    ? "You have no editor links open."
-                    : "Closed " + Reply.plural(closed, "editor link") + ".");
+                    ? Messages.get("commands.editor.you-have-no-editor-links")
+                    : Messages.get("commands.editor.closed-editor-link", "count", closed));
             return true;
         }
 
         Optional<ContentId> id = ContentId.parse(raw);
         if (id.isEmpty()) {
-            Reply.error(sender, raw + " is not a namespace:id.");
+            Reply.error(sender, Messages.get("commands.editor.not-a-namespace-id", "value", raw));
             return true;
         }
         if (id.get().namespace().equals("studio")) {
@@ -115,9 +116,7 @@ public final class EditCommands implements Area {
         }
         Optional<ContentEntry> entry = registry.entry(id.get());
         if (entry.isEmpty()) {
-            Reply.error(sender, "Nothing on this server is called " + id.get()
-                    + ". " + Reply.accent("/rp items") + " and " + Reply.accent("/rp vehicles")
-                    + " list what can be edited.");
+            Reply.error(sender, Messages.get("commands.editor.nothing-on-this-server-is", "id", id.get()));
             return true;
         }
         return open(sender, id.get(), entry.get().kind());
@@ -140,16 +139,15 @@ public final class EditCommands implements Area {
     private boolean list(CommandSender sender) {
         List<String> open = sessions.describeOpen(sender);
         if (open.isEmpty()) {
-            Reply.to(sender, "Nothing open. " + Reply.accent("/rp edit <id>")
-                    + " opens it in the editor in your browser; your changes come back "
-                    + "to this server when you press Send to server.");
+            Reply.to(sender, Messages.get("commands.editor.nothing-open-rp-edit-id"));
             return true;
         }
-        Reply.heading(sender, "Editor links", Reply.plural(open.size(), "session"));
+        Reply.heading(sender, Messages.get("commands.editor.editor-links"),
+                Messages.get("commands.editor.session", "count", open.size()));
         for (String line : open) {
             Reply.row(sender, line, "");
         }
-        Reply.note(sender, "/rp edit close ends them.");
+        Reply.note(sender, Messages.get("commands.editor.rp-edit-close-ends-them"));
         return true;
     }
 
@@ -161,8 +159,8 @@ public final class EditCommands implements Area {
             case VEHICLE:
                 return vehicle(sender, id);
             default:
-                Reply.error(sender, id + " is " + article(kind) + ", and there is no editor "
-                        + "for one yet. Items and vehicles are what this can open.");
+                Reply.error(sender, Messages.get("commands.editor.and-there-is-no-editor",
+                        "id", id, "article", article(kind)));
                 return true;
         }
     }
@@ -173,7 +171,7 @@ public final class EditCommands implements Area {
             // Registered but unparsed: the definition failed to load. The
             // startup report said why, and the fix is in the file rather than
             // in a browser.
-            Reply.error(sender, id + " did not load. /rp reload and check the console.");
+            Reply.error(sender, Messages.get("commands.editor.did-not-load-rp-reload", "id", id));
             return true;
         }
         // A 3D item goes to the model editor, whose paint mode holds the pixel
@@ -184,14 +182,14 @@ public final class EditCommands implements Area {
         } else {
             sessions.editTexture(sender, info.get());
         }
-        Reply.to(sender, "Opening " + Reply.accent(id) + "...");
+        Reply.to(sender, Messages.get("commands.editor.opening", "id", id));
         return true;
     }
 
     private boolean vehicle(CommandSender sender, ContentId id) {
         Optional<VehicleInfo> info = vehicles.info(id);
         if (info.isEmpty()) {
-            Reply.error(sender, id + " did not load. /rp reload and check the console.");
+            Reply.error(sender, Messages.get("commands.editor.did-not-load-rp-reload", "id", id));
             return true;
         }
         // The bodywork, so the seats can be placed against something. Absent is
@@ -200,7 +198,7 @@ public final class EditCommands implements Area {
         // refusing to open.
         ItemInfo model = info.get().model().flatMap(items::info).orElse(null);
         sessions.editVehicle(sender, info.get(), model);
-        Reply.to(sender, "Opening " + Reply.accent(id) + "...");
+        Reply.to(sender, Messages.get("commands.editor.opening", "id", id));
         return true;
     }
 
@@ -213,18 +211,21 @@ public final class EditCommands implements Area {
     private boolean studio(CommandSender sender, ContentId id) {
         String pack = publishedPack.get();
         String url = pack == null ? studioUrl : studioUrl + "/packs/" + pack;
-        ai.resourcepack.engine.core.Chat.link(sender, ai.resourcepack.engine.core.command.EngineCommand.prefix()
-                + id + " comes from a Studio pack. Change it ", "in Studio", url);
+        ai.resourcepack.engine.core.Chat.link(sender, Reply.style().prefix()
+                + Messages.get("commands.editor.comes-from-a-studio-pack", "id", id) + " ",
+                        Messages.get("commands.editor.in-studio"), url);
         Reply.to(sender, pack == null
-                ? "Then sync or publish the pack again."
-                : "Then publish the pack again; this server picks it up within a minute.");
+                ? Messages.get("commands.editor.then-sync-or-publish-the")
+                : Messages.get("commands.editor.then-publish-the-pack-again"));
         return true;
     }
 
     /** "a sound", "an entity" — for a sentence rather than for a table. */
     private static String article(ContentKind kind) {
         String noun = noun(kind);
-        return ("aeiou".indexOf(noun.charAt(0)) >= 0 ? "an " : "a ") + noun;
+        return "aeiou".indexOf(noun.charAt(0)) >= 0
+                ? Messages.get("commands.editor.an", "noun", noun)
+                : Messages.get("commands.editor.a", "noun", noun);
     }
 
     private static String noun(ContentKind kind) {

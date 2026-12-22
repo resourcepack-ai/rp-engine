@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.textfx;
 
 import ai.resourcepack.engine.api.ContentId;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -60,8 +62,8 @@ public final class TextEffectIds {
             read.load(in);
         } catch (IOException e) {
             if (log != null) {
-                log.warning("Could not read " + file.getFileName() + " (" + e.getMessage()
-                        + "); Text Effects may change colour.");
+                log.warning(Messages.get("console.text-effects.could-not-read-text-effects",
+                        "file", file.getFileName(), "error", e.getMessage()));
             }
             return;
         }
@@ -164,7 +166,8 @@ public final class TextEffectIds {
             }
         } catch (IOException e) {
             if (log != null) {
-                log.warning("Could not write " + file.getFileName() + ": " + e.getMessage());
+                log.warning(Messages.get("console.text-effects.could-not-write",
+                        "file", file.getFileName(), "error", e.getMessage()));
             }
         }
     }

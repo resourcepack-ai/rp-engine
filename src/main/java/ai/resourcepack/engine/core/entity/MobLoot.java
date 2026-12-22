@@ -7,6 +7,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -111,7 +113,7 @@ public final class MobLoot {
     /** One entry of a {@code drops:} list (a string or a map), or empty with a reason in {@code problems}. */
     public static Optional<Line> line(Object entry, List<String> problems) {
         if (entry == null || entry instanceof List) {
-            problems.add("A drop is empty or a list, so it drops nothing.");
+            problems.add(Messages.get("console.mobs.drop-is-empty-or-a"));
             return Optional.empty();
         }
         if (entry instanceof Map) {
@@ -134,14 +136,14 @@ public final class MobLoot {
         if (drop.has("exp") || drop.has("xp")) {
             int[] range = range(drop.string(drop.has("exp") ? "exp" : "xp").orElse("0"));
             if (range == null) {
-                problems.add("A drop's exp is not a number or a range like 5to10.");
+                problems.add(Messages.get("console.mobs.drops-exp-is-not-a"));
                 return Optional.empty();
             }
             return Optional.of(new Line(Kind.EXP, "exp", range[0], range[1], third));
         }
         Optional<String> item = drop.string("item");
         if (item.isEmpty() || item.get().isBlank()) {
-            problems.add("A drop has no item:, so it drops nothing.");
+            problems.add(Messages.get("console.mobs.drop-has-no-item-so"));
             return Optional.empty();
         }
         int min = drop.integer("min").orElse(1);
@@ -159,7 +161,7 @@ public final class MobLoot {
 
     private static Optional<Line> stringLine(String text, List<String> problems) {
         if (text.isEmpty()) {
-            problems.add("A drop is empty.");
+            problems.add(Messages.get("console.mobs.drop-is-empty"));
             return Optional.empty();
         }
         String head;
@@ -169,7 +171,7 @@ public final class MobLoot {
         if (brace > 0 && (space < 0 || brace < space)) {
             int close = closing(text, brace);
             if (close < 0) {
-                problems.add("A drop's { has no }: " + text);
+                problems.add(Messages.get("console.mobs.drops-has-no", "text", text));
                 return Optional.empty();
             }
             head = text.substring(0, close + 1);
@@ -193,7 +195,7 @@ public final class MobLoot {
             case "xp": {
                 int[] amount = more.length > 0 ? range(more[0]) : null;
                 if (amount == null) {
-                    problems.add("exp needs an amount, like exp 10to20: " + text);
+                    problems.add(Messages.get("console.mobs.exp-needs-an-amount-like", "text", text));
                     return Optional.empty();
                 }
                 return Optional.of(new Line(Kind.EXP, "exp", amount[0], amount[1], third(more, 1, problems, text)));
@@ -202,7 +204,7 @@ public final class MobLoot {
             case "table":
             case "dt": {
                 if (more.length == 0) {
-                    problems.add("droptable needs a table's name: " + text);
+                    problems.add(Messages.get("console.mobs.droptable-needs-a-tables-name", "text", text));
                     return Optional.empty();
                 }
                 int[] rolls = more.length > 1 ? range(more[1]) : new int[]{1, 1};
@@ -214,7 +216,7 @@ public final class MobLoot {
             case "consolecommand": {
                 String command = argument(head, "c", "cmd", "command");
                 if (command == null || command.isBlank()) {
-                    problems.add("A command drop needs c=\"...\": " + text);
+                    problems.add(Messages.get("console.mobs.command-drop-needs-c", "text", text));
                     return Optional.empty();
                 }
                 int[] times = more.length > 0 ? range(more[0]) : new int[]{1, 1};
@@ -224,7 +226,7 @@ public final class MobLoot {
             default: {
                 int[] amount = more.length > 0 ? range(more[0]) : new int[]{1, 1};
                 if (amount == null) {
-                    problems.add("The amount in \"" + text + "\" is not a number or a range like 1to3.");
+                    problems.add(Messages.get("console.mobs.amount-in-is-not-a", "text", text));
                     return Optional.empty();
                 }
                 return Optional.of(new Line(Kind.ITEM, head, amount[0], amount[1], third(more, 1, problems, text)));
@@ -239,7 +241,7 @@ public final class MobLoot {
         try {
             return Double.parseDouble(more[at]);
         } catch (NumberFormatException e) {
-            problems.add("The chance in \"" + text + "\" is not a number; it always drops.");
+            problems.add(Messages.get("console.mobs.chance-in-is-not-a", "text", text));
             return 1;
         }
     }
@@ -334,7 +336,7 @@ public final class MobLoot {
         String where = id.path();
         Object drops = keys.get("drops");
         if (!(drops instanceof List)) {
-            diagnostics.add(Diagnostic.warning(origin, where, "A drop table with no Drops: list drops nothing."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.drop-table-with-no-drops")));
             return Optional.empty();
         }
         List<Line> lines = new ArrayList<>();
@@ -384,7 +386,8 @@ public final class MobLoot {
         try {
             return Math.max(0, Math.min(MAX_PICKS, (int) Math.round(Double.parseDouble(raw.toString().trim()))));
         } catch (NumberFormatException e) {
-            diagnostics.add(Diagnostic.warning(origin, where, key + ": " + raw + " is not a number."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.mobs.not-a-number", "key", key, "value", raw)));
             return -1;
         }
     }

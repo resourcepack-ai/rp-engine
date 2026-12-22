@@ -10,6 +10,8 @@ import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.ItemStats;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,14 +65,14 @@ public final class ItemDefinitions {
         Optional<String> material = body.string("material");
         if (material.isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "No material. An item is a vanilla item wearing a different model, "
-                            + "so it needs one to be built on - try material: PAPER."));
+                    Messages.get("console.items.no-material-an-item-is")));
             return Optional.empty();
         }
         String name = material.get().trim().toUpperCase(Locale.ROOT);
         if (!isMaterial(name)) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "There is no vanilla item called " + material.get() + "."));
+                    Messages.get("console.items.there-is-no-vanilla-item",
+                            "material", material.get())));
             return Optional.empty();
         }
 
@@ -82,7 +84,7 @@ public final class ItemDefinitions {
             Optional<ContentId> parsed = ContentId.parse(declared.get());
             if (parsed.isEmpty()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "copy-model: " + declared.get() + " is not a namespace:id."));
+                        Messages.get("console.items.copy-model-is-not-a", "value", declared.get())));
                 return Optional.empty();
             }
             copiedFrom = parsed.get();
@@ -91,7 +93,7 @@ public final class ItemDefinitions {
         int maxStack = body.integer("stack").orElse(0);
         if (maxStack < 0 || maxStack > 99) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "stack: " + maxStack + " is outside 1-99 and was ignored."));
+                    Messages.get("console.items.stack-is-outside-1-99", "max-stack", maxStack)));
             maxStack = 0;
         }
 
@@ -152,15 +154,15 @@ public final class ItemDefinitions {
         DefinitionNode declared = body.node("tooltip-values").orElse(null);
         if (declared == null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "tooltip-values: is a map of placeholder to value, like tooltip-values: { damage: 12 }. It was ignored."));
+                    Messages.get("console.items.tooltip-values-is-a-map")));
             return Map.of();
         }
         Map<String, String> out = new LinkedHashMap<>();
         for (String name : declared.keys()) {
             Optional<String> value = declared.string(name);
             if (!TooltipFill.isName(name) || value.isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, where, "tooltip-values." + name
-                        + " was ignored: a name is letters, digits and underscores, and its value one line of text."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.items.tooltip-values-was-ignored-a", "name", name)));
                 continue;
             }
             out.put(name, value.get());
@@ -183,21 +185,21 @@ public final class ItemDefinitions {
         Optional<String> declared = body.string("tooltip").map(String::trim).filter(value -> !value.isEmpty());
         if (declared.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "tooltip: is the id of a Tooltip in a Studio pack, like tooltip: legendary. It was ignored."));
+                    Messages.get("console.items.tooltip-is-the-id-of")));
             return null;
         }
         String written = declared.get().toLowerCase(Locale.ROOT);
         Optional<ContentId> id = ContentId.parse(written.contains(":") ? written : TOOLTIP_NAMESPACE + ":" + written);
         if (id.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "tooltip: " + declared.get() + " is not a Tooltip id. It was ignored."));
+                    Messages.get("console.items.tooltip-is-not-a-tooltip",
+                            "value", declared.get())));
             return null;
         }
         if (!id.get().namespace().equals(TOOLTIP_NAMESPACE)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "tooltip: " + declared.get() + " names a namespace of its own, but Tooltips come from Studio "
-                            + "packs: write tooltip: " + id.get().path() + " (or studio:" + id.get().path()
-                            + "). It was ignored."));
+                    Messages.get("console.items.tooltip-names-a-namespace-of",
+                            "value", declared.get(), "path", id.get().path())));
             return null;
         }
         return id.get();
@@ -230,8 +232,7 @@ public final class ItemDefinitions {
         if (declared == null) {
             if (body.has("parts")) {
                 diagnostics.add(Diagnostic.warning(origin, id.path(),
-                        "parts: is a map of slot names to the items that can fill them, like "
-                                + "parts: {handle: [oak_handle], head: [iron_head]}. It was ignored."));
+                        Messages.get("console.items.parts-is-a-map-of")));
             }
             return Map.of();
         }
@@ -239,12 +240,13 @@ public final class ItemDefinitions {
         for (String slot : declared.keys()) {
             if (out.size() == MAX_PARTS) {
                 diagnostics.add(Diagnostic.warning(origin, id.path(),
-                        "parts: has more than " + MAX_PARTS + " slots; the rest were ignored."));
+                        Messages.get("console.items.parts-has-more-than-slots",
+                                "max-parts", MAX_PARTS)));
                 break;
             }
             if (!slot.matches("[a-z0-9_.-]+")) {
-                diagnostics.add(Diagnostic.warning(origin, id.path(), "parts." + slot
-                        + ": a slot name is lower case letters, digits, _ . and -. It was ignored."));
+                diagnostics.add(Diagnostic.warning(origin, id.path(),
+                        Messages.get("console.items.parts-a-slot-name-is", "slot", slot)));
                 continue;
             }
             List<ContentId> options = new ArrayList<>();
@@ -253,14 +255,15 @@ public final class ItemDefinitions {
                 Optional<ContentId> option = ContentId.parse(text.contains(":") ? text : id.namespace() + ":" + text);
                 if (option.isEmpty()) {
                     diagnostics.add(Diagnostic.warning(origin, id.path(),
-                            "parts." + slot + ": " + written + " is not an item id. It was left out."));
+                            Messages.get("console.items.parts-is-not-an-item-id",
+                                    "slot", slot, "value", written)));
                 } else if (!options.contains(option.get())) {
                     options.add(option.get());
                 }
             }
             if (options.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, id.path(),
-                        "parts." + slot + " names no items, so it was ignored."));
+                        Messages.get("console.items.parts-names-no-items-so", "slot", slot)));
                 continue;
             }
             out.put(slot, List.copyOf(options));
@@ -303,7 +306,7 @@ public final class ItemDefinitions {
         int colon = value.indexOf(':');
         if (colon <= 0 || colon == value.length() - 1 || value.indexOf(':', colon + 1) >= 0) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "armor-texture: " + value + " is not a namespace:name. The item's own id is used."));
+                    Messages.get("console.items.armor-texture-is-not-a", "value", value)));
             return null;
         }
         return value;
@@ -325,8 +328,8 @@ public final class ItemDefinitions {
         Optional<ContentId> parsed = ContentId.parse(declared.get());
         if (parsed.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "liquid: " + declared.get() + " is not a namespace:id. "
-                            + "The item is not a bucket."));
+                    Messages.get("console.items.liquid-is-not-a-namespace",
+                            "value", declared.get())));
             return null;
         }
         return parsed.get();
@@ -358,7 +361,7 @@ public final class ItemDefinitions {
             Optional<Double> multiplier = declared.decimal(bone);
             if (multiplier.isEmpty() || multiplier.get() < 0) {
                 diagnostics.add(Diagnostic.warning(origin, id.path(),
-                        "place.hitboxes." + bone + " is not a multiplier."));
+                        Messages.get("console.items.place-hitboxes-is-not-a", "bone", bone)));
                 continue;
             }
             out.put(bone, multiplier.get());
@@ -396,7 +399,8 @@ public final class ItemDefinitions {
                 Optional<Integer> level = node.integer(name);
                 if (level.isEmpty()) {
                     diagnostics.add(Diagnostic.warning(origin, id.path(),
-                            "enchantments." + name + " is not a level."));
+                            Messages.get("console.items.enchantments-is-not-a-level",
+                                    "name", name)));
                     continue;
                 }
                 enchantments.put(name, Math.max(1, level.get()));
@@ -414,7 +418,8 @@ public final class ItemDefinitions {
                     Optional<Double> amount = detailed.get().decimal("amount");
                     if (amount.isEmpty()) {
                         diagnostics.add(Diagnostic.warning(origin, id.path(),
-                                "attributes." + name + " has no amount."));
+                                Messages.get("console.items.attributes-has-no-amount",
+                                        "name", name)));
                         continue;
                     }
                     modifiers.add(ItemStats.Modifier.of(name, amount.get(),
@@ -425,7 +430,7 @@ public final class ItemDefinitions {
                 Optional<Double> amount = entry.decimal(name);
                 if (amount.isEmpty()) {
                     diagnostics.add(Diagnostic.warning(origin, id.path(),
-                            "attributes." + name + " is not a number."));
+                            Messages.get("console.items.attributes-is-not-a-number", "name", name)));
                     continue;
                 }
                 modifiers.add(ItemStats.Modifier.of(name, amount.get(), null, null));
@@ -484,8 +489,7 @@ public final class ItemDefinitions {
             DefinitionNode settings = declared.node(name).orElse(null);
             if (settings == null) {
                 diagnostics.add(Diagnostic.error(origin, id.path(),
-                        "place.animations." + name + " should be a block of settings, "
-                                + "like { mode: hold, blend: 0.25 }."));
+                        Messages.get("console.items.place-animations-should-be-a", "name", name)));
                 continue;
             }
             AnimationSettings.Mode mode = null;
@@ -494,8 +498,8 @@ public final class ItemDefinitions {
                 mode = AnimationSettings.Mode.parse(writtenMode.get()).orElse(null);
                 if (mode == null) {
                     diagnostics.add(Diagnostic.warning(origin, id.path(),
-                            "place.animations." + name + ".mode: " + writtenMode.get()
-                                    + " is not loop, hold or once. The model's own was kept."));
+                            Messages.get("console.items.place-animations-mode-is-not",
+                                    "name", name, "value", writtenMode.get())));
                 }
             }
             out.put(name, AnimationSettings.of(
@@ -523,8 +527,8 @@ public final class ItemDefinitions {
             return null;
         }
         if (body.string("armor").isEmpty()) {
-            diagnostics.add(Diagnostic.warning(origin, where, "armor3d: " + declared.get()
-                    + " needs armor: head, chest, legs or feet as well, to say which piece of the set this is."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.items.armor3d-needs-armor-head-chest", "value", declared.get())));
             return null;
         }
         return declared.get();
@@ -549,8 +553,8 @@ public final class ItemDefinitions {
         String slot = declared.get().trim().toLowerCase(Locale.ROOT);
         if (!ARMOR_SLOTS.contains(slot)) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "armor: " + declared.get() + " is not a body slot. One of: "
-                            + String.join(", ", ARMOR_SLOTS) + "."));
+                    Messages.get("console.items.armor-is-not-a-body",
+                            "value", declared.get(), "armor-slots", String.join(", ", ARMOR_SLOTS))));
             return null;
         }
         return slot;
@@ -593,8 +597,8 @@ public final class ItemDefinitions {
             try {
                 if (!org.bukkit.Material.valueOf(item.material()).isItem()) {
                     diagnostics.add(Diagnostic.warning(item.id().namespace() + "/items", item.id().path(),
-                            item.material() + " is a block that never exists as an item, "
-                                    + "so this can be placed in a world but never given to anybody."));
+                            Messages.get("console.items.block-that-never-exists-as",
+                                    "material", item.material())));
                 }
             } catch (IllegalArgumentException | NoClassDefFoundError | ExceptionInInitializerError e) {
                 // No server, or a material that went away. Either way this

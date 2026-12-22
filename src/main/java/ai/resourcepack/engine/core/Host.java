@@ -63,7 +63,8 @@ public final class Host {
     /** Where manifests are persisted. Created if it isn't there. */
     public File dataFolder() {
         if (!dataFolder.isDirectory() && !dataFolder.mkdirs()) {
-            logger().warning("Couldn't create " + dataFolder + " - content won't survive a restart.");
+            logger().warning(Messages.get("console.general.couldnt-create-content-wont-survive",
+                    "data-folder", dataFolder));
         }
         return dataFolder;
     }

@@ -10,6 +10,7 @@ import ai.resourcepack.dialogruntime.DialogSlots;
 import ai.resourcepack.dialogruntime.DialogSnbt;
 import ai.resourcepack.dialogruntime.DialogSorts;
 import ai.resourcepack.dialogruntime.DialogVariables;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
@@ -417,22 +418,13 @@ public final class DialogsImpl implements Dialogs {
             // first for the second would send somebody restarting over a stray
             // newline in a string.
             if (inline.isEmpty()) {
-                Bukkit.getLogger().warning("[RPEngine] " + named + " could not be opened as itself: its JSON "
-                        + "holds something a command cannot carry, and a line break inside one string is how "
-                        + "that usually happens. Split the line in two, or write it as two body lines. Until "
-                        + "then this one dialog needs the server RESTARTED, because the registry is the only "
-                        + "other way in — and if a restart has not done it either, the pack is in this world's "
-                        + "DISABLED list (a server that once read it as incompatible puts it there): run "
-                        + DialogDatapack.enableCommand() + " once, then restart.");
+                Bukkit.getLogger().warning(Messages.get("console.dialogs.could-not-be-opened-as",
+                        "name", named, "enable-command", DialogDatapack.enableCommand()));
             } else if (refused != null) {
-                Bukkit.getLogger().warning("[RPEngine] The game will not read " + named + ": " + refused
-                        + " — that is the dialog itself, not the registry. A field it does not know usually "
-                        + "means the dialog is written for a newer Minecraft than this server runs; anything "
-                        + "else is worth reporting with this line.");
+                Bukkit.getLogger().warning(Messages.get("console.dialogs.game-will-not-read-that",
+                        "name", named, "refused", refused));
             } else {
-                Bukkit.getLogger().info("[RPEngine] " + named + " was refused both as itself and by name — so "
-                        + "this is the dialog rather than the registry. A complaint about a field usually means "
-                        + "it is written for a newer Minecraft than this server runs.");
+                Bukkit.getLogger().info(Messages.get("console.dialogs.was-refused-both-as-itself", "name", named));
             }
         }
         return false;
@@ -1417,19 +1409,20 @@ public final class DialogsImpl implements Dialogs {
         String named = clicked == null ? "a dialog" : clicked.id().toString();
         for (String command : commands.get()) {
             if (command.isEmpty()) {
-                Bukkit.getLogger().warning("[RPEngine] " + named + ": a " + who + " button's placeholders left no command to run for "
-                        + viewer.getName() + ".");
+                Bukkit.getLogger().warning(Messages.get("console.dialogs.buttons-placeholders-left-no-command",
+                        "name", named, "who", who, "player", viewer.getName()));
                 return ConsoleRun.FAILED;
             }
             try {
                 if (!dispatch.test(command)) {
-                    Bukkit.getLogger().warning("[RPEngine] " + named + ": the " + who + " does not know a command its button runs: /"
-                            + command);
+                    Bukkit.getLogger().warning(Messages.get("console.dialogs.does-not-know-a-command",
+                            "name", named, "who", who, "command", command));
                     return ConsoleRun.FAILED;
                 }
             } catch (RuntimeException e) {
                 Bukkit.getLogger().log(java.util.logging.Level.WARNING,
-                        "[RPEngine] " + named + ": a command its " + who + " button runs failed: /" + command, e);
+                        Messages.get("console.dialogs.command-its-button-runs-failed",
+                                "name", named, "who", who, "command", command), e);
                 return ConsoleRun.FAILED;
             }
         }
@@ -1547,15 +1540,21 @@ public final class DialogsImpl implements Dialogs {
             }
             if (isRefusal(root)) {
                 if (explain) {
-                    Bukkit.getLogger().info("[RPEngine] the game would not take "
-                            + (named == null ? "that dialog" : named) + ": "
-                            + (root.getMessage() == null ? root.getClass().getName() : root.getMessage()));
+                    Bukkit.getLogger().info(named == null
+                            ? Messages.get("console.dialogs.game-would-not-take-that",
+                                    "error", root.getMessage() == null ? root.getClass().getName() : root.getMessage())
+                            : Messages.get("console.dialogs.game-would-not-take",
+                                    "name", named,
+                                    "error", root.getMessage() == null ? root.getClass().getName() : root.getMessage()));
                 }
                 return Outcome.REFUSED;
             }
             Bukkit.getLogger().log(java.util.logging.Level.WARNING,
-                    "[RPEngine] " + command + " failed: " + root.getClass().getName()
-                            + (root.getMessage() == null ? "" : ": " + root.getMessage()),
+                    root.getMessage() == null
+                            ? Messages.get("console.dialogs.failed",
+                                    "command", command, "name", root.getClass().getName())
+                            : Messages.get("console.dialogs.failed-2",
+                                    "command", command, "name", root.getClass().getName(), "error", root.getMessage()),
                     e);
             return Outcome.FAILED;
         }

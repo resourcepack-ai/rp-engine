@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.serve;
 
 import ai.resourcepack.engine.api.BuiltPack;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
@@ -132,7 +134,8 @@ public final class ProxyBridge implements PluginMessageListener {
                 }
             }
         } catch (IOException e) {
-            logger.warning("Unreadable message from the proxy: " + e.getMessage());
+            logger.warning(Messages.get("console.hosting.unreadable-message-from-the-proxy",
+                    "error", e.getMessage()));
         }
     }
 
@@ -151,8 +154,8 @@ public final class ProxyBridge implements PluginMessageListener {
         }
         Path file = files.get(sha1);
         if (file == null || !Files.isRegularFile(file)) {
-            logger.warning("The proxy asked for pack " + sha1.substring(0, Math.min(8, sha1.length()))
-                    + ", which this server no longer has. It is offered again on the next send.");
+            logger.warning(Messages.get("console.hosting.proxy-asked-for-pack-which",
+                    "hash", sha1.substring(0, Math.min(8, sha1.length()))));
             return;
         }
         long size = Files.size(file);

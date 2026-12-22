@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.font.IconsImpl;
 import ai.resourcepack.engine.core.font.Overlays;
 import ai.resourcepack.engine.core.sound.SoundsImpl;
@@ -49,30 +50,30 @@ public final class InterfaceCommands implements Area {
 
     @Override
     public String title() {
-        return "Sound and interface";
+        return Messages.get("help.titles.sound-and-interface");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("sounds", "list the custom sounds"),
-                Help.of("sound", "<id> [player]", "play one"),
-                Help.of("sound stop", "<id|all> [player]", "stop one"),
-                Help.of("icons", "list icons and their characters"),
-                Help.of("say", "<text>", ":pack:icon: and <fx:name>"),
-                Help.of("screens", "list the screens and HUDs"),
-                Help.of("screen", "<id> [player]", "open a screen"),
-                Help.of("hud", "<id|clear> [player]", "show or clear one"),
-                Help.of("shaders", "list the shader objects"),
-                Help.of("shader", "<id|clear> [player]", "show one"),
-                Help.of("dialogs", "list the dialogs"),
-                Help.of("dialog", "<id> [k=v] [player]", "open (1.21.6+)"),
-                Help.of("var", "<name> <value>", "set a dialog setting"),
-                Help.of("page", "<id|close>", "turn or close a dialog"),
-                Help.of("slot", "<slot>", "move an item in a dialog"),
-                Help.of("click", "<key>", "a dialog's console button"),
-                Help.of("run", "<key>", "a dialog's button of commands"),
-                Help.of("quick", "<id>", "open a quick action (G)"));
+                Help.of("sounds", Messages.get("help.interface.list-the-custom-sounds")),
+                Help.of("sound", "<id> [player]", Messages.get("help.interface.play-one")),
+                Help.of("sound stop", "<id|all> [player]", Messages.get("help.interface.stop-one")),
+                Help.of("icons", Messages.get("help.interface.list-icons-and-their-characters")),
+                Help.of("say", "<text>", Messages.get("help.interface.pack-icon-and-fx-name")),
+                Help.of("screens", Messages.get("help.interface.list-the-screens-and-huds")),
+                Help.of("screen", "<id> [player]", Messages.get("help.interface.open-a-screen")),
+                Help.of("hud", "<id|clear> [player]", Messages.get("help.interface.show-or-clear-one")),
+                Help.of("shaders", Messages.get("help.interface.list-the-shader-objects")),
+                Help.of("shader", "<id|clear> [player]", Messages.get("help.interface.show-one")),
+                Help.of("dialogs", Messages.get("help.interface.list-the-dialogs")),
+                Help.of("dialog", "<id> [k=v] [player]", Messages.get("help.interface.open-1-21-6")),
+                Help.of("var", "<name> <value>", Messages.get("help.interface.set-a-dialog-setting")),
+                Help.of("page", "<id|close>", Messages.get("help.interface.turn-or-close-a-dialog")),
+                Help.of("slot", "<slot>", Messages.get("help.interface.move-an-item-in-a")),
+                Help.of("click", "<key>", Messages.get("help.interface.dialogs-console-button")),
+                Help.of("run", "<key>", Messages.get("help.interface.dialogs-button-of-commands")),
+                Help.of("quick", "<id>", Messages.get("help.interface.open-a-quick-action-g")));
     }
 
     @Override
@@ -132,23 +133,23 @@ public final class InterfaceCommands implements Area {
      */
     private boolean click(CommandSender sender, String[] args) {
         if (!(dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl)) {
-            Reply.to(sender, "Dialogs are not available on this server.");
+            Reply.to(sender, Messages.get("commands.interface.dialogs-are-not-available-on"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            Reply.to(sender, "Only a player clicks a dialog's button: /rp click is what one runs.");
+            Reply.to(sender, Messages.get("commands.interface.only-a-player-clicks-a"));
             return true;
         }
         if (args.length != 2) {
-            Reply.to(sender, "/rp click <key>");
+            Reply.to(sender, Messages.get("commands.interface.rp-click-key"));
             return true;
         }
         switch (impl.runConsole(player, args[1].toLowerCase(Locale.ROOT))) {
             case NOT_OFFERED:
-                Reply.to(sender, "The dialog you were shown has no such button.");
+                Reply.to(sender, Messages.get("commands.interface.dialog-you-were-shown-has"));
                 break;
             case FAILED:
-                Reply.to(sender, "That button's command did not work. The console says why.");
+                Reply.to(sender, Messages.get("commands.interface.that-buttons-command-did-not"));
                 break;
             default:
                 break;
@@ -173,20 +174,20 @@ public final class InterfaceCommands implements Area {
      */
     private boolean run(CommandSender sender, String[] args) {
         if (!(dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl)) {
-            Reply.to(sender, "Dialogs are not available on this server.");
+            Reply.to(sender, Messages.get("commands.interface.dialogs-are-not-available-on"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            Reply.to(sender, "Only a player clicks a dialog's button: /rp run is what one runs.");
+            Reply.to(sender, Messages.get("commands.interface.only-a-player-clicks-a-dialogs"));
             return true;
         }
         if (args.length != 2) {
-            Reply.to(sender, "/rp run <key>");
+            Reply.to(sender, Messages.get("commands.interface.rp-run-key"));
             return true;
         }
         if (impl.runAsPlayer(player, args[1].toLowerCase(Locale.ROOT))
                 == ai.resourcepack.engine.core.dialog.DialogsImpl.ConsoleRun.NOT_OFFERED) {
-            Reply.to(sender, "The dialog you were shown has no such button.");
+            Reply.to(sender, Messages.get("commands.interface.dialog-you-were-shown-has"));
         }
         return true;
     }
@@ -220,11 +221,11 @@ public final class InterfaceCommands implements Area {
      */
     private boolean var(CommandSender sender, String[] args) {
         if (!(dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl) || impl.variables() == null) {
-            Reply.to(sender, "Dialog settings are not available on this server.");
+            Reply.to(sender, Messages.get("commands.interface.dialog-settings-are-not-available"));
             return true;
         }
         if (args.length < 3) {
-            Reply.to(sender, "/rp var <name> <value> [player]");
+            Reply.to(sender, Messages.get("commands.interface.rp-var-name-value-player"));
             return true;
         }
         if (args.length > 3 && args[3].indexOf(':') > 0) {
@@ -234,17 +235,17 @@ public final class InterfaceCommands implements Area {
         if (args.length > 3) {
             target = org.bukkit.Bukkit.getPlayerExact(args[3]);
             if (target == null) {
-                Reply.to(sender, args[3] + " is not online.");
+                Reply.to(sender, Messages.get("commands.interface.not-online", "player", args[3]));
                 return true;
             }
             if (!Targets.permitted(sender, "var", target)) {
-                Targets.refuse(sender, "var", "change the dialog settings of");
+                Targets.refuse(sender, "var", Messages.get("commands.interface.change-the-dialog-settings-of"));
                 return true;
             }
         } else if (sender instanceof Player player) {
             target = player;
         } else {
-            Reply.to(sender, "Name a player: /rp var <name> <value> <player>");
+            Reply.to(sender, Messages.get("commands.interface.name-a-player-rp-var"));
             return true;
         }
         String name = args[1].toLowerCase(Locale.ROOT);
@@ -254,8 +255,10 @@ public final class InterfaceCommands implements Area {
         boolean own = sender == target;
         if (own ? !impl.declaresShown(target, name, value) : !impl.declares(name, value)) {
             Reply.to(sender, own
-                    ? "The dialog you were shown has no setting called " + name + " that can be " + value + "."
-                    : "No dialog has a setting called " + name + " that can be " + value + ".");
+                    ? Messages.get("commands.interface.dialog-you-were-shown-has-no",
+                            "name", name, "value", value)
+                    : Messages.get("commands.interface.no-dialog-has-a-setting",
+                            "name", name, "value", value));
             return true;
         }
         // A player's own click: a plugin may refuse it, and then the dialog is
@@ -273,12 +276,14 @@ public final class InterfaceCommands implements Area {
             }
         }
         if (!impl.variables().set(target, name, value)) {
-            Reply.to(sender, "That setting could not be saved: " + target.getName() + " has as many as a player can keep.");
+            Reply.to(sender, Messages.get("commands.interface.that-setting-could-not-be",
+                    "player", target.getName()));
             return true;
         }
         impl.reopen(target);
         if (sender != target) {
-            Reply.to(sender, "Set " + name + " to " + value + " for " + target.getName() + ".");
+            Reply.to(sender, Messages.get("commands.interface.set-to-for",
+                    "name", name, "value", value, "player", target.getName()));
         }
         return true;
     }
@@ -298,7 +303,7 @@ public final class InterfaceCommands implements Area {
     private boolean pick(CommandSender sender, String[] args) {
         ai.resourcepack.engine.core.dialog.DialogsImpl impl = (ai.resourcepack.engine.core.dialog.DialogsImpl) dialogs;
         if (!(sender instanceof Player player)) {
-            Reply.to(sender, "Only a player picks from a dialog's list: it is what a click on one runs.");
+            Reply.to(sender, Messages.get("commands.interface.only-a-player-picks-from"));
             return true;
         }
         String name = args[1].toLowerCase(Locale.ROOT);
@@ -311,15 +316,15 @@ public final class InterfaceCommands implements Area {
                 .map(json -> ai.resourcepack.engine.core.dialog.DialogLinks.holdsCommand(json, command))
                 .orElse(false);
         if (parsed.isEmpty() || !held || !impl.declares(name, value)) {
-            Reply.to(sender, "The dialog you were shown has no such choice.");
+            Reply.to(sender, Messages.get("commands.interface.dialog-you-were-shown-has-no-such"));
             return true;
         }
         if (!impl.variables().set(player, name, value)) {
-            Reply.to(sender, "That setting could not be saved: you have as many as a player can keep.");
+            Reply.to(sender, Messages.get("commands.interface.that-setting-could-not-be-saved"));
             return true;
         }
         if (!impl.follow(player, parsed.get(), shown.get().values())) {
-            Reply.to(player, "The game would not open " + parsed.get() + ". The console says what it made of it.");
+            Reply.to(player, Messages.get("commands.interface.game-would-not-open-the", "parsed", parsed.get()));
         }
         return true;
     }
@@ -362,7 +367,7 @@ public final class InterfaceCommands implements Area {
      */
     private boolean quick(CommandSender sender, String[] args) {
         if (!(dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl) || !(sender instanceof Player player)) {
-            Reply.to(sender, "Only a player opens a quick action: it is what the Quick Actions key (G) runs.");
+            Reply.to(sender, Messages.get("commands.interface.only-a-player-opens-a"));
             return true;
         }
         java.util.Optional<ContentId> id = args.length < 2 ? java.util.Optional.empty()
@@ -370,23 +375,22 @@ public final class InterfaceCommands implements Area {
         java.util.Optional<String> permission = id.flatMap(dialogs::info).flatMap(ai.resourcepack.engine.api.DialogInfo::permission);
         if (id.isEmpty() || (permission.isPresent() && !player.hasPermission(permission.get())) || !impl.openQuick(player, id.get())) {
             impl.close(player);
-            Reply.to(player, "That is not something the Quick Actions key opens for you.");
+            Reply.to(player, Messages.get("commands.interface.that-is-not-something-the"));
         }
         return true;
     }
 
     private boolean page(CommandSender sender, String[] args) {
         if (!(dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl)) {
-            Reply.to(sender, "Dialog pages are not available on this server.");
+            Reply.to(sender, Messages.get("commands.interface.dialog-pages-are-not-available"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            Reply.to(sender, "Only a player turns a page: it is what a click on a dialog runs. "
-                    + "/rp dialog <id> <player> opens one on somebody.");
+            Reply.to(sender, Messages.get("commands.interface.only-a-player-turns-a"));
             return true;
         }
         if (args.length < 2) {
-            Reply.to(sender, "/rp page <id|close>");
+            Reply.to(sender, Messages.get("commands.interface.rp-page-id-close"));
             return true;
         }
         if (args[1].equalsIgnoreCase("close")) {
@@ -400,8 +404,8 @@ public final class InterfaceCommands implements Area {
             // not linked: from here all three are "no page of what you were
             // shown", and naming which would tell a player what exists.
             Reply.to(sender, impl.lastShown(player).isPresent()
-                    ? "The dialog you were shown has no page called " + args[1] + "."
-                    : "Open a dialog first: /rp page turns the one you are looking at to another of its pages.");
+                    ? Messages.get("commands.interface.dialog-you-were-shown-has-no-page", "name", args[1])
+                    : Messages.get("commands.interface.open-a-dialog-first-rp"));
             return true;
         }
         ContentId id = parsed.get();
@@ -410,8 +414,8 @@ public final class InterfaceCommands implements Area {
                 .orElse(java.util.Map.of());
         if (!impl.follow(player, id, values)) {
             Reply.to(player, !impl.canShow(player, id)
-                    ? "That page is drawn in a pack you are not holding, so it would open as missing-glyph boxes."
-                    : "The game would not open " + id + ". The console says what it made of it.");
+                    ? Messages.get("commands.interface.that-page-is-drawn-in")
+                    : Messages.get("commands.interface.game-would-not-open-the-console", "id", id));
         }
         return true;
     }
@@ -432,15 +436,15 @@ public final class InterfaceCommands implements Area {
      */
     private boolean slot(CommandSender sender, String[] args) {
         if (!(dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl)) {
-            Reply.to(sender, "Dialogs are not available on this server.");
+            Reply.to(sender, Messages.get("commands.interface.dialogs-are-not-available-on"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            Reply.to(sender, "Only a player moves an item: it is what a click on a dialog runs.");
+            Reply.to(sender, Messages.get("commands.interface.only-a-player-moves-an"));
             return true;
         }
         if (args.length < 2) {
-            Reply.to(sender, "/rp slot <slot>");
+            Reply.to(sender, Messages.get("commands.interface.rp-slot-slot"));
             return true;
         }
         java.util.Optional<ai.resourcepack.dialogruntime.DialogSlots.Key> key =
@@ -448,15 +452,15 @@ public final class InterfaceCommands implements Area {
         java.util.Optional<ai.resourcepack.engine.core.dialog.DialogsImpl.Shown> shown = impl.lastShown(player);
         if (key.isEmpty() || shown.isEmpty() || !impl.holdsSlot(player, key.get())) {
             Reply.to(sender, shown.isPresent()
-                    ? "The dialog you were shown has no slot " + args[1] + " that items move in."
-                    : "Open a dialog first: /rp slot moves an item in the one you are looking at.");
+                    ? Messages.get("commands.interface.dialog-you-were-shown-has-no-slot", "name", args[1])
+                    : Messages.get("commands.interface.open-a-dialog-first-rp-slot"));
             return true;
         }
         boolean wasHolding = impl.slots().held(player, shown.get().id()).isPresent();
         ai.resourcepack.dialogruntime.DialogSlots.Result result =
                 impl.slots().click(player, shown.get().id(), key.get());
         if (result == ai.resourcepack.dialogruntime.DialogSlots.Result.NO_SUCH_SLOT) {
-            Reply.to(sender, "There is no slot " + args[1] + " to move items in.");
+            Reply.to(sender, Messages.get("commands.interface.there-is-no-slot-to", "name", args[1]));
             return true;
         }
         // Picked up, put down or put back — or a move refused, which puts the
@@ -555,15 +559,15 @@ public final class InterfaceCommands implements Area {
 
     private boolean sounds(CommandSender sender) {
         if (sounds.ids().isEmpty()) {
-            Reply.to(sender, "No sounds loaded. A pack declares them in sounds/.");
+            Reply.to(sender, Messages.get("commands.interface.no-sounds-loaded-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Sounds", Reply.plural(sounds.ids().size(), "sound")
-                + ", /rp sound <id> to hear one");
+        Reply.heading(sender, Messages.get("commands.interface.sounds"),
+                Messages.get("commands.interface.sound-rp-sound-id-to", "count", sounds.ids().size()));
         for (ContentId id : sounds.ids()) {
             Reply.row(sender, id.toString(), sounds.info(id)
                     .map(sound -> sound.category()
-                            + (sound.channels() == 0 ? "" : sound.stereo() ? " · stereo" : " · mono")
+                            + (sound.channels() == 0 ? "" : sound.stereo() ? Messages.get("commands.interface.stereo") : Messages.get("commands.interface.mono"))
                             + (sound.length() > 0 ? " · " + String.format(Locale.ROOT, "%.1fs", sound.length()) : "")
                             + sound.subtitle().map(text -> " · \"" + text + "\"").orElse(""))
                     .orElse(""));
@@ -573,7 +577,7 @@ public final class InterfaceCommands implements Area {
 
     private boolean sound(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp sound <id> [player]");
+            Reply.to(sender, Messages.get("commands.interface.rp-sound-id-player"));
             return true;
         }
         if (args[1].equalsIgnoreCase("stop")) {
@@ -581,23 +585,23 @@ public final class InterfaceCommands implements Area {
         }
         Player target = Targets.of(sender, args.length > 2 ? args[2] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp sound <id> <player>");
+            Reply.to(sender, Messages.get("commands.interface.name-a-player-rp-sound"));
             return true;
         }
         if (!Targets.permitted(sender, "sound", target)) {
-            Targets.refuse(sender, "sound", "play a sound to");
+            Targets.refuse(sender, "sound", Messages.get("commands.interface.play-a-sound-to"));
             return true;
         }
         boolean played = ContentId.parse(args[1]).map(id -> sounds.play(target, id))
                 .orElse(Boolean.FALSE);
         if (!played) {
-            Reply.to(sender, "No sound called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.interface.no-sound-called", "name", args[1]));
             return true;
         }
         // The client silently drops a sound it does not have, so a bare
         // "played" is a half-truth worth completing.
-        Reply.to(sender, "Played " + args[1] + " to " + target.getName()
-                + ". Heard nothing? The pack has to be on before the sound is in it.");
+        Reply.to(sender, Messages.get("commands.interface.played-to-heard-nothing-the",
+                "name", args[1], "player", target.getName()));
         return true;
     }
 
@@ -609,40 +613,43 @@ public final class InterfaceCommands implements Area {
      */
     private boolean stopSound(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            Reply.to(sender, "/rp sound stop <id|all> [player]");
+            Reply.to(sender, Messages.get("commands.interface.rp-sound-stop-id-all"));
             return true;
         }
         Player target = Targets.of(sender, args.length > 3 ? args[3] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp sound stop <id|all> <player>");
+            Reply.to(sender, Messages.get("commands.interface.name-a-player-rp-sound-stop"));
             return true;
         }
         if (!Targets.permitted(sender, "sound", target)) {
-            Targets.refuse(sender, "sound", "stop a sound for");
+            Targets.refuse(sender, "sound", Messages.get("commands.interface.stop-a-sound-for"));
             return true;
         }
         if (args[2].equalsIgnoreCase("all")) {
             for (ContentId id : sounds.ids()) {
                 sounds.stop(target, id);
             }
-            Reply.to(sender, "Stopped every custom sound for " + target.getName() + ".");
+            Reply.to(sender, Messages.get("commands.interface.stopped-every-custom-sound-for",
+                    "player", target.getName()));
             return true;
         }
         boolean stopped = ContentId.parse(args[2]).map(id -> sounds.stop(target, id))
                 .orElse(Boolean.FALSE);
         Reply.to(sender, stopped
-                ? "Stopped " + args[2] + " for " + target.getName() + "."
-                : "No sound called " + args[2] + ".");
+                ? Messages.get("commands.interface.stopped-for",
+                        "name", args[2], "player", target.getName())
+                : Messages.get("commands.interface.no-sound-called", "name", args[2]));
         return true;
     }
 
     private boolean icons(CommandSender sender) {
         if (icons.ids().isEmpty()) {
-            Reply.to(sender, "No icons loaded. A pack declares them in fonts/.");
+            Reply.to(sender, Messages.get("commands.interface.no-icons-loaded-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Icons", Reply.plural(icons.ids().size(), "icon")
-                + ", write one as :namespace:id:");
+        Reply.heading(sender, Messages.get("commands.interface.icons"),
+                Messages.get("commands.interface.icon-write-one-as-namespace",
+                "count", icons.ids().size()));
         for (ContentId id : icons.ids()) {
             // The character itself, so somebody can see it rendered right
             // there beside the id it came from.
@@ -656,7 +663,7 @@ public final class InterfaceCommands implements Area {
         // Proof the placeholder works in ordinary text, which is the whole
         // point of putting the glyphs in the default font.
         if (args.length < 2) {
-            Reply.to(sender, "/rp say <text with :namespace:id: in it>");
+            Reply.to(sender, Messages.get("commands.interface.rp-say-text-with-namespace"));
             return true;
         }
         // And text effects, so <fx:fire> can be tried the same way.
@@ -674,7 +681,7 @@ public final class InterfaceCommands implements Area {
                     + overlays.hud(id).map(o -> o.slot().name().toLowerCase(Locale.ROOT)).orElse("?"));
         }
         if (overlays.screenIds().isEmpty() && plainHudIds().isEmpty()) {
-            Reply.to(sender, "No screens or HUDs loaded.");
+            Reply.to(sender, Messages.get("commands.interface.no-screens-or-huds-loaded"));
         }
         return true;
     }
@@ -700,22 +707,26 @@ public final class InterfaceCommands implements Area {
     private boolean shaders(CommandSender sender) {
         java.util.Collection<ContentId> ids = overlays.shaderIds();
         if (ids.isEmpty()) {
-            Reply.to(sender, "No shader objects loaded. Make one in Studio and press Sync.");
+            Reply.to(sender, Messages.get("commands.interface.no-shader-objects-loaded-make"));
             return true;
         }
-        Reply.heading(sender, "Shaders", Reply.plural(ids.size(), "shader object")
-                + ", /rp shader <id> to show one");
+        Reply.heading(sender, Messages.get("commands.interface.shaders"),
+                Messages.get("commands.interface.shader-object-rp-shader-id", "count", ids.size()));
         // Whether the sender would see each one, for the same reason /rp
         // dialogs says it: a shader's picture is in one pushed pack, and
         // somebody not holding it gets a success and a blank screen.
         Player self = sender instanceof Player ? (Player) sender : null;
         for (ContentId id : ids) {
             String slot = overlays.hud(id).map(o -> o.slot() == ai.resourcepack.engine.api.OverlayInfo.Slot.BOSS_BAR
-                    ? "boss bar" : "action bar").orElse("?");
-            String note = self == null ? slot
-                    : runtime.isShowing(self, id) ? slot + ", showing"
-                    : overlays.canShow(self, id) ? slot
-                    : slot + ", you are NOT holding its pack";
+                    ? Messages.get("commands.interface.boss-bar")
+                    : Messages.get("commands.interface.action-bar")).orElse("?");
+            String note = self == null
+                    ? slot
+                    : runtime.isShowing(self, id)
+                    ? Messages.get("commands.interface.showing", "slot", slot)
+                    : overlays.canShow(self, id)
+                    ? slot
+                    : Messages.get("commands.interface.you-are-not-holding-its", "slot", slot);
             Reply.row(sender, id.toString(), note);
         }
         return true;
@@ -723,16 +734,16 @@ public final class InterfaceCommands implements Area {
 
     private boolean shader(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp shader <id|clear> [player]");
+            Reply.to(sender, Messages.get("commands.interface.rp-shader-id-clear-player"));
             return true;
         }
         Player target = Targets.of(sender, args.length > 2 ? args[2] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp shader <id|clear> <player>");
+            Reply.to(sender, Messages.get("commands.interface.name-a-player-rp-shader"));
             return true;
         }
         if (!Targets.permitted(sender, "shader", target)) {
-            Targets.refuse(sender, "shader", "show or clear a shader on");
+            Targets.refuse(sender, "shader", Messages.get("commands.interface.show-or-clear-a-shader"));
             return true;
         }
         if (args[1].equalsIgnoreCase("clear")) {
@@ -741,20 +752,20 @@ public final class InterfaceCommands implements Area {
             for (ContentId id : overlays.shaderIds()) {
                 runtime.hide(target, id);
             }
-            Reply.to(sender, "Cleared.");
+            Reply.to(sender, Messages.get("commands.interface.cleared"));
             return true;
         }
         java.util.Optional<ContentId> parsed = ContentId.parse(args[1]).filter(this::isShader);
         if (parsed.isEmpty()) {
             boolean isHud = ContentId.parse(args[1]).flatMap(overlays::hud).isPresent();
             Reply.to(sender, isHud
-                    ? args[1] + " is a HUD, not a shader: /rp hud " + args[1] + "."
-                    : "No shader called " + args[1] + ". /rp shaders lists them.");
+                    ? Messages.get("commands.interface.hud-not-a-shader-rp", "name", args[1])
+                    : Messages.get("commands.interface.no-shader-called-rp-shaders", "name", args[1]));
             return true;
         }
         if (!overlays.canShow(target, parsed.get())) {
-            Reply.to(sender, target.getName() + " is not holding the pack " + args[1] + " is in, "
-                    + "so there is nothing on their screen to draw. Push the pack to them and try again.");
+            Reply.to(sender, Messages.get("commands.interface.not-holding-the-pack-is",
+                    "player", target.getName(), "name", args[1]));
             return true;
         }
         runtime.show(target, parsed.get());
@@ -763,31 +774,31 @@ public final class InterfaceCommands implements Area {
 
     private boolean screen(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp screen <id> [player]");
+            Reply.to(sender, Messages.get("commands.interface.rp-screen-id-player"));
             return true;
         }
         Player target = Targets.of(sender, args.length > 2 ? args[2] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp screen <id> <player>");
+            Reply.to(sender, Messages.get("commands.interface.name-a-player-rp-screen"));
             return true;
         }
         if (!Targets.permitted(sender, "screen", target)) {
-            Targets.refuse(sender, "screen", "open a screen on");
+            Targets.refuse(sender, "screen", Messages.get("commands.interface.open-a-screen-on"));
             return true;
         }
         if (ContentId.parse(args[1]).flatMap(id -> overlays.open(target, id)).isEmpty()) {
-            Reply.to(sender, "No screen called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.interface.no-screen-called", "name", args[1]));
         }
         return true;
     }
 
     private boolean dialogs(CommandSender sender) {
         if (dialogs.ids().isEmpty()) {
-            Reply.to(sender, "No dialogs loaded. A pack declares them in dialogs/.");
+            Reply.to(sender, Messages.get("commands.interface.no-dialogs-loaded-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Dialogs", Reply.plural(dialogs.ids().size(), "dialog")
-                + ", /rp dialog <id> to open one");
+        Reply.heading(sender, Messages.get("commands.interface.dialogs"),
+                Messages.get("commands.interface.dialog-rp-dialog-id-to", "count", dialogs.ids().size()));
         // Whether the sender could be shown each one, when the sender is
         // somebody who could be. It is the question that is otherwise only
         // answerable by trying: a pushed dialog belongs to one pack, and a
@@ -800,41 +811,59 @@ public final class InterfaceCommands implements Area {
         for (ContentId id : dialogs.ids()) {
             String name = dialogs.info(id).map(d -> d.name()).orElse("");
             boolean pushed = dialogs.info(id).map(d -> d.fromPushedPack()).orElse(Boolean.FALSE);
-            String note = !pushed ? name
-                    : self == null ? (name.isEmpty() ? "pushed" : name + " (pushed)")
-                    : dialogs.canShow(self, id) ? (name.isEmpty() ? "pushed, you hold it" : name + " (pushed, you hold it)")
-                    : (name.isEmpty() ? "pushed, you are NOT holding it" : name + " (pushed, you are NOT holding it)");
+            String note = !pushed
+                    ? name
+                    : self == null
+                    ? name.isEmpty()
+                    ? Messages.get("commands.interface.pushed")
+                    : Messages.get("commands.interface.pushed-2", "name", name)
+                    : dialogs.canShow(self, id)
+                    ? name.isEmpty()
+                    ? Messages.get("commands.interface.pushed-you-hold-it")
+                    : Messages.get("commands.interface.pushed-you-hold-it-2", "name", name)
+                    : name.isEmpty()
+                    ? Messages.get("commands.interface.pushed-you-are-not-holding")
+                    : Messages.get("commands.interface.pushed-you-are-not-holding-it", "name", name);
             // Whether its pages turn on the client or wait for the server: the
             // difference somebody notices as a delay, and fixes with a restart.
             Boolean instant = dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl
                     ? impl.pagesTurnInstantly(id) : null;
             if (instant != null) {
                 slowPages |= !instant;
-                note = (note.isEmpty() ? "" : note + " · ") + (instant ? "pages turn instantly" : "pages wait for the server");
+                note = (note.isEmpty() ? "" : note + " · ") + (instant
+                        ? Messages.get("commands.interface.pages-turn-instantly")
+                        : Messages.get("commands.interface.pages-wait-for-the-server"));
             }
             // The command players open it with, or why it has none it asked for.
             if (dialogs instanceof ai.resourcepack.engine.core.dialog.DialogsImpl impl) {
                 java.util.Optional<String> command = impl.commandOf(id);
                 java.util.Optional<ai.resourcepack.engine.api.DialogInfo> info = dialogs.info(id);
                 if (command.isPresent()) {
-                    note = (note.isEmpty() ? "" : note + " · ") + "opens with " + command.get()
-                            + info.flatMap(d -> d.permission()).map(p -> " (" + p + ")").orElse("");
+                    note = note.isEmpty()
+                            ? Messages.get("commands.interface.opens-with",
+                                    "command", command.get(),
+                                    "permission", info.flatMap(d -> d.permission()).map(p -> " (" + p + ")").orElse(""))
+                            : Messages.get("commands.interface.opens-with-2",
+                                    "note", note, "command", command.get(),
+                                    "permission", info.flatMap(d -> d.permission()).map(p -> " (" + p + ")").orElse(""));
                 } else if (info.isPresent() && impl.commandTaken(info.get())) {
-                    note = (note.isEmpty() ? "" : note + " · ") + "/" + info.get().command().orElse("")
-                            + " is taken by another plugin";
+                    note = note.isEmpty()
+                            ? Messages.get("commands.interface.taken-by-another-plugin",
+                                    "command", info.get().command().orElse(""))
+                            : Messages.get("commands.interface.taken-by-another-plugin-2",
+                                    "note", note, "command", info.get().command().orElse(""));
                 }
             }
             Reply.row(sender, id.toString(), note);
         }
         if (slowPages && dialogs.supported()) {
-            Reply.to(sender, "Pages turn instantly once the server has restarted since they were synced, "
-                    + "for pages that show nothing per player ({placeholders} are filled as they open).");
+            Reply.to(sender, Messages.get("commands.interface.pages-turn-instantly-once-the"));
         }
         // Both of these are things somebody would otherwise find out by a
         // command doing nothing, which is the failure this whole listing
         // exists to prevent.
         if (!dialogs.supported()) {
-            Reply.to(sender, "This server is older than 1.21.6, so none of these will open.");
+            Reply.to(sender, Messages.get("commands.interface.this-server-is-older-than"));
         }
         return true;
     }
@@ -844,7 +873,9 @@ public final class InterfaceCommands implements Area {
         // else: for everybody else it is always themselves.
         boolean others = Targets.mayTargetOthers(sender, "dialog");
         if (args.length < 2) {
-            Reply.to(sender, "/rp dialog <id> [name=value...]" + (others ? " [player]" : ""));
+            Reply.to(sender, others
+                    ? Messages.get("commands.interface.rp-dialog-id-name-value")
+                    : Messages.get("commands.interface.rp-dialog-id-name-value-2"));
             return true;
         }
         // Values are name=value; the one word without "=" is the player. It is
@@ -861,8 +892,10 @@ public final class InterfaceCommands implements Area {
                 continue;
             }
             if (eq == 0 || named != null) {
-                Reply.to(sender, "\"" + args[i] + "\" is not name=value. A dialog's values look like target=Steve"
-                        + (others ? ", and the player to open it for goes last." : "."));
+                Reply.to(sender, others
+                        ? Messages.get("commands.interface.not-name-value-a-dialogs", "name", args[i])
+                        : Messages.get("commands.interface.not-name-value-a-dialogs-values",
+                                "name", args[i]));
                 return true;
             }
             named = args[i];
@@ -870,14 +903,14 @@ public final class InterfaceCommands implements Area {
         Player target = Targets.of(sender, named);
         if (target == null) {
             Reply.to(sender, named == null
-                    ? "Name a player: /rp dialog <id> [name=value...] <player>"
-                    : "Nobody called " + named + " is online.");
+                    ? Messages.get("commands.interface.name-a-player-rp-dialog")
+                    : Messages.get("commands.interface.nobody-called-is-online", "name", named));
             return true;
         }
         // Opening one ABOUT somebody (target=Steve) is opening it on yourself;
         // only putting it on another player's screen is the others node.
         if (!Targets.permitted(sender, "dialog", target)) {
-            Targets.refuse(sender, "dialog", "open a dialog on");
+            Targets.refuse(sender, "dialog", Messages.get("commands.interface.open-a-dialog-on"));
             return true;
         }
         java.util.Optional<ContentId> parsed = ContentId.parse(args[1]);
@@ -896,32 +929,31 @@ public final class InterfaceCommands implements Area {
         // means the GAME would not take it. That is a fault in the dialog, and
         // the console has the game's own words for it.
         if (!dialogs.supported()) {
-            Reply.to(sender, "Dialogs need Minecraft 1.21.6. Use a screen instead: /rp screens.");
+            Reply.to(sender, Messages.get("commands.interface.dialogs-need-minecraft-1-21"));
         } else if (parsed.flatMap(dialogs::info).isEmpty()) {
-            Reply.to(sender, "No dialog called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.interface.no-dialog-called", "name", args[1]));
         } else if (!parsed.map(id -> dialogs.canShow(target, id)).orElse(Boolean.FALSE)) {
-            Reply.to(sender, target.getName() + " is not holding the pack " + args[1] + "'s picture is in, "
-                    + "so it would open as a screen of missing-glyph boxes. Push the pack to them and try again.");
+            Reply.to(sender, Messages.get("commands.interface.not-holding-the-pack-s",
+                    "player", target.getName(), "name", args[1]));
         } else {
-            Reply.to(sender, "The game would not open " + args[1] + ". The console says what it made of it — "
-                    + "usually a field this Minecraft version does not have, or a line break inside one of "
-                    + "the strings.");
+            Reply.to(sender, Messages.get("commands.interface.game-would-not-open-the-console-says",
+                    "name", args[1]));
         }
         return true;
     }
 
     private boolean hud(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp hud <id|clear> [player]");
+            Reply.to(sender, Messages.get("commands.interface.rp-hud-id-clear-player"));
             return true;
         }
         Player target = Targets.of(sender, args.length > 2 ? args[2] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp hud <id|clear> <player>");
+            Reply.to(sender, Messages.get("commands.interface.name-a-player-rp-hud"));
             return true;
         }
         if (!Targets.permitted(sender, "hud", target)) {
-            Targets.refuse(sender, "hud", "show or clear a HUD on");
+            Targets.refuse(sender, "hud", Messages.get("commands.interface.show-or-clear-a-hud"));
             return true;
         }
         if (args[1].equalsIgnoreCase("clear")) {
@@ -929,7 +961,7 @@ public final class InterfaceCommands implements Area {
             // whatever the player is WEARING on the action bar.
             runtime.hideAll(target);
             overlays.clear(target);
-            Reply.to(sender, "Cleared.");
+            Reply.to(sender, Messages.get("commands.interface.cleared"));
             return true;
         }
         // Shown rather than sent. The action bar fades after about three
@@ -943,7 +975,7 @@ public final class InterfaceCommands implements Area {
         boolean drawn = ContentId.parse(args[1]).map(id -> runtime.show(target, id))
                 .orElse(Boolean.FALSE);
         if (!drawn) {
-            Reply.to(sender, "No HUD called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.interface.no-hud-called", "name", args[1]));
         }
         return true;
     }

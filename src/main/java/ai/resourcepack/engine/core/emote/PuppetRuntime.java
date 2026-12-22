@@ -6,6 +6,7 @@ import ai.resourcepack.engine.api.Puppet;
 import ai.resourcepack.engine.api.PuppetAnimation;
 import ai.resourcepack.engine.api.PuppetOptions;
 import ai.resourcepack.engine.api.Puppets;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.animation.RigMath;
 import ai.resourcepack.engine.core.model.DisplayGlide;
@@ -190,7 +191,7 @@ public final class PuppetRuntime implements Puppets, Listener {
                 try {
                     b.pose(POSE_TICKS);
                 } catch (RuntimeException e) {
-                    plugin.getLogger().warning("A puppet failed to pose and was removed: " + e);
+                    plugin.getLogger().warning(Messages.get("console.emotes.puppet-failed-to-pose-and", "error", e));
                     b.remove();
                 }
             });

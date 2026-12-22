@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Feature;
 import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.api.RecipeInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.version.Compatibility;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -163,9 +164,7 @@ public final class Recipes {
             }
         }
         if (unbrewed > 0) {
-            problems.add(unbrewed + (unbrewed == 1 ? " brewing recipe was" : " brewing recipes were")
-                    + " not registered: brewing recipes need Paper, which adds them to the game's own "
-                    + "brewing table. Bukkit has no brewing recipe, and this server is not Paper.");
+            problems.add(Messages.get("console.recipes.brewing-recipe-was-not-registered", "count", unbrewed));
         }
         anvilCount = anvil.size();
         stations.replace(smithing, anvil);
@@ -184,8 +183,8 @@ public final class Recipes {
                     Bukkit.addRecipe(entry.getValue());
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
-                plugin.getLogger().warning("Could not put back the recipe " + entry.getKey()
-                        + " that a content pack replaced (" + e.getMessage() + "). A restart restores it.");
+                plugin.getLogger().warning(Messages.get("console.recipes.could-not-put-back-the",
+                        "key", entry.getKey(), "error", e.getMessage()));
             }
         }
         replaced.clear();
@@ -219,15 +218,14 @@ public final class Recipes {
                 continue;
             }
             if (key.getNamespace().equals(plugin.getName().toLowerCase(Locale.ROOT))) {
-                problems.add(info.id() + ": replaces " + written + ", which is one of this engine's own "
-                        + "recipes. Edit or delete that recipe instead.");
+                problems.add(Messages.get("console.recipes.replaces-which-is-one-of",
+                        "id", info.id(), "value", written));
                 continue;
             }
             Recipe original = Bukkit.getRecipe(key);
             if (original == null) {
-                problems.add(info.id() + ": replaces " + written + ", and this server has no recipe by that "
-                        + "id. Vanilla recipe ids are what /recipe give lists, like minecraft:stick or "
-                        + "minecraft:iron_ingot_from_smelting_raw_iron, and some differ between versions.");
+                problems.add(Messages.get("console.recipes.replaces-and-this-server-has",
+                        "id", info.id(), "value", written));
                 continue;
             }
             Bukkit.removeRecipe(key);
@@ -246,8 +244,8 @@ public final class Recipes {
     private Optional<RecipeItem> resolve(RecipeInfo info, String written, String role, List<String> problems) {
         Optional<RecipeItem> item = RecipeItem.resolve(written, items);
         if (item.isEmpty()) {
-            problems.add(info.id() + ": its " + role + ", " + written + ", is not an item any pack defines, "
-                    + "a vanilla material, or a potion like potion/awkward.");
+            problems.add(Messages.get("console.recipes.its-is-not-an-item",
+                    "id", info.id(), "role", role, "value", written));
         }
         return item;
     }
@@ -362,8 +360,8 @@ public final class Recipes {
 
         if (info.type() == RecipeInfo.Type.SMITHING_TRIM) {
             if (!templates) {
-                problems.add(info.id() + ": trim recipes need Minecraft "
-                        + Feature.SMITHING_TEMPLATES.since() + ", where armour trims arrived.");
+                problems.add(Messages.get("console.recipes.trim-recipes-need-minecraft-where",
+                        "id", info.id(), "since", Feature.SMITHING_TEMPLATES.since()));
                 return Optional.empty();
             }
             Optional<Recipe> trim = trim(info, key, template.get(), base.get(), addition.get(), problems);
@@ -418,21 +416,22 @@ public final class Recipes {
         }
         String patternKey = info.pattern().orElseGet(() -> patternOf(template.material()));
         if (patternKey == null) {
-            problems.add(info.id() + ": a trim recipe on this version needs a pattern (like "
-                    + "minecraft:silence), because its template is not a vanilla trim template.");
+            problems.add(Messages.get("console.recipes.trim-recipe-on-this-version", "id", info.id()));
             return Optional.empty();
         }
         NamespacedKey patternId = NamespacedKey.fromString(patternKey.toLowerCase(Locale.ROOT));
         TrimPattern pattern = patternId == null ? null : Registry.TRIM_PATTERN.get(patternId);
         if (pattern == null) {
-            problems.add(info.id() + ": pattern " + patternKey + " is not a trim pattern this server has.");
+            problems.add(Messages.get("console.recipes.pattern-is-not-a-trim",
+                    "id", info.id(), "pattern-key", patternKey));
             return Optional.empty();
         }
         try {
             return Optional.of(withPattern.newInstance(key, template.loose(), base.loose(), addition.loose(),
                     pattern));
         } catch (ReflectiveOperationException e) {
-            problems.add(info.id() + ": the server refused the trim recipe (" + e.getMessage() + ").");
+            problems.add(Messages.get("console.recipes.server-refused-the-trim-recipe",
+                    "id", info.id(), "error", e.getMessage()));
             return Optional.empty();
         }
     }
@@ -491,7 +490,8 @@ public final class Recipes {
             brewing.add(key);
         } catch (ReflectiveOperationException e) {
             Throwable cause = e.getCause() == null ? e : e.getCause();
-            problems.add(info.id() + ": the server refused the brewing recipe (" + cause.getMessage() + ").");
+            problems.add(Messages.get("console.recipes.server-refused-the-brewing-recipe",
+                    "id", info.id(), "error", cause.getMessage()));
         }
         return true;
     }

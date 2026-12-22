@@ -3,8 +3,10 @@ package ai.resourcepack.engine.core.model;
 import ai.resourcepack.dialogruntime.ItemBytes;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -356,8 +358,7 @@ public abstract class PieceMachines<S, L extends PieceMachines.Live<S>> implemen
     boolean open(Player player, Anchor anchor, S spec, ContentId piece, String title) {
         L one = wake(anchor, spec, piece, title);
         if (one == null) {
-            player.sendMessage(ChatColor.RED + "What is in this could not be read, so it was not opened. "
-                    + "Nothing in it has been touched.");
+            Chat.send(player, Messages.get("players.models.contents-not-readable"));
             return false;
         }
         if (player.openInventory(one.inventory) == null) {
@@ -431,7 +432,8 @@ public abstract class PieceMachines<S, L extends PieceMachines.Live<S>> implemen
         } catch (IOException e) {
             // Opened empty, this would be saved back empty. Refused instead,
             // and the bytes stay where they are.
-            plugin.getLogger().severe("Did not open " + anchor.id() + ": its contents are " + e.getMessage());
+            plugin.getLogger().severe(Messages.get("console.models.did-not-open-its-contents",
+                    "id", anchor.id(), "error", e.getMessage()));
             return null;
         }
     }
@@ -476,8 +478,8 @@ public abstract class PieceMachines<S, L extends PieceMachines.Live<S>> implemen
                 data.set(slotsKey(one.anchor), PersistentDataType.BYTE_ARRAY, ItemBytes.write(slots));
             } catch (IOException | RuntimeException e) {
                 // Loud, because the alternative is silence about somebody's items.
-                plugin.getLogger().severe("Could not save " + one.anchor.id() + ": " + e.getMessage()
-                        + ". The last saved contents are kept.");
+                plugin.getLogger().severe(Messages.get("console.models.could-not-save-the-last",
+                        "id", one.anchor.id(), "error", e.getMessage()));
             }
         }
         int[] state = state(one);
@@ -545,7 +547,8 @@ public abstract class PieceMachines<S, L extends PieceMachines.Live<S>> implemen
             slots = readSlots(anchor);
             if (slots == null) {
                 // Unreadable, and what carried it is about to go.
-                plugin.getLogger().severe("Something was broken whose contents could not be read: " + anchor.id());
+                plugin.getLogger().severe(Messages.get("console.models.something-was-broken-whose-contents",
+                        "id", anchor.id()));
                 slots = new ItemStack[0];
             }
         }

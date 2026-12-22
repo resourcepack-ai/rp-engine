@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.command;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.VfxInfo;
 import ai.resourcepack.engine.api.VfxOptions;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.model.Durations;
 import ai.resourcepack.engine.core.vfx.VfxCatalogue;
 import ai.resourcepack.engine.core.vfx.VfxData;
@@ -63,11 +64,11 @@ public final class VfxCommands implements Area {
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("vfx", "each VFX this server can play"),
-                Help.of("vfx", "presets", "the ready-made ones"),
-                Help.of("cast", "<name> [player] [options]", "play a VFX where a player stands"),
-                Help.of("cast", "<name> at <x> <y> <z> [world] [options]", "play a VFX at a place, cast by nobody"),
-                Help.of("cast", "stop [player|tag:<name>]", "end VFX playing"));
+                Help.of("vfx", Messages.get("help.vfx.each-vfx-this-server-can")),
+                Help.of("vfx", "presets", Messages.get("help.vfx.ready-made-ones")),
+                Help.of("cast", "<name> [player] [options]", Messages.get("help.vfx.play-a-vfx-where-a")),
+                Help.of("cast", "<name> at <x> <y> <z> [world] [options]", Messages.get("help.vfx.play-a-vfx-at-a")),
+                Help.of("cast", "stop [player|tag:<name>]", Messages.get("help.vfx.end-vfx-playing")));
     }
 
     @Override
@@ -89,11 +90,10 @@ public final class VfxCommands implements Area {
     private boolean list(CommandSender sender) {
         List<ContentId> ids = catalogue.ids();
         if (ids.isEmpty()) {
-            Reply.to(sender, "No VFX. Make one in Studio, or write one in a content folder's vfx/ "
-                    + "(/rp vfx presets lists the ready-made ones).");
+            Reply.to(sender, Messages.get("commands.vfx.no-vfx-make-one-in"));
             return true;
         }
-        Reply.heading(sender, "VFX", Reply.plural(ids.size(), "effect") + ", play one with /rp cast <name>");
+        Reply.heading(sender, "VFX", Messages.get("commands.vfx.effect-play-one-with-rp", "count", ids.size()));
         for (ContentId id : ids) {
             Optional<VfxInfo> info = catalogue.info(id);
             if (info.isEmpty()) {
@@ -101,18 +101,20 @@ public final class VfxCommands implements Area {
             }
             VfxInfo effect = info.get();
             String from = effect.source() == VfxInfo.Source.STUDIO ? "Studio"
-                    : effect.preset().map(p -> "preset " + p).orElse("own recipe");
+                    : effect.preset().map(p -> Messages.get("commands.vfx.preset",
+                            "preset", p)).orElse(Messages.get("commands.vfx.own-recipe"));
             Reply.row(sender, id.toString(), effect.name() + " · " + seconds(effect.durationTicks()) + " · " + from);
         }
         if (!runtime.supported()) {
-            Reply.note(sender, "This server is older than 1.21.4, so none of them can play here.");
+            Reply.note(sender, Messages.get("commands.vfx.this-server-is-older-than"));
         }
         return true;
     }
 
     private boolean presets(CommandSender sender) {
         List<VfxData.Preset> all = VfxData.get().presets();
-        Reply.heading(sender, "Presets", Reply.plural(all.size(), "preset") + ", use one with preset: <key> in vfx/");
+        Reply.heading(sender, Messages.get("commands.vfx.presets"),
+                Messages.get("commands.vfx.preset-use-one-with-preset", "count", all.size()));
         for (VfxData.Preset preset : all) {
             Reply.row(sender, preset.key(), preset.name() + " · " + preset.blurb());
         }
@@ -121,21 +123,19 @@ public final class VfxCommands implements Area {
 
     private boolean cast(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp cast <name> [player] [options], /rp cast <name> at <x> <y> <z> [world] [options], "
-                    + "or /rp cast stop [player|tag:<name>]. /rp vfx lists them.");
+            Reply.to(sender, Messages.get("commands.vfx.rp-cast-name-player-options"));
             return true;
         }
         if (STOP.equalsIgnoreCase(args[1])) {
             return stop(sender, args);
         }
         if (!runtime.supported()) {
-            Reply.to(sender, "VFX need Minecraft 1.21.4 or newer: a sprite picks its picture through an item model "
-                    + "definition, which older servers cannot send.");
+            Reply.to(sender, Messages.get("commands.vfx.vfx-need-minecraft-1-21"));
             return true;
         }
         Optional<VfxEntry> entry = catalogue.find(args[1]);
         if (entry.isEmpty()) {
-            Reply.to(sender, "No VFX called " + args[1] + ". /rp vfx lists them.");
+            Reply.to(sender, Messages.get("commands.vfx.no-vfx-called-rp-vfx", "name", args[1]));
             return true;
         }
         if (args.length > 2 && AT.equalsIgnoreCase(args[2])) {
@@ -149,17 +149,19 @@ public final class VfxCommands implements Area {
         }
         Player target = Targets.of(sender, named);
         if (target == null) {
-            Reply.to(sender, named != null ? "No player called " + named + " is online." : "/rp cast <name> <player>, from the console.");
+            Reply.to(sender, named != null
+                    ? Messages.get("commands.vfx.no-player-called-is-online", "name", named)
+                    : Messages.get("commands.vfx.rp-cast-name-player-from"));
             return true;
         }
         if (!Targets.permitted(sender, "cast", target)) {
-            Targets.refuse(sender, "cast", "cast a VFX on");
+            Targets.refuse(sender, "cast", Messages.get("commands.vfx.cast-a-vfx-on"));
             return true;
         }
         VfxOptions.Builder options = VfxOptions.builder();
         String problem = parseOptions(args, at, options, target);
         if (problem != null) {
-            Reply.to(sender, problem + " The options are on the VFX docs page.");
+            Reply.to(sender, Messages.get("commands.vfx.options-are-on-the-vfx", "error", problem));
             return true;
         }
         runtime.play(entry.get(), target.getLocation(), target, options.build());
@@ -176,11 +178,11 @@ public final class VfxCommands implements Area {
      */
     private boolean castAt(CommandSender sender, VfxEntry entry, String[] args) {
         if (!sender.hasPermission(AT_PERMISSION)) {
-            Reply.to(sender, "You need " + AT_PERMISSION + " to cast a VFX at a place.");
+            Reply.to(sender, Messages.get("commands.vfx.you-need-to-cast-a", "at-permission", AT_PERMISSION));
             return true;
         }
         if (args.length < 6) {
-            Reply.to(sender, "/rp cast <name> at <x> <y> <z> [world] [options]");
+            Reply.to(sender, Messages.get("commands.vfx.rp-cast-name-at-x"));
             return true;
         }
         Location here = placeOf(sender);
@@ -189,7 +191,7 @@ public final class VfxCommands implements Area {
         if (args.length > 6 && !looksLikeOption(args[6])) {
             world = Bukkit.getWorld(args[6]);
             if (world == null) {
-                Reply.to(sender, "No world called " + args[6] + ".");
+                Reply.to(sender, Messages.get("commands.vfx.no-world-called", "name", args[6]));
                 return true;
             }
             next = 7;
@@ -201,15 +203,14 @@ public final class VfxCommands implements Area {
         Double y = coordinate(args[4], base.getY());
         Double z = coordinate(args[5], base.getZ());
         if (x == null || y == null || z == null) {
-            Reply.to(sender, "The place is three numbers, each of them a number or ~ (~2 for two more): "
-                    + "/rp cast <name> at <x> <y> <z>.");
+            Reply.to(sender, Messages.get("commands.vfx.place-is-three-numbers-each"));
             return true;
         }
         Location place = new Location(world, x, y, z, here != null ? here.getYaw() : 0, 0);
         VfxOptions.Builder options = VfxOptions.builder();
         String problem = parseOptions(args, next, options, null, true);
         if (problem != null) {
-            Reply.to(sender, problem + " The options are on the VFX docs page.");
+            Reply.to(sender, Messages.get("commands.vfx.options-are-on-the-vfx", "error", problem));
             return true;
         }
         runtime.play(entry, place, null, options.build());
@@ -281,13 +282,13 @@ public final class VfxCommands implements Area {
                     } else if (value.toLowerCase(Locale.ROOT).endsWith("x")) {
                         Integer n = whole(value.substring(0, value.length() - 1));
                         if (n == null || n < 1) {
-                            return "loop:" + value + " should be a count, like loop:3x.";
+                            return Messages.get("commands.vfx.loop-should-be-a-count", "value", value);
                         }
                         out.loopTimes(n);
                     } else {
                         OptionalLong t = Durations.ticks(value);
                         if (t.isEmpty() || t.getAsLong() == 0) {
-                            return "loop:" + value + " should be a time (30s, 5m, 100t) or a count (3x).";
+                            return Messages.get("commands.vfx.loop-should-be-a-time", "value", value);
                         }
                         out.loopFor(t.getAsLong());
                     }
@@ -296,7 +297,7 @@ public final class VfxCommands implements Area {
                     String condition = String.join(" ", Arrays.copyOfRange(args, i, args.length));
                     condition = condition.substring(condition.indexOf(':') + 1).trim();
                     if (condition.isEmpty()) {
-                        return key + ": needs a condition, like " + key + ":{arena_state} == \"ended\".";
+                        return Messages.get("commands.vfx.needs-a-condition-like-arena", "key", key);
                     }
                     if (key.equals("until")) {
                         out.until(condition);
@@ -308,7 +309,7 @@ public final class VfxCommands implements Area {
                 case "check" -> {
                     OptionalLong t = Durations.ticks(value);
                     if (t.isEmpty() || t.getAsLong() == 0) {
-                        return "check:" + value + " should be a time, like check:10t.";
+                        return Messages.get("commands.vfx.check-should-be-a-time", "value", value);
                     }
                     out.checkEvery((int) Math.min(1200, t.getAsLong()));
                 }
@@ -318,13 +319,14 @@ public final class VfxCommands implements Area {
                     } else if (value.equalsIgnoreCase("cut")) {
                         out.end(VfxOptions.End.CUT);
                     } else {
-                        return "end: is finish or cut.";
+                        return Messages.get("commands.vfx.end-is-finish-or-cut");
                     }
                 }
                 case "speed", "scale", "turn", "volume" -> {
                     Double n = number(value);
                     if (n == null) {
-                        return key + ":" + value + " should be a number.";
+                        return Messages.get("commands.vfx.should-be-a-number",
+                                "key", key, "value", value);
                     }
                     switch (key) {
                         case "speed" -> out.speed(n);
@@ -339,49 +341,49 @@ public final class VfxCommands implements Area {
                     Double u = parts.length == 3 ? number(parts[1]) : null;
                     Double a = parts.length == 3 ? number(parts[2]) : null;
                     if (l == null || u == null || a == null) {
-                        return "offset: is three numbers, left,up,ahead: offset:0,1,2.";
+                        return Messages.get("commands.vfx.offset-is-three-numbers-left");
                     }
                     out.offset(l, u, a);
                 }
                 case "delay" -> {
                     OptionalLong t = Durations.ticks(value);
                     if (t.isEmpty()) {
-                        return "delay:" + value + " should be a time, like delay:2s.";
+                        return Messages.get("commands.vfx.delay-should-be-a-time", "value", value);
                     }
                     out.delay((int) Math.min(6000, t.getAsLong()));
                 }
                 case "seed" -> {
                     Integer n = whole(value);
                     if (n == null) {
-                        return "seed:" + value + " should be a whole number.";
+                        return Messages.get("commands.vfx.seed-should-be-a-whole", "value", value);
                     }
                     out.seed(n);
                 }
                 case "only" -> {
                     if (atPlace) {
-                        return "only:caster needs a player to cast it on; a cast at a place has none.";
+                        return Messages.get("commands.vfx.only-caster-needs-a-player");
                     }
                     if (!value.equalsIgnoreCase("caster")) {
-                        return "only: is only:caster, for the player it is cast on alone.";
+                        return Messages.get("commands.vfx.only-is-only-caster-for");
                     }
                     out.viewers(VfxOptions.Viewers.CASTER);
                 }
                 case "tag" -> {
                     if (value.isBlank()) {
-                        return "tag: needs a name, like tag:aura.";
+                        return Messages.get("commands.vfx.tag-needs-a-name-like");
                     }
                     out.tag(value);
                 }
                 case "follow" -> {
                     if (atPlace) {
-                        return "follow needs a player to cast it on; a cast at a place has none.";
+                        return Messages.get("commands.vfx.follow-needs-a-player-to");
                     }
                     out.follow(target);
                 }
                 case "vary" -> out.vary(true);
                 case "quiet" -> out.sounds(false);
                 default -> {
-                    return "\"" + word + "\" is not an option.";
+                    return Messages.get("commands.vfx.not-an-option", "word", word);
                 }
             }
         }
@@ -408,21 +410,27 @@ public final class VfxCommands implements Area {
     private boolean stop(CommandSender sender, String[] args) {
         if (args.length < 3 || args[2].equalsIgnoreCase("all")) {
             int stopped = runtime.stopAll();
-            Reply.to(sender, stopped == 0 ? "No VFX playing." : "Stopped " + Reply.plural(stopped, "VFX") + ".");
+            Reply.to(sender, stopped == 0
+                    ? Messages.get("commands.vfx.no-vfx-playing")
+                    : Messages.get("commands.vfx.stopped-vfx", "count", stopped));
             return true;
         }
         if (args[2].toLowerCase(Locale.ROOT).startsWith("tag:")) {
             int n = runtime.stop(args[2].substring(4));
-            Reply.to(sender, n == 0 ? "No VFX playing with that tag." : "Ending " + Reply.plural(n, "VFX") + ".");
+            Reply.to(sender, n == 0
+                    ? Messages.get("commands.vfx.no-vfx-playing-with-that")
+                    : Messages.get("commands.vfx.ending-vfx", "count", n));
             return true;
         }
         Player target = Targets.of(sender, args[2]);
         if (target == null) {
-            Reply.to(sender, "No player called " + args[2] + " is online.");
+            Reply.to(sender, Messages.get("commands.vfx.no-player-called-is-online-2", "player", args[2]));
             return true;
         }
         int n = runtime.stop(target);
-        Reply.to(sender, n == 0 ? "No VFX playing on " + target.getName() + "." : "Ending " + Reply.plural(n, "VFX") + ".");
+        Reply.to(sender, n == 0
+                ? Messages.get("commands.vfx.no-vfx-playing-on", "player", target.getName())
+                : Messages.get("commands.vfx.ending-vfx", "count", n));
         return true;
     }
 

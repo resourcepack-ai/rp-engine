@@ -6,6 +6,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.McVersion;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -341,7 +343,8 @@ final class CraftEngine {
                 Map<String, Object> body = map(top.getValue());
                 if (section == null) {
                     if (!top.getKey().startsWith("$$")) {
-                        pack.otherSections.computeIfAbsent("unknown section " + top.getKey(), k -> new TreeSet<>())
+                        pack.otherSections.computeIfAbsent(Messages.get("console.imports.craftengine.unknown-section",
+                                "key", top.getKey()), k -> new TreeSet<>())
                                 .add(origin);
                     }
                     continue;
@@ -424,7 +427,7 @@ final class CraftEngine {
                         Map<String, Object> body = map(expanded);
                         if (body == null) {
                             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                    "is not a map once its templates are applied, so it was skipped."));
+                                    Messages.get("console.imports.craftengine.not-a-map-once-its")));
                             continue;
                         }
                         if (body.containsKey("enable") && !truthy(body.get("enable"))) {
@@ -434,11 +437,11 @@ final class CraftEngine {
                         kept.add(entry);
                     } catch (CraftEngineTemplates.Failure failure) {
                         diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                failure.getMessage() + ", so it was skipped."
-                                        + (failure.getMessage().contains("template default:")
-                                        ? " CraftEngine's default: templates ship in its default_templates pack;"
-                                        + " copy that folder into the content folder beside this one."
-                                        : "")));
+                                failure.getMessage().contains("template default:")
+                                        ? Messages.get("console.imports.craftengine.so-it-was-skipped-craftengines",
+                                                "error", failure.getMessage())
+                                        : Messages.get("console.imports.craftengine.so-it-was-skipped",
+                                                "error", failure.getMessage())));
                     }
                 }
                 pack.entries.clear();
@@ -530,12 +533,12 @@ final class CraftEngine {
             for (Map.Entry<String, String> moved : firstSeen.entrySet()) {
                 String namespace = moved.getKey();
                 diagnostics.add(Diagnostic.warning(moved.getValue(),
-                        "Ids in " + namespace + " are loaded as " + pack.folder + ":..., because the folder is "
-                                + "the namespace in RP Engine. " + (ContentId.isValidNamespace(namespace)
+                        ContentId.isValidNamespace(namespace)
                                 && !namespace.equals("minecraft")
-                                ? "Rename the folder to " + namespace + " to keep ids like " + namespace
-                                + ":something working in commands and other plugins."
-                                : "Give ids in this pack the folder's namespace.")));
+                                ? Messages.get("console.imports.craftengine.ids-in-are-loaded-as",
+                                        "namespace", namespace, "folder", pack.folder)
+                                : Messages.get("console.imports.craftengine.ids-in-are-loaded-as-because",
+                                        "namespace", namespace, "folder", pack.folder)));
             }
         }
 
@@ -561,12 +564,14 @@ final class CraftEngine {
             }
             for (Map.Entry<String, Integer> section : counts.entrySet()) {
                 diagnostics.add(Diagnostic.warning(origins.get(section.getKey()),
-                        section.getValue() + " " + section.getKey() + " entr" + (section.getValue() == 1 ? "y" : "ies")
-                                + " skipped: " + why(section.getKey())));
+                        Messages.get("console.imports.craftengine.entry-skipped",
+                                "count", section.getValue(), "key", section.getKey(),
+                                "reason", why(section.getKey()))));
             }
             for (Map.Entry<String, Set<String>> section : pack.otherSections.entrySet()) {
                 diagnostics.add(Diagnostic.warning(section.getValue().iterator().next(),
-                        section.getKey() + " skipped: " + why(section.getKey())));
+                        Messages.get("console.imports.craftengine.skipped",
+                                "key", section.getKey(), "reason", why(section.getKey()))));
             }
             Set<String> foreign = new LinkedHashSet<>();
             for (String locale : pack.locales) {
@@ -574,29 +579,24 @@ final class CraftEngine {
             }
             if (!foreign.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(pack.folder,
-                        "Language entries for " + String.join(", ", foreign) + " were not kept: names and lore "
-                                + "come across in English, from the en_us entries, written into the item itself."));
+                        Messages.get("console.imports.craftengine.language-entries-for-were-not",
+                                "foreign", String.join(", ", foreign))));
             }
         }
 
         private static String why(String section) {
             switch (section) {
                 case "categories":
-                    return "categories are CraftEngine's item browser, which RP Engine does not have; "
-                            + "/rp give and tab completion list every item.";
+                    return Messages.get("console.imports.craftengine.categories-are-craftengines-item-browser");
                 case "jukebox_songs":
-                    return "a music disc is a whole game rather than an item property here; ItemUseEvent "
-                            + "is what to build one on.";
+                    return Messages.get("console.imports.craftengine.music-disc-is-a-whole");
                 case "loot":
                 case "loot_sources":
-                    return "standalone loot tables and changes to vanilla drops have no RP Engine equivalent.";
+                    return Messages.get("console.imports.craftengine.standalone-loot-tables-and-changes");
                 case "entities":
                     // Read from its EntityParser: an entry is keyed by an
                     // existing entity type and holds attributes and tags.
-                    return "a CraftEngine entity entry gives an existing mob type (vanilla, or another plugin's) "
-                            + "attribute values and tags for CraftEngine's damage rules. It has no model, name or "
-                            + "spawn, so there is no RP Engine entity in it; to put a model on mobs that exist, "
-                            + "bind one with /rp bind or Models.bind.";
+                    return Messages.get("console.imports.craftengine.craftengine-entity-entry-gives-an");
                 case "paintings":
                 case "advancements":
                 case "configured_features":
@@ -610,9 +610,9 @@ final class CraftEngine {
                 case "config_factory":
                 case "block_state_mappings":
                 case "skip_optimization":
-                    return "it has no RP Engine equivalent.";
+                    return Messages.get("console.imports.craftengine.it-has-no-rp-engine");
                 default:
-                    return "not a CraftEngine section RP Engine reads.";
+                    return Messages.get("console.imports.craftengine.not-a-craftengine-section-rp");
             }
         }
     }

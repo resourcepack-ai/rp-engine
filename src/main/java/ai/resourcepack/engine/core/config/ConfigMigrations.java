@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.config;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -39,7 +41,7 @@ import java.util.regex.Pattern;
  */
 public final class ConfigMigrations {
 
-    /** One step: what it does, in words for the console, and the edit. */
+    /** One step: the message that says what it does, for the console, and the edit. */
     public record Migration(int version, String summary, Edit edit) {
     }
 
@@ -50,37 +52,30 @@ public final class ConfigMigrations {
     }
 
     static final List<Migration> MIGRATIONS = List.of(
-            new Migration(1, "added host.mode, which chooses how players download packs", ConfigMigrations::hostMode),
-            new Migration(2, "added shaders.merge, which combines RP Engine's text shader with another plugin's,"
-                    + " and shaders.notify-players",
+            new Migration(1, "console.config.host-mode-added", ConfigMigrations::hostMode),
+            new Migration(2, "console.config.shaders-merge-added",
                     ConfigMigrations::shaderMerge),
-            new Migration(3, "added chat.text-effects, which lets players with a permission use <fx:name> in chat",
+            new Migration(3, "console.config.chat-text-effects-added",
                     ConfigMigrations::chatTextEffects),
-            new Migration(4, "added vfx.max-sprites, how many VFX sprites may be alive at once",
+            new Migration(4, "console.config.vfx-max-sprites-added",
                     ConfigMigrations::vfxMaxSprites),
-            new Migration(5, "added host.fallback-on-download-failure, which serves a player this server's own copy"
-                    + " when the pack host fails them",
+            new Migration(5, "console.config.host-fallback-on-download-failure-added",
                     ConfigMigrations::hostFallback),
-            new Migration(6, "added send:, which chooses when players are sent the packs (before-join, on-join,"
-                    + " on-reload, delay)",
+            new Migration(6, "console.config.send-added",
                     ConfigMigrations::send),
-            new Migration(7, "added pack.packsquash, which runs each pack through PackSquash for a smaller download",
+            new Migration(7, "console.config.pack-packsquash-added",
                     ConfigMigrations::packSquash),
-            new Migration(8, "added pack.merge, which builds other plugins' resource packs into RP Engine's",
+            new Migration(8, "console.config.pack-merge-added",
                     ConfigMigrations::packMerge),
-            new Migration(9, "added proxy.enabled, which hands players' packs to RPE Proxy on a Velocity proxy",
+            new Migration(9, "console.config.proxy-enabled-added",
                     ConfigMigrations::proxy),
-            new Migration(10, "added models.protection-check, which asks protection plugins before a model is"
-                    + " placed or broken",
+            new Migration(10, "console.config.models-protection-check-added",
                     ConfigMigrations::protectionCheck),
-            new Migration(11, "added bedrock-export, which writes the Bedrock pack and Geyser item mappings as"
-                    + " files for a Geyser on the proxy",
+            new Migration(11, "console.config.bedrock-export-added",
                     ConfigMigrations::bedrockExport),
-            new Migration(12, "added glyphs.first, which moves icons out of the characters Bedrock draws its own"
-                    + " buttons with",
+            new Migration(12, "console.config.glyphs-first-added",
                     ConfigMigrations::glyphs),
-            new Migration(13, "added pack.fast-fonts, which orders the default font so a pack with many icons"
-                    + " loads faster on clients",
+            new Migration(13, "console.config.pack-fast-fonts-added",
                     ConfigMigrations::fastFonts)
     );
 
@@ -114,10 +109,10 @@ public final class ConfigMigrations {
         Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
         Files.writeString(file, result.text(), StandardCharsets.UTF_8);
         for (Migration migration : result.applied()) {
-            say.accept("config.yml: " + migration.summary() + ".");
+            say.accept(Messages.get(migration.summary()));
         }
-        say.accept("config.yml updated from version " + result.from() + " to " + result.to()
-                + ". The old file is " + backup.getFileName() + ".");
+        say.accept(Messages.get("console.config.config-yml-updated-from-version",
+                "from", result.from(), "to", result.to(), "file", backup.getFileName()));
         return result.applied().size();
     }
 
@@ -159,7 +154,7 @@ public final class ConfigMigrations {
         } catch (InvalidConfigurationException e) {
             // Broken YAML is the owner's to fix, and Bukkit says so when it
             // loads it. Nothing here edits what it cannot read.
-            throw new IllegalArgumentException("config.yml is not valid YAML", e);
+            throw new IllegalArgumentException(Messages.get("console.config.config-yml-is-not-valid"), e);
         }
         return yaml;
     }

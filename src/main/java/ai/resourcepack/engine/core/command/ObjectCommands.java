@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.command;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Easing;
 import ai.resourcepack.engine.api.ShaderObjectInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.object.Driven;
 import ai.resourcepack.engine.core.object.ObjectRuntime;
 
@@ -40,23 +41,26 @@ public final class ObjectCommands implements Area {
 
     @Override
     public String title() {
-        return "3D objects";
+        return Messages.get("help.titles.3d-objects");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("objects", "list the 3D objects, their states and sequences"),
-                Help.of("object", "spawn <id> [size] [x y z]", "put one down"),
-                Help.of("object", "state <state>", "the nearest one enters a state"),
-                Help.of("object", "replay", "play its state again from the start"),
-                Help.of("object", "play <sequence>", "run a sequence its file wrote"),
-                Help.of("object", "stop", "stop its sequence and moves"),
-                Help.of("object", "move <x> <y> <z> [ticks] [ease]", "move it; ~ is where it is"),
-                Help.of("object", "turn <yaw> <pitch> <roll> [ticks] [ease]", "turn it; ~ adds"),
-                Help.of("object", "size <blocks> [ticks] [ease]", "make it bigger or smaller"),
-                Help.of("object", "seed <0-15>", "vary its look"),
-                Help.of("object", "remove [all]", "take it away"));
+                Help.of("objects", Messages.get("help.shader-objects.list-the-3d-objects-their")),
+                Help.of("object", "spawn <id> [size] [x y z]", Messages.get("help.shader-objects.put-one-down")),
+                Help.of("object", "state <state>", Messages.get("help.shader-objects.nearest-one-enters-a-state")),
+                Help.of("object", "replay", Messages.get("help.shader-objects.play-its-state-again-from")),
+                Help.of("object", "play <sequence>", Messages.get("help.shader-objects.run-a-sequence-its-file")),
+                Help.of("object", "stop", Messages.get("help.shader-objects.stop-its-sequence-and-moves")),
+                Help.of("object", "move <x> <y> <z> [ticks] [ease]",
+                        Messages.get("help.shader-objects.move-it-is-where-it")),
+                Help.of("object", "turn <yaw> <pitch> <roll> [ticks] [ease]",
+                        Messages.get("help.shader-objects.turn-it-adds")),
+                Help.of("object", "size <blocks> [ticks] [ease]",
+                        Messages.get("help.shader-objects.make-it-bigger-or-smaller")),
+                Help.of("object", "seed <0-15>", Messages.get("help.shader-objects.vary-its-look")),
+                Help.of("object", "remove [all]", Messages.get("help.shader-objects.take-it-away")));
     }
 
     @Override
@@ -75,21 +79,21 @@ public final class ObjectCommands implements Area {
             return list(sender);
         }
         if (!runtime.supported()) {
-            Reply.to(sender, "3D objects need Minecraft 1.21.4 or newer: an object is driven through its "
-                    + "item's custom_model_data colour.");
+            Reply.to(sender, Messages.get("commands.shader-objects.3d-objects-need-minecraft-1"));
             return true;
         }
         if (args.length < 2) {
-            Reply.to(sender, "/rp object <" + String.join("|", VERBS) + "> ...");
+            Reply.to(sender, Messages.get("commands.shader-objects.rp-object", "verbs", String.join("|", VERBS)));
             return true;
         }
         String verb = args[1].toLowerCase(Locale.ROOT);
         if (!VERBS.contains(verb)) {
-            Reply.to(sender, "No object verb " + args[1] + ". One of: " + String.join(", ", VERBS) + ".");
+            Reply.to(sender, Messages.get("commands.shader-objects.no-object-verb-one-of",
+                    "name", args[1], "verbs", String.join(", ", VERBS)));
             return true;
         }
         if (!sender.hasPermission("rpengine.object." + verb)) {
-            Reply.error(sender, "You need rpengine.object." + verb + " for that.");
+            Reply.error(sender, Messages.get("commands.shader-objects.you-need-rpengine-object-for", "verb", verb));
             return true;
         }
         if ("spawn".equals(verb)) {
@@ -100,19 +104,19 @@ public final class ObjectCommands implements Area {
         // coordinates.
         Location here = placeOf(sender);
         if (here == null) {
-            Reply.to(sender, "From the console, only spawn works, with coordinates: "
-                    + "/rp object spawn <id> <size> <x> <y> <z> [world]. A command block works for every verb.");
+            Reply.to(sender, Messages.get("commands.shader-objects.from-the-console-only-spawn"));
             return true;
         }
         if ("remove".equals(verb) && args.length >= 3 && "all".equalsIgnoreCase(args[2])) {
             List<Driven> all = runtime.near(here, REACH);
             all.forEach(Driven::remove);
-            Reply.to(sender, "Removed " + Reply.plural(all.size(), "object") + ".");
+            Reply.to(sender, Messages.get("commands.shader-objects.removed-object", "count", all.size()));
             return true;
         }
         List<Driven> found = runtime.near(here, REACH);
         if (found.isEmpty()) {
-            Reply.to(sender, "No 3D object within " + (int) REACH + " blocks of you.");
+            Reply.to(sender, Messages.get("commands.shader-objects.no-3d-object-within-blocks",
+                    "distance", (int) REACH));
             return true;
         }
         // The nearest one that HAS the state or sequence named, so a scene
@@ -132,30 +136,35 @@ public final class ObjectCommands implements Area {
         switch (verb) {
             case "state":
                 if (args.length < 3) {
-                    Reply.to(sender, "Its states: " + String.join(", ", object.info().stateNames()) + ".");
+                    Reply.to(sender, Messages.get("commands.shader-objects.its-states",
+                            "states", String.join(", ", object.info().stateNames())));
                 } else if (object.state(args[2])) {
-                    Reply.to(sender, object.id() + " is " + object.state() + ".");
+                    Reply.to(sender, Messages.get("commands.shader-objects.is",
+                            "id", object.id(), "state", object.state()));
                 } else {
-                    Reply.to(sender, object.id() + " has no state " + args[2] + ". It has: "
-                            + String.join(", ", object.info().stateNames()) + ".");
+                    Reply.to(sender, Messages.get("commands.shader-objects.has-no-state-it-has",
+                            "id", object.id(), "name", args[2],
+                            "states", String.join(", ", object.info().stateNames())));
                 }
                 return true;
             case "replay":
                 object.replay();
-                Reply.to(sender, "Playing " + object.state() + " again.");
+                Reply.to(sender, Messages.get("commands.shader-objects.playing-again", "state", object.state()));
                 return true;
             case "play":
                 if (args.length >= 3 && object.play(args[2])) {
-                    Reply.to(sender, "Playing " + args[2] + ".");
+                    Reply.to(sender, Messages.get("commands.shader-objects.playing", "name", args[2]));
                 } else {
                     Reply.to(sender, object.info().sequences().isEmpty()
-                            ? object.id() + " has no sequences. Write some in content/objects/ - see FORMAT.md."
-                            : "Its sequences: " + String.join(", ", object.info().sequences()) + ".");
+                            ? Messages.get("commands.shader-objects.has-no-sequences-write-some",
+                                    "id", object.id())
+                            : Messages.get("commands.shader-objects.its-sequences",
+                                    "sequences", String.join(", ", object.info().sequences())));
                 }
                 return true;
             case "stop":
                 object.stop();
-                Reply.to(sender, "Stopped.");
+                Reply.to(sender, Messages.get("commands.shader-objects.stopped"));
                 return true;
             case "move":
                 return move(sender, object, args);
@@ -165,11 +174,11 @@ public final class ObjectCommands implements Area {
                 return size(sender, object, args);
             case "seed":
                 object.seed(args.length >= 3 ? (int) number(args[2], object.seed()) : (object.seed() + 1) % 16);
-                Reply.to(sender, "Seed " + object.seed() + ".");
+                Reply.to(sender, Messages.get("commands.shader-objects.seed", "seed", object.seed()));
                 return true;
             default:
                 object.remove();
-                Reply.to(sender, "Removed " + object.id() + ".");
+                Reply.to(sender, Messages.get("commands.shader-objects.removed", "id", object.id()));
                 return true;
         }
     }
@@ -215,29 +224,32 @@ public final class ObjectCommands implements Area {
     private boolean list(CommandSender sender) {
         List<ShaderObjectInfo> all = new ArrayList<>(runtime.catalogue().all().values());
         if (all.isEmpty()) {
-            Reply.to(sender, "No 3D objects. Push a pack with one from Studio, or write one in content/objects/.");
+            Reply.to(sender, Messages.get("commands.shader-objects.no-3d-objects-push-a"));
             return true;
         }
-        Reply.to(sender, Reply.plural(all.size(), "3D object") + ":");
+        Reply.to(sender, Messages.get("commands.shader-objects.3d-object", "count", all.size()));
         for (ShaderObjectInfo info : all) {
-            Reply.to(sender, "  " + info.id() + " - " + info.size() + " blocks"
-                    + (info.states().isEmpty() ? "" : ", states " + String.join(", ", info.stateNames()))
-                    + (info.sequences().isEmpty() ? "" : ", sequences " + String.join(", ", info.sequences())));
+            Reply.to(sender, Messages.get("commands.shader-objects.blocks",
+                    "id", info.id(), "count", info.size(),
+                    "states", (info.states().isEmpty() ? "" : Messages.get("commands.shader-objects.states",
+                            "states", String.join(", ", info.stateNames()))),
+                    "sequences", (info.sequences().isEmpty() ? "" : Messages.get("commands.shader-objects.sequences",
+                            "sequences", String.join(", ", info.sequences())))));
         }
         if (!runtime.supported()) {
-            Reply.to(sender, "This server cannot place them: 3D objects need 1.21.4 or newer.");
+            Reply.to(sender, Messages.get("commands.shader-objects.this-server-cannot-place-them"));
         }
         return true;
     }
 
     private boolean spawn(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            Reply.to(sender, "/rp object spawn <id> [size] [x y z] [world]");
+            Reply.to(sender, Messages.get("commands.shader-objects.rp-object-spawn-id-size"));
             return true;
         }
         Optional<ShaderObjectInfo> info = runtime.catalogue().find(args[2]);
         if (info.isEmpty()) {
-            Reply.to(sender, "No 3D object called " + args[2] + ". /rp objects lists them.");
+            Reply.to(sender, Messages.get("commands.shader-objects.no-3d-object-called-rp", "name", args[2]));
             return true;
         }
         double size = args.length >= 4 ? number(args[3], info.get().size()) : info.get().size();
@@ -248,7 +260,7 @@ public final class ObjectCommands implements Area {
             org.bukkit.World world = args.length >= 8 ? org.bukkit.Bukkit.getWorld(args[7])
                     : here != null ? here.getWorld() : org.bukkit.Bukkit.getWorlds().get(0);
             if (world == null) {
-                Reply.to(sender, "No world called " + args[7] + ".");
+                Reply.to(sender, Messages.get("commands.shader-objects.no-world-called", "name", args[7]));
                 return true;
             }
             Location base = here != null ? here : world.getSpawnLocation();
@@ -266,14 +278,16 @@ public final class ObjectCommands implements Area {
         } else if (here != null) {
             at = here.clone().add(0, size / 2 + 1, 0);
         } else {
-            Reply.to(sender, "From the console: /rp object spawn <id> <size> <x> <y> <z> [world]");
+            Reply.to(sender, Messages.get("commands.shader-objects.from-the-console-rp-object"));
             return true;
         }
         Optional<Driven> spawned = runtime.spawn(at, info.get(), size);
         Reply.to(sender, spawned.isPresent()
-                ? "Put down " + info.get().id() + "."
-                + (info.get().states().isEmpty() ? "" : " States: " + String.join(", ", info.get().stateNames()) + ".")
-                : "Could not put one down here.");
+                ? info.get().states().isEmpty()
+                ? Messages.get("commands.shader-objects.put-down", "id", info.get().id())
+                : Messages.get("commands.shader-objects.put-down-states",
+                        "id", info.get().id(), "states", String.join(", ", info.get().stateNames()))
+                : Messages.get("commands.shader-objects.could-not-put-one-down"));
         return true;
     }
 
@@ -294,7 +308,7 @@ public final class ObjectCommands implements Area {
 
     private boolean move(CommandSender sender, Driven object, String[] args) {
         if (args.length < 5) {
-            Reply.to(sender, "/rp object move <x> <y> <z> [ticks] [ease]");
+            Reply.to(sender, Messages.get("commands.shader-objects.rp-object-move-x-y"));
             return true;
         }
         Location from = object.location();
@@ -306,7 +320,7 @@ public final class ObjectCommands implements Area {
 
     private boolean turn(CommandSender sender, Driven object, String[] args) {
         if (args.length < 5) {
-            Reply.to(sender, "/rp object turn <yaw> <pitch> <roll> [ticks] [ease]");
+            Reply.to(sender, Messages.get("commands.shader-objects.rp-object-turn-yaw-pitch"));
             return true;
         }
         float[] now = object.rotation();
@@ -317,7 +331,7 @@ public final class ObjectCommands implements Area {
 
     private boolean size(CommandSender sender, Driven object, String[] args) {
         if (args.length < 3) {
-            Reply.to(sender, "/rp object size <blocks> [ticks] [ease]");
+            Reply.to(sender, Messages.get("commands.shader-objects.rp-object-size-blocks-ticks"));
             return true;
         }
         object.resize(coordinate(args[2], object.size()), ticks(args, 3), ease(args, 4));

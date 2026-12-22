@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -120,17 +122,15 @@ final class NexoOraxenGlyph {
                 Map<String, Object> shared = chat(glyph, icon, id, origin, diagnostics);
                 if (shared.remove("aliases") != null) {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "placeholders skipped: a multi-bitmap glyph becomes " + cells
-                                    + " icons, and a placeholder cannot type all of them. Add aliases to the one "
-                                    + "it meant, or point a reference glyph at that cell."));
+                            Messages.get("console.imports.nexo-oraxen.placeholders-skipped-a-multi-bitmap",
+                                    "cells", cells)));
                 }
                 for (int cell = 1; cell <= cells; cell++) {
                     out.put(id + "_" + cell, withGrid(shared, rows, columns, cell));
                 }
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "is a " + rows + " by " + columns + " multi-bitmap glyph, so it became " + cells
-                                + " icons, " + id + "_1 to " + id + "_" + cells
-                                + ", numbered left to right and then down as Nexo numbers them."));
+                        Messages.get("console.imports.nexo-oraxen.by-multi-bitmap-glyph-so",
+                                "rows", rows, "columns", columns, "cells", cells, "id", id)));
                 continue;
             }
             out.put(id, chat(glyph, icon, id, origin, diagnostics));
@@ -164,8 +164,7 @@ final class NexoOraxenGlyph {
         if (!animation.isEmpty()) icon.put("animation", animation);
         if (glyph.raw("offset") != null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "offset skipped: the GIF is drawn as its own frames at its own size here, so there is "
-                            + "nothing to offset. Use ascent to move it up or down."));
+                    Messages.get("console.imports.nexo-oraxen.offset-skipped-the-gif-is")));
         }
         return Optional.of(icon);
     }
@@ -183,7 +182,8 @@ final class NexoOraxenGlyph {
         String texture = sheet == null ? null : sheet.string("texture").orElse(null);
         if (texture == null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "references " + target + ", which is not a glyph with a texture in this file, so it was skipped."));
+                    Messages.get("console.imports.nexo-oraxen.references-which-is-not-a",
+                            "target", target)));
             return Optional.empty();
         }
         String file = localPath(texture, namespace, art, ".png", id, origin, diagnostics);
@@ -193,8 +193,8 @@ final class NexoOraxenGlyph {
         int index = glyph.integer("index").orElse(1);
         if (index < 1 || index > rows * columns) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "index: " + index + " is not one of the " + rows * columns + " cells of " + target
-                            + ", which are numbered from 1, so it was skipped."));
+                    Messages.get("console.imports.nexo-oraxen.index-is-not-one-of",
+                            "index", index, "cells", rows * columns, "target", target)));
             return Optional.empty();
         }
         Map<String, Object> icon = new LinkedHashMap<>();
@@ -243,8 +243,8 @@ final class NexoOraxenGlyph {
                 .ifPresent(font -> skipped.add("font"));
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    String.join(", ", skipped) + " skipped: an RP Engine icon goes in the default font, is typed as :"
-                            + id + ": (or an alias) with chat.icons on, and is given its character by id."));
+                    Messages.get("console.imports.nexo-oraxen.skipped-an-rp-engine-icon",
+                            "skipped", String.join(", ", skipped), "id", id)));
         }
         return out;
     }
@@ -270,8 +270,8 @@ final class NexoOraxenGlyph {
             return value;
         }
         diagnostics.add(Diagnostic.warning(origin, id,
-                "Glyph texture " + texture + " is outside this pack's namespace and not in this folder, so it was "
-                        + "skipped. Copy that namespace's files to resourcepack/assets/" + declared + "/ to bring it across."));
+                Messages.get("console.imports.nexo-oraxen.glyph-texture-is-outside-this",
+                        "texture", texture, "value", declared)));
         return null;
     }
 }

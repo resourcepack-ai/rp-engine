@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -86,7 +88,8 @@ final class ItemsAdderEvents {
                 case "placed_block":
                 case "placed_furniture":
                     if (!stands) {
-                        notes.add(event + " is on an item that is neither a block nor furniture, so it never fires");
+                        notes.add(Messages.get("console.imports.itemsadder.on-an-item-that-is",
+                                "event", event));
                         break;
                     }
                     for (String sub : body.keys()) {
@@ -121,12 +124,13 @@ final class ItemsAdderEvents {
 
         if (!noTrigger.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the events " + String.join(", ", noTrigger) + " have no RP Engine trigger and were skipped."));
+                    Messages.get("console.imports.itemsadder.events-have-no-rp-engine",
+                            "no-trigger", String.join(", ", noTrigger))));
         }
         if (!noStep.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the actions " + String.join(", ", noStep) + " have no RP Engine step and were skipped; "
-                            + "the rest of each event still runs."));
+                    Messages.get("console.imports.itemsadder.actions-have-no-rp-engine",
+                            "no-step", String.join(", ", noStep))));
         }
         for (String note : notes) {
             diagnostics.add(Diagnostic.warning(origin, id, note + "."));
@@ -196,13 +200,13 @@ final class ItemsAdderEvents {
         for (String action : actions.keys()) {
             DefinitionNode settings = actions.node(action).orElse(DefinitionNode.empty());
             if (settings.decimal("delay").orElse(0d) > 0) {
-                notes.add(where + "." + action + " has a delay, and an RP Engine step runs when its trigger "
-                        + "does, so it was skipped");
+                notes.add(Messages.get("console.imports.itemsadder.has-a-delay-and-an",
+                        "where", where, "action", action));
                 continue;
             }
             if (settings.string("permission").isPresent() && !sharedByAll) {
-                notes.add(where + "." + action + " asks for its own permission, and a permission step here stops "
-                        + "everything after it, so it was skipped");
+                notes.add(Messages.get("console.imports.itemsadder.asks-for-its-own-permission",
+                        "where", where, "action", action));
                 continue;
             }
             if (!action(action, actions, settings, namespace, out)) {

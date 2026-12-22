@@ -6,6 +6,8 @@ import ai.resourcepack.engine.api.TransitionInfo;
 import ai.resourcepack.engine.api.TransitionPlay;
 import ai.resourcepack.engine.api.Transitions;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -245,7 +247,9 @@ public final class TransitionRuntime implements Transitions, Listener {
                 try {
                     whenCovered.run();
                 } catch (Throwable e) {
-                    plugin.getLogger().log(Level.WARNING, "A transition's covered callback (" + id() + ") threw", e);
+                    plugin.getLogger().log(Level.WARNING,
+                            Messages.get("console.transitions.transitions-covered-callback-threw",
+                            "id", id()), e);
                 }
             }
             boolean leaveNow;

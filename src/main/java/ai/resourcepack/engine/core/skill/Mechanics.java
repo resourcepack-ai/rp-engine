@@ -5,6 +5,7 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.MobState;
 import ai.resourcepack.engine.api.VfxInfo;
 import ai.resourcepack.engine.api.VfxOptions;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.version.Vanilla;
 import net.md_5.bungee.api.ChatMessageType;
@@ -167,8 +168,9 @@ final class Mechanics {
         r.mechanic(living(runtime, (cast, target) -> {
             Optional<PotionEffectType> type = effect(cast.string("type", "", "t", "potion", "p"));
             if (type.isEmpty()) {
-                runtime.warnOnce("potion:" + cast.string("type", "", "t"), "No potion effect "
-                        + cast.string("type", "", "t") + " (a mob skill's potion{type=...}).");
+                runtime.warnOnce("potion:" + cast.string("type", "", "t"),
+                        Messages.get("console.skills.no-potion-effect-a-mob",
+                        "name", cast.string("type", "", "t")));
                 return false;
             }
             int duration = cast.integer("duration", 100, "d");
@@ -516,8 +518,7 @@ final class Mechanics {
                 return ((Player) target).performCommand(command);
             }
             if (cast.bool("asop", false, "op")) {
-                runtime.warnOnce("asop", "A mob skill asked for command{asop=true}. RP Engine never makes a "
-                        + "player an operator, even for a moment; the command runs as the console instead.");
+                runtime.warnOnce("asop", Messages.get("console.skills.mob-skill-asked-for-command"));
             }
             return Regions.console(runtime.plugin, command);
         }, (cast, place) -> {
@@ -775,14 +776,16 @@ final class Mechanics {
             try {
                 vanilla = EntityType.valueOf(type.trim().toUpperCase(Locale.ROOT).replace("MINECRAFT:", ""));
             } catch (IllegalArgumentException e) {
-                runtime.warnOnce("summon:" + type, "summon{type=" + type + "} is no custom mob and no vanilla mob.");
+                runtime.warnOnce("summon:" + type, Messages.get("console.skills.summon-type-is-no-custom", "type", type));
                 return false;
             }
         }
         for (int i = 0; i < amount; i++) {
             if (!runtime.roomToSummon(place.getWorld())) {
-                runtime.warnOnce("summon-cap:" + place.getWorld().getName(), "Skills have " + SkillRuntime.MAX_SUMMONED_PER_WORLD
-                        + " summoned entities alive in " + place.getWorld().getName() + "; summon does nothing there until some are gone.");
+                runtime.warnOnce("summon-cap:" + place.getWorld().getName(),
+                        Messages.get("console.skills.skills-have-summoned-entities-alive",
+                        "max-summoned-per-world", SkillRuntime.MAX_SUMMONED_PER_WORLD,
+                        "name", place.getWorld().getName()));
                 break;
             }
             Location at = radius > 0 ? SkillMath.scatter(place, 0, radius, ThreadLocalRandom.current()) : place.clone();
@@ -898,7 +901,7 @@ final class Mechanics {
         }
         Optional<VfxInfo> info = vfx.find(name);
         if (info.isEmpty()) {
-            runtime.warnOnce("vfx:" + name, "No VFX " + name + " (a mob skill's vfx{id=...}).");
+            runtime.warnOnce("vfx:" + name, Messages.get("console.skills.no-vfx-a-mob-skills", "name", name));
             return false;
         }
         VfxOptions.Builder options = VfxOptions.builder()

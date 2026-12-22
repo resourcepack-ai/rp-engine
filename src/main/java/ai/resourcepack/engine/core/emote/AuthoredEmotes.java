@@ -5,6 +5,8 @@ import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 
@@ -62,9 +64,8 @@ public final class AuthoredEmotes {
             String previous = owner.get(name);
             if (previous != null && !previous.equals(namespace)) {
                 diagnostics.add(Diagnostic.error(origin, name,
-                        "An emote called \"" + name + "\" is already defined by " + previous
-                                + ". Emote names are shared across every pack on the server, because /emote "
-                                + "and a vehicle seat name one without a namespace - rename one of them."));
+                        Messages.get("console.emotes.emote-called-is-already-defined",
+                                "name", name, "previous", previous)));
                 continue;
             }
 
@@ -73,11 +74,12 @@ public final class AuthoredEmotes {
                 emote = GSON.fromJson(GSON.toJson(rawMap(definition.body())), EmoteStore.Emote.class);
             } catch (JsonSyntaxException | IllegalStateException e) {
                 diagnostics.add(Diagnostic.error(origin, name,
-                        "Not an emote. " + firstLine(e.getMessage())));
+                        Messages.get("console.emotes.not-an-emote",
+                                "error", firstLine(e.getMessage()))));
                 continue;
             }
             if (emote == null) {
-                diagnostics.add(Diagnostic.error(origin, name, "Not an emote: empty."));
+                diagnostics.add(Diagnostic.error(origin, name, Messages.get("console.emotes.not-an-emote-empty")));
                 continue;
             }
             if (emote.name == null || emote.name.isEmpty()) {
@@ -85,7 +87,7 @@ public final class AuthoredEmotes {
             }
             if (!(emote.length > 0)) {
                 diagnostics.add(Diagnostic.error(origin, name,
-                        "length must be above zero: how many seconds the emote runs."));
+                        Messages.get("console.emotes.length-must-be-above-zero")));
                 continue;
             }
             boolean moves = (emote.animators != null && !emote.animators.isEmpty())
@@ -94,14 +96,14 @@ public final class AuthoredEmotes {
                     || (emote.performers != null && !emote.performers.isEmpty());
             if (!moves) {
                 diagnostics.add(Diagnostic.error(origin, name,
-                        "Moves nothing: it needs animators (bone -> channel -> keyframes), a root, props or performers."));
+                        Messages.get("console.emotes.moves-nothing-it-needs-animators")));
                 continue;
             }
             for (String bone : emote.animators == null ? Collections.<String>emptySet() : emote.animators.keySet()) {
                 if (!RigGeometry.ALL_BONES.contains(bone)) {
                     diagnostics.add(Diagnostic.warning(origin, name,
-                            "Names a bone \"" + bone + "\" the rig does not have, so that animator plays nothing. Bones: "
-                                    + RigGeometry.ALL_BONES));
+                            Messages.get("console.emotes.names-a-bone-the-rig",
+                                    "bone", bone, "all-bones", RigGeometry.ALL_BONES)));
                 }
             }
 

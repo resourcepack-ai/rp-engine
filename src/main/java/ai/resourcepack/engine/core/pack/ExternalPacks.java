@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.pack;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -75,17 +77,19 @@ public final class ExternalPacks {
                 } else if (Files.isRegularFile(source) && name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
                     folder = unpack(source, cache.resolve(namespace.substring(PREFIX.length())));
                 } else {
-                    problems.add(entry + ": no folder or .zip there (" + source + ").");
+                    problems.add(Messages.get("console.packs.no-folder-or-zip-there",
+                            "entry", entry, "source", source));
                     continue;
                 }
                 Path root = packRoot(folder);
                 if (root == null) {
-                    problems.add(entry + ": not a resource pack (no assets folder in it).");
+                    problems.add(Messages.get("console.packs.not-a-resource-pack-no", "entry", entry));
                     continue;
                 }
                 packs.put(namespace, root);
             } catch (IOException e) {
-                problems.add(entry + ": could not be read: " + e.getMessage());
+                problems.add(Messages.get("console.packs.could-not-be-read",
+                        "entry", entry, "error", e.getMessage()));
             }
         }
         return new Resolved(packs, problems);

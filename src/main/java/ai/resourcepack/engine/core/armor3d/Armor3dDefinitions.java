@@ -5,6 +5,7 @@ import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.item.ModelSources;
 import ai.resourcepack.engine.core.pack.PackFiles;
 
@@ -87,17 +88,16 @@ public final class Armor3dDefinitions {
             String key = definition.id().path();
             for (String written : body.keys()) {
                 if (!KEYS.contains(written)) {
-                    diagnostics.add(Diagnostic.warning(origin, key, written + " is not a 3D armour setting, "
-                            + "so it was ignored. A set takes name, model, displays, shaders and shader-helmet."));
+                    diagnostics.add(Diagnostic.warning(origin, key,
+                            Messages.get("console.armor.not-a-3d-armour-setting", "value", written)));
                 }
             }
             String model = body.string("model").orElse(key);
             Optional<ModelSources.Found> found = ModelSources.find(namespace, model, ".bbmodel",
                     path -> files.read(namespace, path));
             if (found.isEmpty()) {
-                diagnostics.add(Diagnostic.error(origin, key, "No model at "
-                        + ModelSources.describe(namespace, model, ".bbmodel")
-                        + ". A 3D armour set is a Blockbench project with cubes in groups named after the bones."));
+                diagnostics.add(Diagnostic.error(origin, key, Messages.get("console.armor.no-model-at-a-3d",
+                        "where", ModelSources.describe(namespace, model, ".bbmodel"))));
                 continue;
             }
             Optional<Armor3dBlockbench.Source> source = Armor3dBlockbench.read(found.get().bytes(), origin, key,
@@ -109,37 +109,34 @@ public final class Armor3dDefinitions {
             boolean shaders = body.bool("shaders").orElse(true);
             boolean shaderHelmet = shaders && body.bool("shader-helmet").orElse(false);
             if (!shaders && body.bool("shader-helmet").orElse(false)) {
-                diagnostics.add(Diagnostic.warning(origin, key, "shader-helmet is ignored with shaders: false, "
-                        + "so the helmet is the game's head item."));
+                diagnostics.add(Diagnostic.warning(origin, key,
+                        Messages.get("console.armor.shader-helmet-is-ignored-with")));
             }
             if (!shaders && !displays) {
-                diagnostics.add(Diagnostic.warning(origin, key, "With shaders: false and displays: false nobody "
-                        + "sees more of this set than the helmet."));
+                diagnostics.add(Diagnostic.warning(origin, key,
+                        Messages.get("console.armor.with-shaders-false-and-displays")));
             }
             Armor3dBaker.Baked set = Armor3dBaker.bake(namespace, key, body.string("name").orElse(null),
                     source.get(), displays, shaderHelmet, shaders);
             boolean meshHelmet = source.get().quads().stream().anyMatch(q -> q.piece() == Armor3dSet.Piece.HELMET);
             if (meshHelmet && !shaderHelmet) {
-                diagnostics.add(Diagnostic.warning(origin, key, "The helmet has mesh faces, which only the "
-                        + "client's shaders can draw, but the helmet is the game's head item. Add shader-helmet: true "
-                        + "to draw them, or they are left out."));
+                diagnostics.add(Diagnostic.warning(origin, key, Messages.get("console.armor.helmet-has-mesh-faces-which")));
             }
             if (displays && !source.get().quads().isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, key, "The model has mesh faces, which only the client's "
-                        + "shaders draw: viewers shown display entities see the set without them. Use cubes, or "
-                        + "displays: false."));
+                diagnostics.add(Diagnostic.warning(origin, key, Messages.get("console.armor.model-has-mesh-faces-which")));
             }
             if (set.set().pieces().isEmpty()) {
-                diagnostics.add(Diagnostic.error(origin, key, "The model has no cubes on any bone, so the set "
-                        + "has no pieces. Name its groups " + Armor3dBaker.BONES.keySet() + "."));
+                diagnostics.add(Diagnostic.error(origin, key, Messages.get("console.armor.model-has-no-cubes-on",
+                        "options", Armor3dBaker.BONES.keySet())));
                 continue;
             }
             boolean body3d = set.set().pieces().keySet().stream().anyMatch(p -> p != Armor3dSet.Piece.HELMET);
             if (set.shaderProblem() != null && body3d) {
-                diagnostics.add(Diagnostic.warning(origin, key, "This set cannot be drawn by the client's own "
-                        + "shaders (" + set.shaderProblem() + "), so "
-                        + (displays ? "every viewer is shown display entities instead."
-                                : "with displays: false nobody sees more of it than the helmet.")));
+                diagnostics.add(Diagnostic.warning(origin, key, displays
+                        ? Messages.get("console.armor.this-set-cannot-be-drawn",
+                                "shader-problem", set.shaderProblem())
+                        : Messages.get("console.armor.this-set-cannot-be-drawn-by",
+                                "shader-problem", set.shaderProblem())));
             }
             sets.put(set.set().id(), set.set());
             baked.put(set.set().id(), set);

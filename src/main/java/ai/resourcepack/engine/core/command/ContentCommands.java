@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.BuiltPack;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.Items;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.recipe.Recipes;
 import ai.resourcepack.engine.core.serve.PackHost;
 import org.bukkit.command.CommandSender;
@@ -53,20 +54,20 @@ public final class ContentCommands implements Area {
 
     @Override
     public String title() {
-        return "Content";
+        return Messages.get("help.titles.content");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("reload", "reread content and rebuild"),
-                Help.of("items", "list the custom items"),
-                Help.of("item menu", "take items from a chest"),
-                Help.of("give", "<id> [n]", "give yourself one"),
-                Help.of("tooltip", "<name> [value]", "set a tooltip value"),
-                Help.of("recipes", "list the recipes"),
-                Help.of("bundles", "the built packs and their sizes"),
-                Help.of("push", "send the pack to yourself again"));
+                Help.of("reload", Messages.get("help.content.reread-content-and-rebuild")),
+                Help.of("items", Messages.get("help.content.list-the-custom-items")),
+                Help.of("item menu", Messages.get("help.content.take-items-from-a-chest")),
+                Help.of("give", "<id> [n]", Messages.get("help.content.give-yourself-one")),
+                Help.of("tooltip", "<name> [value]", Messages.get("help.content.set-a-tooltip-value")),
+                Help.of("recipes", Messages.get("help.content.list-the-recipes")),
+                Help.of("bundles", Messages.get("help.content.built-packs-and-their-sizes")),
+                Help.of("push", Messages.get("help.content.send-the-pack-to-yourself")));
     }
 
     @Override
@@ -119,27 +120,27 @@ public final class ContentCommands implements Area {
             return url.get();
         }
         if (host.pending(pack.bundle())) {
-            return "uploading to the pack host";
+            return Messages.get("commands.content.uploading-to-the-pack-host");
         }
         if (who == null && host.mode() == PackHost.Mode.SAME_PORT && host.running()) {
-            return "on the game port, at the address each player joined by";
+            return Messages.get("commands.content.on-the-game-port-at");
         }
-        return "not served";
+        return Messages.get("commands.content.not-served");
     }
 
     private boolean bundles(CommandSender sender) {
         List<BuiltPack> packs = built.get();
         if (packs.isEmpty()) {
-            Reply.to(sender, "No bundles built. /rp reload after putting a pack in content/.");
+            Reply.to(sender, Messages.get("commands.content.no-bundles-built-rp-reload"));
             return true;
         }
         long bytes = packs.stream().mapToLong(BuiltPack::size).sum();
-        Reply.heading(sender, "Bundles", Reply.plural(packs.size(), "bundle")
-                + ", " + Reply.size(bytes));
+        Reply.heading(sender, Messages.get("commands.content.bundles"),
+                Messages.get("commands.content.bundle", "count", packs.size(), "size", Reply.size(bytes)));
         for (BuiltPack pack : packs) {
-            Reply.row(sender, pack.bundle(), Reply.plural(pack.entries(), "file")
-                    + " · " + Reply.size(pack.size())
-                    + " · " + pack.sha1().substring(0, 8));
+            Reply.row(sender, pack.bundle(), Messages.get("commands.content.file",
+                    "count", pack.entries(), "size", Reply.size(pack.size()),
+                    "hash", pack.sha1().substring(0, 8)));
             Reply.note(sender, link(sender, pack));
         }
         return true;
@@ -147,11 +148,11 @@ public final class ContentCommands implements Area {
 
     private boolean items(CommandSender sender) {
         if (items.ids().isEmpty()) {
-            Reply.to(sender, "No items loaded. A pack declares them in items/.");
+            Reply.to(sender, Messages.get("commands.content.no-items-loaded-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Items", Reply.plural(items.ids().size(), "item")
-                + ", /rp give <id> for one");
+        Reply.heading(sender, Messages.get("commands.content.items"),
+                Messages.get("commands.content.item-rp-give-id-for", "count", items.ids().size()));
         for (ContentId id : items.ids()) {
             ItemInfo info = items.info(id).orElseThrow();
             Reply.row(sender, id.toString(), describe(info));
@@ -166,11 +167,11 @@ public final class ContentCommands implements Area {
             return true;
         }
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "Only a player can open a menu.");
+            Reply.to(sender, Messages.get("commands.content.only-a-player-can-open"));
             return true;
         }
         if (items.ids().isEmpty()) {
-            Reply.to(sender, "No items loaded. A pack declares them in items/.");
+            Reply.to(sender, Messages.get("commands.content.no-items-loaded-a-pack"));
             return true;
         }
         menu.accept((Player) sender);
@@ -180,32 +181,32 @@ public final class ContentCommands implements Area {
     /** "diamond - model chair - armour head", with the empty parts left out. */
     private static String describe(ItemInfo item) {
         StringBuilder said = new StringBuilder(item.material().toLowerCase(Locale.ROOT));
-        item.model().ifPresent(model -> said.append(" · model ").append(model));
-        item.armor().ifPresent(slot -> said.append(" · armour ").append(slot));
-        item.liquid().ifPresent(liquid -> said.append(" · bucket of ").append(liquid));
+        item.model().ifPresent(model -> said.append(Messages.get("commands.content.model")).append(model));
+        item.armor().ifPresent(slot -> said.append(Messages.get("commands.content.armour")).append(slot));
+        item.liquid().ifPresent(liquid -> said.append(Messages.get("commands.content.bucket-of")).append(liquid));
         if (!item.actions().isEmpty()) {
-            said.append(" · ").append(Reply.plural(item.actions().size(), "trigger"));
+            said.append(" · ").append(Messages.get("commands.content.trigger", "count", item.actions().size()));
         }
         return said.toString();
     }
 
     private boolean give(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp give <id> [amount]");
+            Reply.to(sender, Messages.get("commands.content.rp-give-id-amount"));
             return true;
         }
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "Only a player can be given an item.");
+            Reply.to(sender, Messages.get("commands.content.only-a-player-can-be"));
             return true;
         }
         int amount = args.length > 2 ? Args.amount(args[2]) : 1;
         Optional<ItemStack> stack = ContentId.parse(args[1]).flatMap(id -> items.create(id, amount));
         if (stack.isEmpty()) {
-            Reply.to(sender, "No item called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.content.no-item-called", "name", args[1]));
             return true;
         }
         ((Player) sender).getInventory().addItem(stack.get());
-        Reply.to(sender, "Gave " + amount + " " + args[1] + ".");
+        Reply.to(sender, Messages.get("commands.content.gave", "amount", amount, "name", args[1]));
         return true;
     }
 
@@ -229,50 +230,52 @@ public final class ContentCommands implements Area {
      */
     private boolean tooltip(CommandSender sender, String[] args) {
         if (!(items instanceof ai.resourcepack.engine.core.item.ItemsImpl impl)) {
-            Reply.to(sender, "Tooltips are not available on this server.");
+            Reply.to(sender, Messages.get("commands.content.tooltips-are-not-available-on"));
             return true;
         }
         int at = 1;
         Player target;
         if (args.length > 1 && args[1].equalsIgnoreCase(FOR)) {
             if (args.length < 3) {
-                Reply.to(sender, "/rp tooltip for <player> <name> [value]");
+                Reply.to(sender, Messages.get("commands.content.rp-tooltip-for-player-name"));
                 return true;
             }
             target = Targets.of(sender, args[2]);
             if (target == null || (!args[2].startsWith("@") && !target.getName().equalsIgnoreCase(args[2]))) {
-                Reply.to(sender, args[2] + " is not online.");
+                Reply.to(sender, Messages.get("commands.content.not-online", "player", args[2]));
                 return true;
             }
             if (!Targets.permitted(sender, "tooltip", target)) {
-                Targets.refuse(sender, "tooltip", "change the tooltip of an item held by");
+                Targets.refuse(sender, "tooltip", Messages.get("commands.content.change-the-tooltip-of-an"));
                 return true;
             }
             at = 3;
         } else if (sender instanceof Player player) {
             target = player;
         } else {
-            Reply.to(sender, "Name a player: /rp tooltip for <player> <name> [value]");
+            Reply.to(sender, Messages.get("commands.content.name-a-player-rp-tooltip"));
             return true;
         }
         boolean own = sender == target;
-        String whose = own ? "you are holding" : target.getName() + " is holding";
+        String whose = own
+                ? Messages.get("commands.content.you-are-holding")
+                : Messages.get("commands.content.holding", "player", target.getName());
         ItemStack held = target.getInventory().getItemInMainHand();
         ai.resourcepack.engine.core.item.ItemTooltip worn = impl.wornTooltip(held);
         if (worn == null) {
-            Reply.to(sender, "The item " + whose + " has no Studio Tooltip. Give an item one with tooltip: in its"
-                    + " definition, on Minecraft 1.21.5 or newer.");
+            Reply.to(sender, Messages.get("commands.content.item-has-no-studio-tooltip", "whose", whose));
             return true;
         }
         List<String> names = worn.placeholders();
         if (names.isEmpty()) {
-            Reply.to(sender, "The Tooltip " + worn.id().path() + " has no placeholders. Write {name} in its words"
-                    + " in Studio, then sync or publish the pack.");
+            Reply.to(sender, Messages.get("commands.content.tooltip-has-no-placeholders-write",
+                    "path", worn.id().path()));
             return true;
         }
         if (args.length <= at) {
             List<String> lines = impl.describeTooltipValues(held, worn);
-            Reply.to(sender, "Tooltip " + worn.id().path() + ": " + String.join(", ", lines) + ".");
+            Reply.to(sender, Messages.get("commands.content.tooltip",
+                    "path", worn.id().path(), "lines", String.join(", ", lines)));
             return true;
         }
         String name = null;
@@ -282,8 +285,8 @@ public final class ContentCommands implements Area {
             }
         }
         if (name == null) {
-            Reply.to(sender, "The Tooltip " + worn.id().path() + " has no {" + args[at] + "}. It has: "
-                    + String.join(", ", names) + ".");
+            Reply.to(sender, Messages.get("commands.content.tooltip-has-no-it-has",
+                    "path", worn.id().path(), "name", args[at], "names", String.join(", ", names)));
             return true;
         }
         String value = args.length > at + 1 ? String.join(" ", java.util.Arrays.copyOfRange(args, at + 1, args.length)) : null;
@@ -291,11 +294,13 @@ public final class ContentCommands implements Area {
         change.put(name, value);
         Optional<ItemStack> changed = impl.withTooltipValues(held, change);
         if (changed.isEmpty()) {
-            Reply.to(sender, "The server would not take the item with that value.");
+            Reply.to(sender, Messages.get("commands.content.server-would-not-take-the"));
             return true;
         }
         target.getInventory().setItemInMainHand(changed.get());
-        Reply.to(sender, value == null ? name + " is back to its default." : name + " is now " + value + ".");
+        Reply.to(sender, value == null
+                ? Messages.get("commands.content.back-to-its-default", "name", name)
+                : Messages.get("commands.content.now", "name", name, "value", value));
         return true;
     }
 
@@ -324,10 +329,11 @@ public final class ContentCommands implements Area {
 
     private boolean recipes(CommandSender sender) {
         if (recipes.size() == 0) {
-            Reply.to(sender, "No recipes registered. A pack declares them in recipes/.");
+            Reply.to(sender, Messages.get("commands.content.no-recipes-registered-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Recipes", Reply.plural(recipes.size(), "recipe"));
+        Reply.heading(sender, Messages.get("commands.content.recipes"),
+                Messages.get("commands.content.recipe", "count", recipes.size()));
         for (ContentId id : recipeIds.get()) {
             Reply.row(sender, id.toString(), "");
         }
@@ -336,7 +342,7 @@ public final class ContentCommands implements Area {
 
     private boolean push(CommandSender sender) {
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "Only a player can be pushed a pack.");
+            Reply.to(sender, Messages.get("commands.content.only-a-player-can-be-pushed"));
             return true;
         }
         push.accept((Player) sender);

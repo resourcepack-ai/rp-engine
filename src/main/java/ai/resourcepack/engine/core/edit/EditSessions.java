@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.edit;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.VehicleInfo;
@@ -170,9 +171,8 @@ public final class EditSessions {
                 continue;
             }
             long minutes = session.expiresAt <= 0 ? -1 : (session.expiresAt - now) / 60_000;
-            lines.add(session.target.id + (minutes < 0 ? "" : "  " + minutes + "m left")
-                    + (session.applied > 0 ? "  saved " + session.applied
-                            + (session.applied == 1 ? " time" : " times") : ""));
+            lines.add(session.target.id + (minutes < 0 ? "" : Messages.get("commands.editor.session-time-left", "minutes", minutes))
+                    + (session.applied > 0 ? Messages.get("commands.editor.session-saved", "count", session.applied) : ""));
         }
         return lines;
     }
@@ -234,10 +234,10 @@ public final class EditSessions {
                     who.getName(), target, expiry(opened.expiresAt));
             sessions.put(session.id, session);
             main(() -> {
-                Chat.link(who, EngineCommand.prefix() + "Edit " + target.id + " here: ", "open the editor",
+                Chat.link(who, EngineCommand.prefix() + Messages.get("commands.editor.edit-here", "id", target.id) + " ",
+                        Messages.get("commands.editor.open-the-editor"),
                         opened.url);
-                EngineCommand.say(who, "The link works once and lasts three hours. Nothing changes "
-                        + "on this server until you press Send to server.");
+                EngineCommand.say(who, Messages.get("commands.editor.link-works-once-and-lasts"));
             });
         } catch (EditException e) {
             main(() -> EngineCommand.say(who, e.getMessage()));
@@ -267,7 +267,8 @@ public final class EditSessions {
         for (Session session : new ArrayList<>(sessions.values())) {
             if (session.expiresAt > 0 && now > session.expiresAt) {
                 sessions.remove(session.id);
-                tell(session, "The editor link for " + session.target.id + " has expired.");
+                tell(session, Messages.get("commands.editor.editor-link-for-has-expired",
+                        "id", session.target.id));
                 continue;
             }
             if (!session.busy.compareAndSet(false, true)) {
@@ -309,13 +310,13 @@ public final class EditSessions {
             session.applied = Math.max(revision, pull.revision);
             main(() -> {
                 reload.accept(Bukkit.getConsoleSender());
-                tell(session, "Saved " + session.target.id + " — "
-                        + describe(applied) + ", and the content folder has been reloaded.");
+                tell(session, Messages.get("commands.editor.saved-and-the-content-folder",
+                        "id", session.target.id, "details", describe(applied)));
             });
         } catch (EditException e) {
             // The revision is NOT recorded, so pressing Send again retries.
-            plugin.getLogger().log(Level.WARNING, "edit: could not apply " + session.target.id
-                    + ": " + e.getMessage());
+            plugin.getLogger().log(Level.WARNING, Messages.get("console.editor.edit-could-not-apply",
+                    "id", session.target.id, "error", e.getMessage()));
             tell(session, e.getMessage());
         }
     }
@@ -323,10 +324,10 @@ public final class EditSessions {
     private static String describe(EditApply.Applied applied) {
         List<String> parts = new ArrayList<>();
         if (!applied.written.isEmpty()) {
-            parts.add(applied.written.size() + (applied.written.size() == 1 ? " file" : " files") + " written");
+            parts.add(Messages.get("console.editor.file-written", "count", applied.written.size()));
         }
         if (!applied.deleted.isEmpty()) {
-            parts.add(applied.deleted.size() + " deleted");
+            parts.add(Messages.get("console.editor.deleted", "count", applied.deleted.size()));
         }
         return String.join(", ", parts);
     }
@@ -338,7 +339,7 @@ public final class EditSessions {
             if (player != null) {
                 EngineCommand.say(player, line);
             } else {
-                plugin.getLogger().info("edit: " + line);
+                plugin.getLogger().info(Messages.get("console.editor.edit", "line", line));
             }
         });
     }

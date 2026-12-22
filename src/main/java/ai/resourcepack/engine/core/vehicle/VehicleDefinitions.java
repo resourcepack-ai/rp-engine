@@ -16,6 +16,8 @@ import ai.resourcepack.engine.api.VehicleMedium;
 import ai.resourcepack.engine.api.VehicleSeat;
 import ai.resourcepack.engine.api.VehicleState;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -113,7 +115,7 @@ public final class VehicleDefinitions {
         String model = body.string("model").orElse(null);
         if (model != null && ContentId.parse(model).isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "model: " + model + " is not a namespace:id."));
+                    Messages.get("console.vehicles.model-is-not-a-namespace", "model", model)));
             return Optional.empty();
         }
 
@@ -123,7 +125,8 @@ public final class VehicleDefinitions {
             Optional<VehicleMedium> parsed = VehicleMedium.parse(declaredMedium.get());
             if (parsed.isEmpty()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "medium: " + declaredMedium.get() + " is not land, water or air."));
+                        Messages.get("console.vehicles.medium-is-not-land-water",
+                                "value", declaredMedium.get())));
                 return Optional.empty();
             }
             medium = parsed.get();
@@ -139,7 +142,8 @@ public final class VehicleDefinitions {
             Optional<VehicleHandling> parsed = VehicleHandling.parse(declaredHandling.get());
             if (parsed.isEmpty()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "handling: " + declaredHandling.get() + " is not car or boat."));
+                        Messages.get("console.vehicles.handling-is-not-car-or",
+                                "value", declaredHandling.get())));
                 return Optional.empty();
             }
             handling = parsed.get();
@@ -203,8 +207,9 @@ public final class VehicleDefinitions {
                 Optional<Double> value = box.decimal(axis);
                 if (value.isPresent() && (value.get() < VehicleHitbox.MIN || value.get() > VehicleHitbox.MAX)) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "hitbox " + axis + ": " + value.get() + " is outside "
-                                    + VehicleHitbox.MIN + " to " + VehicleHitbox.MAX + ". Clamped."));
+                            Messages.get("console.vehicles.hitbox-is-outside-to-clamped",
+                                    "axis", axis, "value", value.get(), "min", VehicleHitbox.MIN,
+                                    "max", VehicleHitbox.MAX)));
                 }
             }
         }
@@ -232,29 +237,28 @@ public final class VehicleDefinitions {
             // looks exactly like the whole feature being broken.
             if (medium == VehicleMedium.AIR && flight.needsTakeoffRun() && flight.takeoffSpeed() > speed) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "flight takeoff-speed: " + flight.takeoffSpeed() + " is faster than speed: "
-                                + speed + ", so this aircraft can never take off."));
+                        Messages.get("console.vehicles.flight-takeoff-speed-is-faster",
+                                "takeoff-speed", flight.takeoffSpeed(), "speed", speed)));
             }
             if (medium != VehicleMedium.AIR) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "flight: is only read by medium: air, so it does nothing here."));
+                        Messages.get("console.vehicles.flight-is-only-read-by")));
             }
         } else if (medium == VehicleMedium.AIR && body.has("flight")) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "flight: is not a map. Try flight: {takeoff-speed: 8, climb-rate: 6}."));
+                    Messages.get("console.vehicles.flight-is-not-a-map")));
         }
 
         List<DefinitionNode> declaredSeats = body.nodes("seats");
         if (declaredSeats.isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "No seats. A vehicle needs at least a driver seat - try "
-                            + "seats: [{role: driver, y: 0.6}]."));
+                    Messages.get("console.vehicles.no-seats-a-vehicle-needs")));
             return Optional.empty();
         }
         if (declaredSeats.size() > MAX_SEATS) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    declaredSeats.size() + " seats, and a vehicle carries at most " + MAX_SEATS
-                            + ". The ones past that are dropped."));
+                    Messages.get("console.vehicles.seats-and-a-vehicle-carries",
+                            "count", declaredSeats.size(), "max-seats", MAX_SEATS)));
             declaredSeats = declaredSeats.subList(0, MAX_SEATS);
         }
 
@@ -272,7 +276,7 @@ public final class VehicleDefinitions {
             boolean driver = role.get() == VehicleSeat.Role.DRIVER && !driverTaken;
             if (role.get() == VehicleSeat.Role.DRIVER && driverTaken) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "More than one driver seat. Only the first steers; the rest carry passengers."));
+                        Messages.get("console.vehicles.more-than-one-driver-seat")));
             }
             driverTaken |= driver;
 
@@ -295,8 +299,7 @@ public final class VehicleDefinitions {
 
         if (!driverTaken) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "No driver seat, so nobody could steer this. Give one of the seats "
-                            + "role: driver."));
+                    Messages.get("console.vehicles.no-driver-seat-so-nobody")));
             return Optional.empty();
         }
 
@@ -366,8 +369,8 @@ public final class VehicleDefinitions {
      */
     private static Map<VehicleState, String> animations(DefinitionNode body, String origin, String where,
                                                         List<Diagnostic> diagnostics) {
-        return stateMap(body, "animations", "animation name",
-                "animations: {idle: idle, moving: drive}", origin, where, diagnostics);
+        return stateMap(body, "animations", Messages.get("console.vehicles.animation-name"),
+                Messages.get("console.vehicles.animations-idle-idle-moving-drive"), origin, where, diagnostics);
     }
 
     /**
@@ -386,14 +389,14 @@ public final class VehicleDefinitions {
      */
     private static Map<VehicleState, String> sounds(DefinitionNode body, String origin, String where,
                                                     List<Diagnostic> diagnostics) {
-        Map<VehicleState, String> declared = stateMap(body, "sounds", "sound id",
-                "sounds: {moving: mypack:engine}", origin, where, diagnostics);
+        Map<VehicleState, String> declared = stateMap(body, "sounds", Messages.get("console.vehicles.sound-id"),
+                Messages.get("console.vehicles.sounds-moving-mypack-engine"), origin, where, diagnostics);
         Map<VehicleState, String> sounds = new EnumMap<>(VehicleState.class);
         for (Map.Entry<VehicleState, String> entry : declared.entrySet()) {
             if (ContentId.parse(entry.getValue()).isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "sounds: " + entry.getKey().key() + ": " + entry.getValue()
-                                + " is not a namespace:id, so that state is silent."));
+                        Messages.get("console.vehicles.sounds-is-not-a-namespace",
+                                "key", entry.getKey().key(), "value", entry.getValue())));
                 continue;
             }
             sounds.put(entry.getKey(), entry.getValue());
@@ -433,7 +436,7 @@ public final class VehicleDefinitions {
         double to = node.decimal("to").orElse(130.0);
         if (to < from) {
             diagnostics.add(Diagnostic.warning(origin, id.path(),
-                    "bail.to (" + to + ") is below bail.from (" + from + "); nothing will bail."));
+                    Messages.get("console.vehicles.bail-to-is-below-bail", "to", to, "from", from)));
         }
         return new VehicleBail(from, to,
                 node.decimal("min-speed").orElse(3.0),
@@ -447,7 +450,8 @@ public final class VehicleDefinitions {
         if (declared.isEmpty()) {
             if (body.has(key)) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        key + ": is not a map of state to " + what + ". Try " + example + "."));
+                        Messages.get("console.vehicles.not-a-map-of-state",
+                                "key", key, "what", what, "example", example)));
             }
             return Map.of();
         }
@@ -457,14 +461,15 @@ public final class VehicleDefinitions {
             Optional<VehicleState> state = VehicleState.parse(name);
             if (state.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        key + ": " + name + " is not a vehicle state. Known states are "
-                                + stateNames() + "."));
+                        Messages.get("console.vehicles.not-a-vehicle-state-known",
+                                "key", key, "name", name, "states", stateNames())));
                 continue;
             }
             String value = node.string(name).orElse("").trim();
             if (value.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        key + ": " + name + " names no " + what + ", so that state does nothing."));
+                        Messages.get("console.vehicles.names-no-so-that-state",
+                                "key", key, "name", name, "what", what)));
                 continue;
             }
             values.put(state.get(), value);
@@ -489,7 +494,7 @@ public final class VehicleDefinitions {
         if (declared.isEmpty()) {
             if (body.has("particles")) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "particles: is not a list. Try particles: [{effect: smoke, states: [moving]}]."));
+                        Messages.get("console.vehicles.particles-is-not-a-list")));
             }
             return List.of();
         }
@@ -498,7 +503,7 @@ public final class VehicleDefinitions {
             String effect = node.string("effect").orElse("").trim();
             if (effect.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "A particle has no effect:, so there is nothing for it to throw. Dropped."));
+                        Messages.get("console.vehicles.particle-has-no-effect-so")));
                 continue;
             }
             Set<VehicleState> states = EnumSet.noneOf(VehicleState.class);
@@ -506,8 +511,8 @@ public final class VehicleDefinitions {
                 Optional<VehicleState> state = VehicleState.parse(raw);
                 if (state.isEmpty()) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "A particle's states: " + raw + " is not a vehicle state. Known states are "
-                                    + stateNames() + "."));
+                            Messages.get("console.vehicles.particles-states-is-not-a",
+                                    "value", raw, "states", stateNames())));
                     continue;
                 }
                 states.add(state.get());
@@ -518,8 +523,8 @@ public final class VehicleDefinitions {
                 // and guessing it here would make a typo in the one state they
                 // wrote into a particle storm they did not.
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "A particle (" + effect + ") names no states it fires in, so it never "
-                                + "fires. Try states: [moving]."));
+                        Messages.get("console.vehicles.particle-names-no-states-it",
+                                "effect", effect)));
                 continue;
             }
             emitters.add(VehicleEmitter.of(
@@ -563,7 +568,7 @@ public final class VehicleDefinitions {
                     & 0xFFFFFF;
         } catch (NumberFormatException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "A particle's color: " + raw + " is not a colour. Try #ff8800."));
+                    Messages.get("console.vehicles.particles-color-is-not-a", "value", raw)));
             return VehicleEmitter.NO_COLOR;
         }
     }
@@ -587,8 +592,8 @@ public final class VehicleDefinitions {
             return Optional.of(VehicleSeat.Role.valueOf(declared));
         } catch (IllegalArgumentException e) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "A seat's role: " + declared.toLowerCase(Locale.ROOT)
-                            + " is not driver or passenger."));
+                    Messages.get("console.vehicles.seats-role-is-not-driver",
+                            "value", declared.toLowerCase(Locale.ROOT))));
             return Optional.empty();
         }
     }
@@ -600,8 +605,8 @@ public final class VehicleDefinitions {
             return Optional.of(VehicleSeat.Pose.valueOf(declared));
         } catch (IllegalArgumentException e) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "A seat's pose: " + declared.toLowerCase(Locale.ROOT)
-                            + " is not sitting or standing."));
+                    Messages.get("console.vehicles.seats-pose-is-not-sitting",
+                            "value", declared.toLowerCase(Locale.ROOT))));
             return Optional.empty();
         }
     }
@@ -622,8 +627,8 @@ public final class VehicleDefinitions {
         double value = declared.get();
         if (!Double.isFinite(value) || Math.abs(value) > MAX_SEAT_OFFSET) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "A seat's " + key + ": " + value + " is more than " + MAX_SEAT_OFFSET
-                            + " blocks from the vehicle. Using 0."));
+                    Messages.get("console.vehicles.seats-is-more-than-blocks",
+                            "key", key, "value", value, "max-seat-offset", MAX_SEAT_OFFSET)));
             return 0;
         }
         return value;
@@ -648,20 +653,23 @@ public final class VehicleDefinitions {
             // absent one is the ordinary case.
             if (body.has(key)) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        key + ": " + body.raw(key) + " is not a number. Using " + fallback + "."));
+                        Messages.get("console.vehicles.not-a-number-using",
+                                "key", key, "value", body.raw(key), "used", fallback)));
             }
             return fallback;
         }
         double value = declared.get();
         if (!Double.isFinite(value)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + " is not a number. Using " + fallback + "."));
+                    Messages.get("console.vehicles.not-a-number-using-2",
+                            "key", key, "used", fallback)));
             return fallback;
         }
         if (value < min || value > max) {
             double clamped = Math.min(max, Math.max(min, value));
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + value + " is outside " + min + " to " + max + ". Using " + clamped + "."));
+                    Messages.get("console.vehicles.outside-to-using",
+                            "key", key, "value", value, "min", min, "max", max, "used", clamped)));
             return clamped;
         }
         return value;

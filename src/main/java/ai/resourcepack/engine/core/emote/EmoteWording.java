@@ -3,6 +3,9 @@ package ai.resourcepack.engine.core.emote;
 import ai.resourcepack.engine.api.EmoteMessages;
 import ai.resourcepack.engine.api.EmoteResult;
 
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
+
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -63,108 +66,102 @@ public final class EmoteWording implements EmoteMessages {
         String named = subject;
         switch (result.reason()) {
             case STARTED:
-                return "Playing " + result.emote() + "."
-                    + (result.borrowedSkin()
-                        ? " " + "(Wearing the default skin - Sync again with you in the party "
-                            + "to use your own.)"
-                        : "");
+                return result.borrowedSkin()
+                        ? Messages.get("players.emotes.playing-in-default-skin",
+                                "emote", result.emote())
+                        : Messages.get("players.emotes.playing", "emote", result.emote());
             case LEAD_OFFLINE:
-                return "You have to be online to do that.";
+                return Messages.get("players.emotes.have-to-be-online");
             case ALREADY_EMOTING:
-                return "You're already doing one. " + "/emote stop"
-                    + " to stop.";
+                return Messages.get("players.emotes.already-playing");
             case NO_EMOTES:
-                return "This server has no emotes yet - sync a pack that has some from the panel.";
+                return Messages.get("players.emotes.none-synced-yet");
             case UNKNOWN_EMOTE:
-                return "No emote called " + named + ". Try: "
-                    + String.join(", ", result.options());
+                return Messages.get("players.emotes.unknown-emote-try",
+                        "name", named, "options", String.join(", ", result.options()));
             case COOLDOWN:
-                return "Slow down a moment.";
+                return Messages.get("players.emotes.slow-down");
             case NO_RIG_FOR_PLAYER:
                 // Three faults wear one symptom, and this is the one that is
                 // ours rather than theirs: the pack ships a fallback Steve on
                 // every push that has emotes, so having none is a bug here.
-                return "This pack has emote data but no rig for you, and no fallback either "
-                    + "- that's a bug, please report it.";
+                return Messages.get("players.emotes.pack-has-no-rig-for-you");
             case NO_RIGS_IN_PACK:
-                return "This pack was synced without any emote rigs. Sync again from the panel; "
-                    + "if it keeps happening, that's a bug.";
+                return Messages.get("players.emotes.pack-synced-without-rigs");
             case INCOMPLETE_EMOTE_DATA:
-                return "This pack's emote data is incomplete - Sync again from the panel.";
+                return Messages.get("players.emotes.pack-incomplete");
             // IN_COMBAT and CAST_IN_COMBAT have no branch here on purpose: the
             // library stopped returning them in 2.1.0 when the combat gate was
             // removed, and a sentence for a refusal that cannot happen is a
             // sentence nobody will ever check again. The constants outlive
             // them, because that enum only grows.
             case IN_SPECTATOR:
-                return "Not in spectator.";
+                return Messages.get("players.emotes.not-in-spectator");
             case RIDING:
-                return "Not while you're riding something.";
+                return Messages.get("players.emotes.not-while-youre-riding");
             case GLIDING:
-                return "Not while you're gliding.";
+                return Messages.get("players.emotes.not-while-youre-gliding");
             case FLYING:
-                return "Not while you're flying.";
+                return Messages.get("players.emotes.not-while-youre-flying");
             case IN_WATER:
-                return "Not while you're in water.";
+                return Messages.get("players.emotes.not-while-youre-in-water");
             case IN_BLOCK:
-                return "Not while you're in there.";
+                return Messages.get("players.emotes.not-while-youre-in-there");
             case NOT_ON_GROUND:
-                return "You have to be on the ground.";
+                return Messages.get("players.emotes.have-to-be-on-the-ground");
             case SOLO_EMOTE:
-                return named + " is a solo emote - it takes no other players.";
+                return Messages.get("players.emotes.solo-emote", "name", named);
             case CAST_NOT_PERMITTED:
                 // Named rather than "you don't have permission": the node is
                 // op-default and the person to ask is the server owner, so the
                 // sentence that gets them unstuck is the one that says which.
-                return "That emote takes other players, and you can't start one. Ask an admin for "
-                    + MULTI_PERMISSION + ".";
+                return Messages.get("players.emotes.cannot-start-group-emote",
+                        "permission", MULTI_PERMISSION);
             case CAST_WRONG_SIZE:
-                return named + " takes " + result.options().size() + " other player"
-                    + (result.options().size() == 1 ? "" : "s") + ": "
-                    + "/emote " + subject + " <" + String.join("> <", result.options()) + ">" + ".";
+                return Messages.get("players.emotes.takes-other-players",
+                        "name", named, "count", result.options().size(), "subject", subject,
+                        "players", String.join("> <", result.options()));
             case CAST_NOT_ONLINE:
-                return "Nobody online called " + named + ".";
+                return Messages.get("players.emotes.nobody-online-called", "name", named);
             case CAST_IS_LEAD:
-                return "You're already the lead - name somebody else.";
+                return Messages.get("players.emotes.you-are-the-lead");
             case CAST_DUPLICATED:
-                return named + " can only be in it once.";
+                return Messages.get("players.emotes.only-once-each", "name", named);
             case CAST_BUSY:
-                return named + " is already doing an emote.";
+                return Messages.get("players.emotes.player-already-in-an-emote", "name", named);
             case CAST_NO_RIG:
-                return named + " has no emote rig in this pack - Sync again with them in the party.";
+                return Messages.get("players.emotes.player-has-no-rig", "name", named);
             case CAST_IN_SPECTATOR:
-                return named + " is in spectator.";
+                return Messages.get("players.emotes.player-in-spectator", "name", named);
             case CAST_NOT_ON_GROUND:
-                return named + " has to be standing on the ground nearby.";
+                return Messages.get("players.emotes.player-not-on-the-ground", "name", named);
             case NO_ROOM:
-                return "There isn't room for " + named
-                    + " where this emote puts them. Try somewhere more open.";
+                return Messages.get("players.emotes.no-room-for-player", "name", named);
             case CANCELLED:
                 // Something on this server refused it and did not say why,
                 // which is its right - it may well have said something itself.
-                return "Not here.";
+                return Messages.get("players.emotes.refused-here");
             default:
-                return "That didn't work.";
+                return Messages.get("players.emotes.did-not-work");
         }
     }
 
     @Override
     public void pulledIn(Player member, Player lead, String emote) {
-        member.sendMessage(lead.getName()
-            + " pulled you into " + emote
-            + ". You'll be put back where you were.");
+        Chat.send(member, Messages.get("players.emotes.pulled-in",
+                "player", lead.getName(), "emote", emote));
     }
 
     @Override
     public void stopped(Player player, boolean alone) {
-        player.sendMessage(""
-            + (alone ? "Emote stopped." : "Emote stopped - you're back where you were."));
+        Chat.send(player, alone
+                ? Messages.get("players.emotes.emote-stopped")
+                : Messages.get("players.emotes.emote-stopped-and-back"));
     }
 
     @Override
     public void restoredAfterInterruption(Player player) {
-        player.sendMessage(""
-            + "Your emote was interrupted - you're back where you were.");
+        Chat.send(player, Messages.get("players.emotes.interrupted"));
     }
 
     // ---- Invitations -------------------------------------------------------
@@ -185,48 +182,50 @@ public final class EmoteWording implements EmoteMessages {
      * see but not copy, which on Bedrock is not possible at all.
      */
     public static TextComponent invitation(String leadName, String emote, String token, int seconds) {
-        TextComponent line = new TextComponent(leadName
-            + " wants you in " + emote + ". You'll be moved into place and put "
-            + "back afterwards. ");
+        TextComponent line = new TextComponent(Messages.get("players.emotes.invitation",
+                "player", leadName, "emote", emote));
 
-        TextComponent accept = new TextComponent("[accept]");
+        TextComponent accept = new TextComponent(Messages.get("players.emotes.invitation-accept"));
         accept.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/emotereply accept " + token));
         accept.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-            new Text("Join " + emote)));
+            new Text(Messages.get("players.emotes.invitation-accept-hover", "emote", emote))));
+        line.addExtra(" ");
         line.addExtra(accept);
 
-        line.addExtra(new TextComponent(" "));
+        line.addExtra(" ");
 
-        TextComponent deny = new TextComponent("[deny]");
+        TextComponent deny = new TextComponent(Messages.get("players.emotes.invitation-deny"));
         deny.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/emotereply deny " + token));
         deny.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-            new Text("Turn it down")));
+            new Text(Messages.get("players.emotes.invitation-deny-hover"))));
         line.addExtra(deny);
 
-        line.addExtra(new TextComponent(" (" + seconds + "s)"));
+        line.addExtra(new TextComponent(" " + Messages.get("players.emotes.invitation-time-left", "seconds", seconds)));
         return line;
     }
 
     /** Told to the lead once the invitations are out. */
     public static String inviteSent(List<String> names, int seconds) {
-        return "Asked " + String.join(", ", names)
-            + ". It starts when everyone accepts, and expires in " + seconds + "s.";
+        return Messages.get("players.emotes.invitation-sent",
+                "names", String.join(", ", names), "seconds", seconds);
     }
 
     /** Told to the lead as each answer comes in, while others are still to reply. */
     public static String inviteAccepted(String name, int waitingOn) {
-        return name + " accepted." + (waitingOn <= 0 ? ""
-            : " Waiting on " + waitingOn + " more.");
+        return waitingOn <= 0
+                ? Messages.get("players.emotes.invitation-accepted", "name", name)
+                : Messages.get("players.emotes.invitation-accepted-waiting",
+                        "name", name, "waiting-on", waitingOn);
     }
 
     /** Told to the lead when somebody turns it down. The emote is off. */
     public static String inviteDenied(String name) {
-        return name + " turned it down.";
+        return Messages.get("players.emotes.invitation-denied", "name", name);
     }
 
     /** Told to the lead when nobody answered in time. */
     public static String inviteExpired(List<String> names) {
-        return "Nobody answered in time: " + String.join(", ", names) + ".";
+        return Messages.get("players.emotes.invitation-expired", "names", String.join(", ", names));
     }
 
     /**
@@ -235,33 +234,31 @@ public final class EmoteWording implements EmoteMessages {
      * two buttons in their chat that do nothing.
      */
     public static String inviteOff(String leadName, String emote) {
-        return leadName + "'s " + emote
-            + " is off.";
+        return Messages.get("players.emotes.invitation-called-off", "player", leadName, "emote", emote);
     }
 
     /** Told to whoever just accepted, before the emote starts. */
     public static String replyAccepted(String emote) {
-        return "You're in " + emote + ".";
+        return Messages.get("players.emotes.you-accepted", "emote", emote);
     }
 
     /** Told to whoever just declined. */
     public static String replyDenied(String emote) {
-        return "You turned down " + emote + ".";
+        return Messages.get("players.emotes.you-turned-down", "emote", emote);
     }
 
     /** The invitation was answered, withdrawn or timed out before the click landed. */
     public static String inviteGone() {
-        return "That invitation isn't waiting any more.";
+        return Messages.get("players.emotes.invitation-gone");
     }
 
     /** The lead already has one out; two at once would double-book the cast. */
     public static String inviteAlreadyOut() {
-        return "You already have an emote invitation out. Wait for it, or "
-            + "/emote stop" + ".";
+        return Messages.get("players.emotes.invitation-already-out");
     }
 
     /** Somebody named is already holding a question from somebody else. */
     public static String castAlreadyInvited(String name) {
-        return name + " is already being asked to join one.";
+        return Messages.get("players.emotes.player-already-invited", "name", name);
     }
 }

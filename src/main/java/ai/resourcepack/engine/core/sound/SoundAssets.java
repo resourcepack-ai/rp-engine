@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.SoundInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.PackContributor;
 
 import java.nio.charset.StandardCharsets;
@@ -60,8 +61,8 @@ public final class SoundAssets implements PackContributor {
                     + location.substring(location.indexOf(':') + 1) + ".ogg";
             if (!into.has(audioPath)) {
                 into.error(namespace + "/sounds", sound.id().path(),
-                        "No audio at " + audioPath + ". Minecraft only plays Ogg Vorbis; "
-                                + "an mp3 or a wav renamed to .ogg is silence.");
+                        Messages.get("console.sounds.no-audio-at-minecraft-only",
+                                "audio-path", audioPath));
                 continue;
             }
 

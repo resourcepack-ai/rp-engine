@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.skill;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,14 +42,14 @@ final class SkillParser {
 
     static Parsed parse(String raw) {
         if (raw == null) {
-            return new Parsed(null, "An empty skill line.");
+            return new Parsed(null, Messages.get("console.skills.empty-skill-line"));
         }
         String text = raw.trim();
         if (text.startsWith("- ")) {
             text = text.substring(2).trim();
         }
         if (text.isEmpty()) {
-            return new Parsed(null, "An empty skill line.");
+            return new Parsed(null, Messages.get("console.skills.empty-skill-line"));
         }
         List<String> tokens;
         try {
@@ -58,7 +60,7 @@ final class SkillParser {
         String[] head = split(tokens.get(0));
         String mechanic = head[0].toLowerCase(Locale.ROOT);
         if (mechanic.isEmpty()) {
-            return new Parsed(null, "No mechanic before " + tokens.get(0) + ".");
+            return new Parsed(null, Messages.get("console.skills.no-mechanic-before", "text", tokens.get(0)));
         }
         Map<String, String> extra = new LinkedHashMap<>();
         // skill:Name, the shorthand MythicMobs accepts for skill{s=Name}.
@@ -82,16 +84,17 @@ final class SkillParser {
             char first = token.charAt(0);
             if (first == '@') {
                 if (targeter != null) {
-                    return new Parsed(null, "Two targeters: " + targeter.name + " and " + token + ".");
+                    return new Parsed(null, Messages.get("console.skills.two-targeters-and",
+                            "name", targeter.name, "token", token));
                 }
                 String[] parts = split(token.substring(1));
                 if (parts[0].isEmpty()) {
-                    return new Parsed(null, "@ with no targeter after it.");
+                    return new Parsed(null, Messages.get("console.skills.with-no-targeter-after-it"));
                 }
                 targeter = new SkillLine.Ref(parts[0].toLowerCase(Locale.ROOT), args(parts[1], Map.of()));
             } else if (first == '~') {
                 if (trigger != null) {
-                    return new Parsed(null, "Two triggers in one line: " + token + ".");
+                    return new Parsed(null, Messages.get("console.skills.two-triggers-in-one-line", "token", token));
                 }
                 String body = token.substring(1);
                 String name = body;
@@ -106,7 +109,7 @@ final class SkillParser {
                     name = name.substring(2);
                 }
                 if (name.isEmpty()) {
-                    return new Parsed(null, "~ with no trigger after it.");
+                    return new Parsed(null, Messages.get("console.skills.with-no-trigger-after-it"));
                 }
                 trigger = new SkillLine.Trigger(name, arg);
             } else if (first == '?') {
@@ -123,14 +126,14 @@ final class SkillParser {
                 }
                 String[] parts = split(token.substring(at));
                 if (parts[0].isEmpty()) {
-                    return new Parsed(null, "? with no condition after it.");
+                    return new Parsed(null, Messages.get("console.skills.with-no-condition-after-it"));
                 }
                 conditions.add(new SkillLine.Cond(new SkillLine.Ref(parts[0].toLowerCase(Locale.ROOT),
                         args(parts[1], Map.of())), negate, onTrigger, "true", null));
             } else if (first == '<' || first == '>' || first == '=') {
                 java.util.Optional<Ranged> range = Ranged.parse(token);
                 if (range.isEmpty()) {
-                    return new Parsed(null, token + " is not a health modifier like <50% or =30%-50%.");
+                    return new Parsed(null, Messages.get("console.skills.not-a-health-modifier-like", "token", token));
                 }
                 health = new SkillLine.HealthMod(range.get(), first == '=');
             } else if (isNumber(token)) {
@@ -140,13 +143,12 @@ final class SkillParser {
                     with.put("ticks", token);
                     args = new SkillLine.Args(with, args.raw.isEmpty() ? "ticks=" + token : args.raw);
                 } else if (value < 0 || value > 1) {
-                    return new Parsed(null, token + " is not a chance: a chance is 0 to 1.");
+                    return new Parsed(null, Messages.get("console.skills.not-a-chance-a-chance", "token", token));
                 } else {
                     chance = value;
                 }
             } else {
-                return new Parsed(null, "Did not understand " + token
-                        + ". After the mechanic come @targeter, ~trigger, ?condition, a health modifier and a chance.");
+                return new Parsed(null, Messages.get("console.skills.did-not-understand-after-the", "token", token));
             }
         }
         return new Parsed(new SkillLine(mechanic, args, targeter, trigger, conditions, health, chance, text), null);
@@ -162,7 +164,7 @@ final class SkillParser {
             text = text.substring(2).trim();
         }
         if (text.isEmpty()) {
-            return new Parsed(null, "An empty condition.");
+            return new Parsed(null, Messages.get("console.skills.empty-condition"));
         }
         List<String> tokens;
         try {
@@ -194,12 +196,13 @@ final class SkillParser {
                 case "orelsecast":
                 case "power":
                     if (actionArg == null) {
-                        return new Parsed(null, action + " needs something after it: " + text + ".");
+                        return new Parsed(null, Messages.get("console.skills.needs-something-after-it",
+                                "action", action, "text", text));
                     }
                     break;
                 default:
-                    return new Parsed(null, tokens.get(1) + " is not a condition action. Use true, false, "
-                            + "cast, castinstead, orElseCast or power.");
+                    return new Parsed(null, Messages.get("console.skills.not-a-condition-action-use",
+                            "text", tokens.get(1)));
             }
         }
         SkillLine.Cond cond = new SkillLine.Cond(new SkillLine.Ref(name, args(head[1], Map.of())),
@@ -288,7 +291,8 @@ final class SkillParser {
             } else if (c == '}' || c == ']') {
                 depth--;
                 if (depth < 0) {
-                    throw new IllegalArgumentException("A " + c + " with nothing open before it.");
+                    throw new IllegalArgumentException(Messages.get("console.skills.with-nothing-open-before-it",
+                            "character", c));
                 }
             }
             if (Character.isWhitespace(c) && depth == 0) {
@@ -301,16 +305,16 @@ final class SkillParser {
             current.append(c);
         }
         if (quote != 0) {
-            throw new IllegalArgumentException("A quote that is never closed.");
+            throw new IllegalArgumentException(Messages.get("console.skills.quote-that-is-never-closed"));
         }
         if (depth != 0) {
-            throw new IllegalArgumentException("A { or [ that is never closed.");
+            throw new IllegalArgumentException(Messages.get("console.skills.or-that-is-never-closed"));
         }
         if (current.length() > 0) {
             out.add(current.toString());
         }
         if (out.isEmpty()) {
-            throw new IllegalArgumentException("An empty skill line.");
+            throw new IllegalArgumentException(Messages.get("console.skills.empty-skill-line"));
         }
         return out;
     }

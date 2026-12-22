@@ -7,6 +7,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -108,18 +110,18 @@ public final class SkillDefinitions {
 
     private static String strangerRefusal(String raw, boolean condition, Names names, int depth) {
         if (depth > 8) {
-            return "inline skills nested too deep";
+            return Messages.get("console.skills.inline-skills-nested-too-deep");
         }
         SkillParser.Parsed parsed = condition ? SkillParser.condition(raw, false) : SkillParser.parse(raw);
         if (parsed.line == null) {
-            return "it does not parse";
+            return Messages.get("console.skills.it-does-not-parse");
         }
         SkillLine line = parsed.line;
         if (!condition) {
             String mechanic = line.mechanic;
             boolean waits = mechanic.equals("delay") || mechanic.equals("wait");
             if (!waits && STRANGER_MECHANICS.stream().noneMatch(allowed -> names.same(mechanic, allowed, false))) {
-                return mechanic + " is not a mechanic a synced pack may use here";
+                return Messages.get("console.skills.not-a-mechanic-a-synced", "mechanic", mechanic);
             }
             if (names.same(mechanic, "summon", false)) {
                 String why = strangerSummon(line.args.get("type", "t", "mob", "m"));
@@ -142,7 +144,7 @@ public final class SkillDefinitions {
             if (line.targeter != null) {
                 String targeter = line.targeter.name;
                 if (STRANGER_TARGETERS.stream().noneMatch(allowed -> names.same(targeter, allowed, true))) {
-                    return "@" + targeter + " is not a targeter a synced pack may use here";
+                    return Messages.get("console.skills.not-a-targeter-a-synced", "targeter", targeter);
                 }
                 for (String value : line.targeter.args.values.values()) {
                     String why = strangerInline(value, names, depth);
@@ -193,7 +195,7 @@ public final class SkillDefinitions {
         if (!vanilla.isAlive() || vanilla == org.bukkit.entity.EntityType.PLAYER
                 || vanilla.name().equals("WITHER") || vanilla.name().equals("ENDER_DRAGON")
                 || vanilla.name().equals("ARMOR_STAND")) {
-            return "summon{type=" + type.trim() + "} is not a creature a synced pack may summon here";
+            return Messages.get("console.skills.summon-type-is-not-a", "type", type.trim());
         }
         return null;
     }
@@ -210,7 +212,7 @@ public final class SkillDefinitions {
         String lower = text.toLowerCase(Locale.ROOT);
         int colon = lower.indexOf(':');
         if (colon >= 0 && !lower.substring(0, colon).equals("studio")) {
-            return "it calls " + text + ", which is the server's own";
+            return Messages.get("console.skills.it-calls-which-is-the", "text", text);
         }
         return null;
     }
@@ -275,9 +277,8 @@ public final class SkillDefinitions {
             for (MobSkillSet set : mobs.values()) {
                 lines += set.lines.size();
             }
-            return mobs.size() + " mob" + (mobs.size() == 1 ? "" : "s") + " with " + lines + " skill line"
-                    + (lines == 1 ? "" : "s") + ", " + metaskills.size() + " metaskill"
-                    + (metaskills.size() == 1 ? "" : "s");
+            return Messages.get("console.skills.mob-with-skill-line-metaskill",
+                    "mobs", mobs.size(), "lines", lines, "metaskills", metaskills.size());
         }
     }
 
@@ -373,7 +374,7 @@ public final class SkillDefinitions {
             return Map.of();
         }
         if (!(raw instanceof Map)) {
-            diagnostics.add(Diagnostic.warning(origin, where, "variables: is not a map. Try variables: {phase: 1}."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.skills.variables-is-not-a-map")));
             return Map.of();
         }
         Map<String, String> out = new LinkedHashMap<>();
@@ -393,7 +394,7 @@ public final class SkillDefinitions {
         String where = id.path();
         Object skills = keys.get("skills");
         if (skills == null) {
-            diagnostics.add(Diagnostic.warning(origin, where, "A metaskill with no Skills: list does nothing."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.skills.metaskill-with-no-skills-list")));
             return java.util.Optional.empty();
         }
         List<SkillLine> lines = lines(skills, origin, where + ".Skills", names, false, diagnostics);
@@ -403,7 +404,8 @@ public final class SkillDefinitions {
             try {
                 cooldown = Math.max(0, Double.parseDouble(written.toString().trim()));
             } catch (NumberFormatException e) {
-                diagnostics.add(Diagnostic.warning(origin, where, "Cooldown: " + written + " is not a number of seconds."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.skills.cooldown-is-not-a-number", "value", written)));
             }
         }
         List<SkillLine.Cond> conditions = conditions(keys.get("conditions"), false, origin, where + ".Conditions",
@@ -429,13 +431,15 @@ public final class SkillDefinitions {
             String text = String.valueOf(list.get(i));
             SkillParser.Parsed parsed = SkillParser.condition(text, onTrigger);
             if (!parsed.ok()) {
-                diagnostics.add(Diagnostic.warning(origin, where + "[" + (i + 1) + "]", parsed.error + " Skipped: " + text));
+                diagnostics.add(Diagnostic.warning(origin, where + "[" + (i + 1) + "]",
+                        Messages.get("console.skills.skipped", "error", parsed.error, "text", text)));
                 continue;
             }
             SkillLine.Cond cond = parsed.line.conditions.get(0);
             if (!names.condition(cond.ref.name)) {
                 diagnostics.add(Diagnostic.warning(origin, where + "[" + (i + 1) + "]",
-                        "There is no condition " + cond.ref.name + ", so this one never passes. Skipped: " + text));
+                        Messages.get("console.skills.there-is-no-condition-so",
+                                "name", cond.ref.name, "text", text)));
                 continue;
             }
             out.add(cond);
@@ -453,7 +457,7 @@ public final class SkillDefinitions {
         List<SkillLine> out = new ArrayList<>();
         if (!(raw instanceof List)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "Not a list. Write one skill per line: - damage{a=8} @target ~onAttack"));
+                    Messages.get("console.skills.not-a-list-write-one")));
             return out;
         }
         List<?> list = (List<?>) raw;
@@ -470,7 +474,8 @@ public final class SkillDefinitions {
                     text = only.getKey() + ": " + only.getValue();
                 }
                 if (text == null) {
-                    diagnostics.add(Diagnostic.warning(origin, at, "A long-form skill needs mechanic:. Skipped."));
+                    diagnostics.add(Diagnostic.warning(origin, at,
+                            Messages.get("console.skills.long-form-skill-needs-mechanic")));
                     continue;
                 }
             } else if (entry == null) {
@@ -479,29 +484,31 @@ public final class SkillDefinitions {
                 text = entry.toString();
             }
             if (out.size() >= MAX_LINES) {
-                diagnostics.add(Diagnostic.warning(origin, at, "More than " + MAX_LINES
-                        + " skill lines; the rest are skipped. Move some into a metaskill."));
+                diagnostics.add(Diagnostic.warning(origin, at,
+                        Messages.get("console.skills.more-than-skill-lines-the", "max-lines", MAX_LINES)));
                 break;
             }
             SkillParser.Parsed parsed = SkillParser.parse(text);
             if (!parsed.ok()) {
-                diagnostics.add(Diagnostic.warning(origin, at, parsed.error + " Skipped: " + text));
+                diagnostics.add(Diagnostic.warning(origin, at,
+                        Messages.get("console.skills.skipped", "error", parsed.error, "text", text)));
                 continue;
             }
             SkillLine line = parsed.line;
             String problem = problem(line, names, mob);
             if (problem != null) {
-                diagnostics.add(Diagnostic.warning(origin, at, problem + " Skipped: " + text));
+                diagnostics.add(Diagnostic.warning(origin, at,
+                        Messages.get("console.skills.skipped", "error", problem, "text", text)));
                 continue;
             }
             String later = unregistered(line, names);
             if (later != null) {
-                diagnostics.add(Diagnostic.warning(origin, at, later + " is not registered yet. The line is kept, "
-                        + "and runs once the plugin that adds it has registered it: " + text));
+                diagnostics.add(Diagnostic.warning(origin, at, Messages.get("console.skills.not-registered-yet-the-line",
+                        "later", later, "text", text)));
             }
             if (!mob && line.trigger != null) {
-                diagnostics.add(Diagnostic.warning(origin, at, "A metaskill's line runs when the skill is cast, so its "
-                        + "~" + line.trigger.name + " is ignored: " + text));
+                diagnostics.add(Diagnostic.warning(origin, at, Messages.get("console.skills.metaskills-line-runs-when-the",
+                        "name", line.trigger.name, "text", text)));
             }
             line.source = origin + ": " + at;
             out.add(line);
@@ -522,14 +529,14 @@ public final class SkillDefinitions {
     /** The plugin names in a line nobody has registered yet, or null. */
     static String unregistered(SkillLine line, Names names) {
         if (!names.mechanic(line.mechanic)) {
-            return "Mechanic " + line.mechanic;
+            return Messages.get("console.skills.mechanic", "mechanic", line.mechanic);
         }
         if (line.targeter != null && !names.targeter(line.targeter.name)) {
             return "Targeter @" + line.targeter.name;
         }
         for (SkillLine.Cond cond : line.conditions) {
             if (!names.condition(cond.ref.name)) {
-                return "Condition " + cond.ref.name;
+                return Messages.get("console.skills.condition", "name", cond.ref.name);
             }
         }
         return null;
@@ -538,29 +545,31 @@ public final class SkillDefinitions {
     /** Why a parsed line cannot run, or null when it can. */
     static String problem(SkillLine line, Names names, boolean mob) {
         if (!names.mechanic(line.mechanic) && !plugins(line.mechanic)) {
-            return "There is no mechanic " + line.mechanic + ".";
+            return Messages.get("console.skills.there-is-no-mechanic", "mechanic", line.mechanic);
         }
         if (line.targeter != null && !names.targeter(line.targeter.name) && !plugins(line.targeter.name)) {
-            return "There is no targeter @" + line.targeter.name + ".";
+            return Messages.get("console.skills.there-is-no-targeter", "name", line.targeter.name);
         }
         for (SkillLine.Cond cond : line.conditions) {
             if (!names.condition(cond.ref.name) && !plugins(cond.ref.name)) {
-                return "There is no condition " + cond.ref.name + ".";
+                return Messages.get("console.skills.there-is-no-condition", "name", cond.ref.name);
             }
         }
         if (mob && line.trigger != null) {
             String trigger = TRIGGERS.get(line.trigger.name);
             if (trigger == null) {
-                return "There is no trigger ~on" + line.trigger.name + ". The triggers are "
-                        + String.join(", ", new java.util.TreeSet<>(Set.copyOf(TRIGGERS.values()))) + ".";
+                return Messages.get("console.skills.there-is-no-trigger-on",
+                        "name", line.trigger.name,
+                        "triggers", String.join(", ", new java.util.TreeSet<>(Set.copyOf(TRIGGERS.values()))));
             }
             if (trigger.equals("timer")) {
                 try {
                     if (line.trigger.arg == null || Integer.parseInt(line.trigger.arg.trim()) <= 0) {
-                        return "~onTimer needs its interval in ticks: ~onTimer:100.";
+                        return Messages.get("console.skills.ontimer-needs-its-interval-in");
                     }
                 } catch (NumberFormatException e) {
-                    return "~onTimer:" + line.trigger.arg + " is not a number of ticks.";
+                    return Messages.get("console.skills.ontimer-is-not-a-number",
+                            "ticks", line.trigger.arg);
                 }
             }
         }

@@ -8,6 +8,7 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.IconInfo;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.PackMeta;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.PackFiles;
 
 import java.util.ArrayList;
@@ -82,11 +83,11 @@ public final class IconDefinitions {
             Integer codepoint = codepoints.get(definition.id());
             if (codepoint == null) {
                 diagnostics.add(Diagnostic.error(definition.origin(), definition.id().path(),
-                        "There is no room left in the Private Use Area: "
-                                + GlyphAllocator.capacity()
-                                + " glyphs is the limit, across icons (one per frame), screens and HUDs together"
-                                + (GlyphAllocator.start() > GlyphAllocator.FIRST_CODEPOINT
-                                        ? ", from glyphs.first in config.yml." : ".")));
+                        GlyphAllocator.start() > GlyphAllocator.FIRST_CODEPOINT
+                                ? Messages.get("console.icons.there-is-no-room-left",
+                                        "capacity", GlyphAllocator.capacity())
+                                : Messages.get("console.icons.there-is-no-room-left-in",
+                                        "capacity", GlyphAllocator.capacity())));
                 continue;
             }
             Motion motion = motions.getOrDefault(definition.id(), Motion.STILL);
@@ -124,9 +125,9 @@ public final class IconDefinitions {
         String where = definition.id().path();
         for (String ignored : List.of("file", "gif", "grid", "animation", "height")) {
             if (body.has(ignored)) {
-                diagnostics.add(Diagnostic.warning(origin, where, ignored + ": is ignored on a rank tag, which is "
-                        + "drawn from its tag: and is as big as that drawing. Use tag.scale to make it bigger"
-                        + (ignored.equals("animation") ? ", and tag.animation to make it move." : ".")));
+                diagnostics.add(Diagnostic.warning(origin, where, ignored.equals("animation")
+                        ? Messages.get("console.icons.ignored-on-a-rank-tag", "ignored", ignored)
+                        : Messages.get("console.icons.ignored-on-a-rank-tag-which", "ignored", ignored)));
             }
         }
         Optional<RankTags.Spec> spec = RankTags.parse(tag, origin, where, diagnostics);
@@ -135,15 +136,14 @@ public final class IconDefinitions {
         }
         RankTags.Drawn drawn = RankTags.render(spec.get());
         if (!drawn.fits()) {
-            diagnostics.add(Diagnostic.error(origin, where, "The tag is " + drawn.width() + " by " + drawn.height()
-                    + " pixels, and a font glyph can be at most " + RankTags.MAX_EDGE
-                    + " either way. Use fewer letters, less padding or a smaller scale."));
+            diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.icons.tag-is-by-pixels-and",
+                    "width", drawn.width(), "height", drawn.height(), "max-edge", RankTags.MAX_EDGE)));
             return Optional.empty();
         }
         int ascent = body.integer("ascent").orElse(drawn.ascent());
         if (ascent > drawn.height()) {
-            diagnostics.add(Diagnostic.warning(origin, where, "ascent: " + ascent + " is greater than the tag's height "
-                    + drawn.height() + ", which the game refuses to draw at all. Using " + drawn.height() + "."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.icons.ascent-is-greater-than-the",
+                    "ascent", ascent, "height", drawn.height())));
             ascent = drawn.height();
         }
         tags.put(definition.id(), spec.get());
@@ -153,8 +153,8 @@ public final class IconDefinitions {
         // end of a placeholder's name, so it is held to what one can say.
         body.string("slot").map(slot -> slot.trim().toLowerCase(Locale.ROOT)).ifPresent(slot -> {
             if (!slot.matches("[a-z0-9_]+") || slot.equals("id") || slot.startsWith("id_")) {
-                diagnostics.add(Diagnostic.warning(origin, where, "slot: " + slot + " is not a slot name. Use "
-                        + "letters, digits and _, and not id, which %rpengine_tag_id% already is. Using the main slot."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.icons.slot-is-not-a-slot", "slot", slot)));
             } else {
                 slots.put(definition.id(), slot);
             }
@@ -189,14 +189,14 @@ public final class IconDefinitions {
 
         if (height < 1 || height > 256) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "height: " + height + " is outside 1 to 256. Using 8."));
+                    Messages.get("console.icons.height-is-outside-1-to", "height", height)));
             height = 8;
             ascent = Math.min(ascent, height);
         }
         if (ascent > height) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "ascent: " + ascent + " is greater than height: " + height
-                            + ", which the game refuses to draw at all. Using " + height + "."));
+                    Messages.get("console.icons.ascent-is-greater-than-height",
+                            "ascent", ascent, "height", height)));
             ascent = height;
         }
         IconInfo icon = IconInfo.of(definition.id(), file, height, ascent, codepoint);
@@ -232,8 +232,8 @@ public final class IconDefinitions {
             }
             if (word.chars().anyMatch(Character::isWhitespace) || word.length() > 32) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "aliases: \"" + alias + "\" is skipped. Chat matches an alias as one word on its own, "
-                                + "so it cannot contain a space, and it has to be 32 characters or fewer."));
+                        Messages.get("console.icons.aliases-is-skipped-chat-matches",
+                                "alias", alias)));
                 continue;
             }
             if (!kept.contains(word)) {
@@ -268,7 +268,8 @@ public final class IconDefinitions {
                     kept.add(alias);
                 } else {
                     diagnostics.add(Diagnostic.warning(origins.getOrDefault(id, ""), id.path(),
-                            "aliases: \"" + alias + "\" is already " + first + "'s, so it types that icon, not this one."));
+                            Messages.get("console.icons.aliases-is-already-s-so",
+                                    "alias", alias, "first", first)));
                 }
             }
             if (kept.size() != icon.aliases().size()) {
@@ -310,36 +311,34 @@ public final class IconDefinitions {
         Optional<Integer> askedFrames = animation.flatMap(a -> a.integer("frames"));
         askedFps.filter(fps -> fps < 1 || fps > IconInfo.MAX_FPS).ifPresent(fps ->
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "animation.fps: " + fps + " is outside 1 to " + IconInfo.MAX_FPS
-                                + ". Nothing the server sends changes faster than once a tick, so "
-                                + Math.max(1, Math.min(IconInfo.MAX_FPS, fps)) + " is used.")));
+                        Messages.get("console.icons.animation-fps-is-outside-1",
+                                "fps", fps, "max-fps", IconInfo.MAX_FPS,
+                                "min", Math.max(1, Math.min(IconInfo.MAX_FPS, fps))))));
 
         String gif = gifOf(body);
         if (gif != null) {
             if (body.node("grid").isPresent()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "grid: is ignored on a GIF, whose frames are the animation rather than cells of a sheet."));
+                        Messages.get("console.icons.grid-is-ignored-on-a")));
             }
             String location = FontAssets.textureOf(definition.id().namespace(), gif);
             String source = FontAssets.gifSource(location);
             Optional<byte[]> bytes = files.find(source, namespaces);
             if (bytes.isEmpty()) {
-                diagnostics.add(Diagnostic.error(origin, where, "No GIF at " + source + "."));
+                diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.icons.no-gif-at", "source", source)));
                 return Motion.BROKEN;
             }
             Optional<GifFrames> read = GifFrames.measure(bytes.get(), IconInfo.MAX_FRAMES);
             if (read.isEmpty()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        source + " could not be read as a GIF. Re-export it, or draw the frames as a strip "
-                                + "and use file: with animation.frames."));
+                        Messages.get("console.icons.could-not-be-read-as", "source", source)));
                 return Motion.BROKEN;
             }
             GifFrames frames = read.get();
             if (frames.total() > IconInfo.MAX_FRAMES) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        source + " has " + frames.total() + " frames and an icon can have "
-                                + IconInfo.MAX_FRAMES + ", one codepoint each. The first "
-                                + IconInfo.MAX_FRAMES + " are used."));
+                        Messages.get("console.icons.has-frames-and-an-icon",
+                                "source", source, "total", frames.total(), "max-frames", IconInfo.MAX_FRAMES)));
             }
             int count = frames.count();
             if (askedFrames.isPresent()) {
@@ -348,8 +347,8 @@ public final class IconDefinitions {
                     count = asked;
                 } else {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "animation.frames: " + asked + " is not between 1 and the " + count
-                                    + " frames the GIF has, so all " + count + " are used."));
+                            Messages.get("console.icons.animation-frames-is-not-between",
+                                    "asked", asked, "count", count)));
                 }
             }
             int fps = askedFps.orElse(frames.fps(IconInfo.MAX_FPS));
@@ -361,20 +360,19 @@ public final class IconDefinitions {
         }
         if (body.node("grid").isPresent()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "animation: on a grid: sheet is not supported. An animation is a strip of frames stacked "
-                            + "top to bottom, or a GIF. The cell is drawn as a still picture."));
+                    Messages.get("console.icons.animation-on-a-grid-sheet")));
             return Motion.STILL;
         }
         int frames = askedFrames.orElse(1);
         if (frames < 1) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "animation.frames: " + frames + " is not a number of frames. The whole picture is used."));
+                    Messages.get("console.icons.animation-frames-is-not-a", "frames", frames)));
             return Motion.STILL;
         }
         if (frames > IconInfo.MAX_FRAMES) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "animation.frames: " + frames + " is more than the " + IconInfo.MAX_FRAMES
-                            + " an icon can have, one codepoint each. Its first frame is drawn as a still picture."));
+                    Messages.get("console.icons.animation-frames-is-more-than",
+                            "frames", frames, "max-frames", IconInfo.MAX_FRAMES)));
             return new Motion(frames, 1, IconInfo.DEFAULT_FPS, true, null, false);
         }
         return new Motion(frames, frames, askedFps.orElse(IconInfo.DEFAULT_FPS), loops, null, false);
@@ -412,14 +410,14 @@ public final class IconDefinitions {
         int cell = grid.integer("cell").orElse(1);
         if (rows < 1 || columns < 1 || rows > 16 || columns > 16) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "grid: " + rows + " rows by " + columns + " columns is outside 1 to 16 each. "
-                            + "The whole picture is used."));
+                    Messages.get("console.icons.grid-rows-by-columns-is",
+                            "rows", rows, "columns", columns)));
             return icon;
         }
         if (cell < 1 || cell > rows * columns) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "grid.cell: " + cell + " is not one of the " + rows * columns
-                            + " cells, which are numbered from 1. The whole picture is used."));
+                    Messages.get("console.icons.grid-cell-is-not-one",
+                            "cell", cell, "cells", rows * columns)));
             return icon;
         }
         return icon.withCell(rows, columns, cell);

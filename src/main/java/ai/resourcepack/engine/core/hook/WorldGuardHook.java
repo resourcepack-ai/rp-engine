@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.event.ModelBreakEvent;
 import ai.resourcepack.engine.api.event.ModelPlaceEvent;
 import ai.resourcepack.engine.api.event.ItemUseEvent;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldguard.LocalPlayer;
 import com.sk89q.worldguard.WorldGuard;
@@ -73,7 +75,7 @@ public final class WorldGuardHook implements Listener {
         } catch (NoClassDefFoundError | RuntimeException e) {
             // A WorldGuard too old or too new for these calls. The rest of the
             // plugin does not care and must not fail to load over it.
-            plugin.getLogger().info("WorldGuard is present but its flags could not be registered.");
+            plugin.getLogger().info(Messages.get("console.hooks.worldguard-is-present-but-its"));
         }
     }
 

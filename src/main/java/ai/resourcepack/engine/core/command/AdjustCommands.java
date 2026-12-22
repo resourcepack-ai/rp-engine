@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.command;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.model.ModelAdjust;
 
 import net.md_5.bungee.api.chat.BaseComponent;
@@ -61,18 +62,18 @@ public final class AdjustCommands implements Area {
 
     @Override
     public String title() {
-        return "Adjusting placed models";
+        return Messages.get("help.titles.adjusting-placed-models");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("adjust", "pick the model you look at, with buttons"),
-                Help.of("adjust", "move <direction> [pixels]", "left, right, up, down, forward, back"),
-                Help.of("adjust", "turn <degrees>", "clockwise; negative turns back"),
-                Help.of("adjust", "size <times>", "0.125 to 8"),
-                Help.of("adjust", "center", "center its cubes over the block"),
-                Help.of("adjust", "reset", "back to how it was placed"));
+                Help.of("adjust", Messages.get("help.adjust.pick-the-model-you-look")),
+                Help.of("adjust", "move <direction> [pixels]", Messages.get("help.adjust.left-right-up-down-forward")),
+                Help.of("adjust", "turn <degrees>", Messages.get("help.adjust.clockwise-negative-turns-back")),
+                Help.of("adjust", "size <times>", Messages.get("help.adjust.0-125-to-8")),
+                Help.of("adjust", "center", Messages.get("help.adjust.center-its-cubes-over-the")),
+                Help.of("adjust", "reset", Messages.get("help.adjust.back-to-how-it-was")));
     }
 
     @Override
@@ -88,7 +89,7 @@ public final class AdjustCommands implements Area {
     @Override
     public boolean run(CommandSender sender, String sub, String[] args) {
         if (!(sender instanceof Player player)) {
-            Reply.to(sender, "Only a player can look at a model.");
+            Reply.to(sender, Messages.get("commands.adjust.only-a-player-can-look"));
             return true;
         }
         String verb = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
@@ -97,7 +98,7 @@ public final class AdjustCommands implements Area {
         }
         if (verb.equals("done")) {
             selected.remove(player.getUniqueId());
-            Reply.to(player, "Done adjusting.");
+            Reply.to(player, Messages.get("commands.adjust.done-adjusting"));
             return true;
         }
         if (verb.equals("step")) {
@@ -109,20 +110,20 @@ public final class AdjustCommands implements Area {
         }
         Optional<Interaction> found = current(player);
         if (found.isEmpty()) {
-            Reply.error(player, "Look at a placed model and run /rp adjust first.");
+            Reply.error(player, Messages.get("commands.adjust.look-at-a-placed-model"));
             return true;
         }
         Interaction hitbox = found.get();
         switch (verb) {
             case "move" -> {
                 if (args.length < 3) {
-                    Reply.to(player, "/rp adjust move <left|right|up|down|forward|back> [pixels]");
+                    Reply.to(player, Messages.get("commands.adjust.rp-adjust-move-left-right"));
                     return true;
                 }
                 int pixels = args.length > 3 ? parseInt(args[3], step(player)) : step(player);
                 double[] way = direction(player, args[2].toLowerCase(Locale.ROOT));
                 if (way == null) {
-                    Reply.error(player, args[2] + " is not a direction: left, right, up, down, forward or back.");
+                    Reply.error(player, Messages.get("commands.adjust.not-a-direction-left-right", "name", args[2]));
                     return true;
                 }
                 double blocks = pixels / 16.0;
@@ -130,19 +131,19 @@ public final class AdjustCommands implements Area {
             }
             case "turn" -> {
                 if (args.length < 3) {
-                    Reply.to(player, "/rp adjust turn <degrees>");
+                    Reply.to(player, Messages.get("commands.adjust.rp-adjust-turn-degrees"));
                     return true;
                 }
                 Float degrees = parseFloat(args[2]);
                 if (degrees == null) {
-                    Reply.error(player, args[2] + " is not a number of degrees.");
+                    Reply.error(player, Messages.get("commands.adjust.not-a-number-of-degrees", "name", args[2]));
                     return true;
                 }
                 adjust.turn(hitbox, degrees);
             }
             case "size" -> {
                 if (args.length < 3) {
-                    Reply.to(player, "/rp adjust size <times>");
+                    Reply.to(player, Messages.get("commands.adjust.rp-adjust-size-times"));
                     return true;
                 }
                 String raw = args[2];
@@ -151,20 +152,20 @@ public final class AdjustCommands implements Area {
                         ? addTo(now, parseFloat(raw))
                         : parseFloat(raw.startsWith("x") ? raw.substring(1) : raw);
                 if (size == null || !(size > 0f)) {
-                    Reply.error(player, raw + " is not a size. 1 is as it was made, 2 is twice as big.");
+                    Reply.error(player, Messages.get("commands.adjust.not-a-size-1-is", "value", raw));
                     return true;
                 }
                 adjust.size(hitbox, size);
             }
             case "centre", "center" -> {
                 if (adjust.centre(hitbox).isEmpty()) {
-                    Reply.error(player, "Can't read that model's shape here, so it can't be centered. Move it instead.");
+                    Reply.error(player, Messages.get("commands.adjust.cant-read-that-models-shape"));
                     return true;
                 }
             }
             case "reset" -> adjust.reset(hitbox);
             default -> {
-                Reply.error(player, verb + " is not something adjust does. Try /rp adjust.");
+                Reply.error(player, Messages.get("commands.adjust.not-something-adjust-does-try", "verb", verb));
                 return true;
             }
         }
@@ -200,7 +201,7 @@ public final class AdjustCommands implements Area {
     private boolean pick(Player player) {
         Optional<Interaction> looked = adjust.lookedAt(player);
         if (looked.isEmpty()) {
-            Reply.error(player, "Look at a placed model, within a few blocks, and run /rp adjust again.");
+            Reply.error(player, Messages.get("commands.adjust.look-at-a-placed-model-within"));
             return true;
         }
         selected.put(player.getUniqueId(), looked.get().getUniqueId());
@@ -260,47 +261,63 @@ public final class AdjustCommands implements Area {
         int step = step(player);
         ChatStyle style = Reply.style();
 
-        Reply.heading(player, "Adjusting " + adjust.nameOf(hitbox), "");
+        Reply.heading(player, Messages.get("commands.adjust.adjusting", "name", adjust.nameOf(hitbox)), "");
 
-        List<BaseComponent> move = line("Move");
-        move.add(button("← Left", "/rp adjust move left " + step, "Move it " + px(step) + " to your left"));
-        move.add(button("Right →", "/rp adjust move right " + step, "Move it " + px(step) + " to your right"));
-        move.add(button("↑ Away", "/rp adjust move forward " + step, "Move it " + px(step) + " away from you"));
-        move.add(button("↓ Closer", "/rp adjust move back " + step, "Move it " + px(step) + " towards you"));
-        move.add(button("Up", "/rp adjust move up " + step, "Move it " + px(step) + " up"));
-        move.add(button("Down", "/rp adjust move down " + step, "Move it " + px(step) + " down"));
+        List<BaseComponent> move = line(Messages.get("commands.adjust.move"));
+        move.add(button(Messages.get("commands.adjust.left"), "/rp adjust move left " + step,
+                Messages.get("commands.adjust.move-it-to-your-left", "distance", px(step))));
+        move.add(button(Messages.get("commands.adjust.right"), "/rp adjust move right " + step,
+                Messages.get("commands.adjust.move-it-to-your-right", "distance", px(step))));
+        move.add(button(Messages.get("commands.adjust.away"), "/rp adjust move forward " + step,
+                Messages.get("commands.adjust.move-it-away-from-you", "distance", px(step))));
+        move.add(button(Messages.get("commands.adjust.closer"), "/rp adjust move back " + step,
+                Messages.get("commands.adjust.move-it-towards-you", "distance", px(step))));
+        move.add(button("Up", "/rp adjust move up " + step,
+                Messages.get("commands.adjust.move-it-up", "distance", px(step))));
+        move.add(button(Messages.get("commands.adjust.down"), "/rp adjust move down " + step,
+                Messages.get("commands.adjust.move-it-down", "distance", px(step))));
         send(player, move);
 
-        List<BaseComponent> stepLine = line("Step");
+        List<BaseComponent> stepLine = line(Messages.get("commands.adjust.step"));
         for (int option : STEPS) {
             stepLine.add(option == step
                     ? label(style.accent() + "[" + option + "px] ")
-                    : button(option + "px", "/rp adjust step " + option,
-                            option == 16 ? "Move a whole block at a time" : "Move " + px(option) + " at a time"));
+                    : button(Messages.get("commands.adjust.px", "option", option), "/rp adjust step " + option,
+                            option == 16
+                                    ? Messages.get("commands.adjust.move-a-whole-block-at")
+                                    : Messages.get("commands.adjust.move-at-a-time", "distance", px(option))));
         }
         send(player, stepLine);
 
-        List<BaseComponent> turn = line("Turn");
-        turn.add(button("−" + BIG_TURN + "°", "/rp adjust turn -" + BIG_TURN, "Turn it a quarter counterclockwise"));
-        turn.add(button("−" + SMALL_TURN + "°", "/rp adjust turn -" + SMALL_TURN, "Turn it " + SMALL_TURN + "° counterclockwise"));
-        turn.add(button("+" + SMALL_TURN + "°", "/rp adjust turn " + SMALL_TURN, "Turn it " + SMALL_TURN + "° clockwise"));
-        turn.add(button("+" + BIG_TURN + "°", "/rp adjust turn " + BIG_TURN, "Turn it a quarter clockwise"));
+        List<BaseComponent> turn = line(Messages.get("commands.adjust.turn"));
+        turn.add(button("−" + BIG_TURN + "°", "/rp adjust turn -" + BIG_TURN,
+                Messages.get("commands.adjust.turn-it-a-quarter-counterclockwise")));
+        turn.add(button("−" + SMALL_TURN + "°", "/rp adjust turn -" + SMALL_TURN,
+                Messages.get("commands.adjust.turn-it-counterclockwise", "degrees", SMALL_TURN)));
+        turn.add(button("+" + SMALL_TURN + "°", "/rp adjust turn " + SMALL_TURN,
+                Messages.get("commands.adjust.turn-it-clockwise", "degrees", SMALL_TURN)));
+        turn.add(button("+" + BIG_TURN + "°", "/rp adjust turn " + BIG_TURN,
+                Messages.get("commands.adjust.turn-it-a-quarter-clockwise")));
         send(player, turn);
 
-        List<BaseComponent> size = line("Size");
-        size.add(button("−", "/rp adjust size -" + SIZE_STEP, "Make it smaller"));
+        List<BaseComponent> size = line(Messages.get("commands.adjust.size"));
+        size.add(button("−", "/rp adjust size -" + SIZE_STEP, Messages.get("commands.adjust.make-it-smaller")));
         size.add(label(style.accent() + "×" + trim(now.size()) + " "));
-        size.add(button("+", "/rp adjust size +" + SIZE_STEP, "Make it bigger"));
+        size.add(button("+", "/rp adjust size +" + SIZE_STEP, Messages.get("commands.adjust.make-it-bigger")));
         send(player, size);
 
         List<BaseComponent> end = line("");
-        end.add(button("Center", "/rp adjust center", "Put its cubes in the middle of its block"));
-        end.add(button("Reset", "/rp adjust reset", "Back to how it was placed"));
-        end.add(button("Done", "/rp adjust done", "Stop adjusting it"));
+        end.add(button(Messages.get("commands.adjust.center"), "/rp adjust center",
+                Messages.get("commands.adjust.put-its-cubes-in-the")));
+        end.add(button(Messages.get("commands.adjust.reset"), "/rp adjust reset",
+                Messages.get("commands.adjust.back-to-how-it-was")));
+        end.add(button(Messages.get("commands.adjust.done"), "/rp adjust done",
+                Messages.get("commands.adjust.stop-adjusting-it")));
         send(player, end);
 
-        Reply.note(player, "Offset " + px(now.x()) + ", " + px(now.y()) + ", " + px(now.z())
-                + "  ·  facing " + Math.floorMod(Math.round(now.yaw()), 360) + "°");
+        Reply.note(player, Messages.get("commands.adjust.offset-facing",
+                "x", px(now.x()), "y", px(now.y()), "z", px(now.z()),
+                "degrees", Math.floorMod(Math.round(now.yaw()), 360)));
     }
 
     private static List<BaseComponent> line(String title) {
@@ -334,7 +351,7 @@ public final class AdjustCommands implements Area {
     }
 
     private static String px(int pixels) {
-        return pixels == 1 ? "1 pixel" : pixels + " pixels";
+        return Messages.get("commands.adjust.pixels", "count", pixels);
     }
 
     /** Blocks as pixels, how the editor counts them. */

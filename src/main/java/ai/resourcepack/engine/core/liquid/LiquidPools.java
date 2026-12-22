@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.liquid;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 
@@ -225,7 +227,7 @@ public final class LiquidPools {
                 if (pool != null && pool.world != null && pool.liquid != null) {
                     read.add(pool);
                 } else {
-                    logger.warning("liquids.json holds a pool with no world or no liquid. Skipped.");
+                    logger.warning(Messages.get("console.liquids.liquids-json-holds-a-pool"));
                 }
             }
             pools = List.copyOf(read);
@@ -233,7 +235,7 @@ public final class LiquidPools {
             // Kept rather than overwritten: a file somebody hand-edited into
             // invalidity is one they can still fix, and rewriting it here would
             // throw away the pools they were trying to keep.
-            logger.warning("liquids.json could not be read, so no pools are active: " + e.getMessage());
+            logger.warning(Messages.get("console.liquids.liquids-json-could-not-be", "error", e.getMessage()));
         }
     }
 
@@ -245,7 +247,7 @@ public final class LiquidPools {
             Files.createDirectories(file.getParentFile().toPath());
             Files.write(file.toPath(), gson.toJson(saved).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            logger.warning("Could not write liquids.json: " + e.getMessage());
+            logger.warning(Messages.get("console.liquids.could-not-write-liquids-json", "error", e.getMessage()));
         }
     }
 }

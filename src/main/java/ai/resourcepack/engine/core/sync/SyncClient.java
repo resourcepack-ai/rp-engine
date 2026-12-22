@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.sync;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
 
@@ -578,7 +580,7 @@ public final class SyncClient {
             return;
         }
         if (connect()) {
-            logger.info("Reconnected to studio.");
+            logger.info(Messages.get("console.sync.reconnected-to-studio"));
         } else {
             scheduleReconnect();
         }
@@ -602,7 +604,7 @@ public final class SyncClient {
 
                 @Override
                 public void onOpen(ServerHandshake handshake) {
-                    logger.info("Paired with studio.");
+                    logger.info(Messages.get("console.sync.paired-with-studio"));
                 }
 
                 @Override
@@ -616,13 +618,15 @@ public final class SyncClient {
                     // something in the middle will eventually close it; `lost`
                     // reopens it while anybody here holds a code (or always, on
                     // a trusted server), and the open relinks them.
-                    logger.info("Studio pairing closed" + (reason.isEmpty() ? "." : ": " + reason));
+                    logger.info(reason.isEmpty()
+                            ? Messages.get("console.sync.studio-pairing-closed")
+                            : Messages.get("console.sync.studio-pairing-closed-2", "reason", reason));
                     lost(this);
                 }
 
                 @Override
                 public void onError(Exception e) {
-                    logger.warning("Studio pairing error: " + e.getMessage());
+                    logger.warning(Messages.get("console.sync.studio-pairing-error", "error", e.getMessage()));
                 }
             };
             client.setConnectionLostTimeout(PING_SECONDS);
@@ -630,7 +634,7 @@ public final class SyncClient {
             // reporting success and failing somewhere the player cannot see.
             boolean opened = client.connectBlocking(10, java.util.concurrent.TimeUnit.SECONDS);
             if (!opened) {
-                logger.warning("Could not reach studio at " + url + ".");
+                logger.warning(Messages.get("console.sync.could-not-reach-studio-at", "url", url));
                 return false;
             }
             socket = client;
@@ -645,7 +649,7 @@ public final class SyncClient {
             }
             return true;
         } catch (URISyntaxException e) {
-            logger.warning("The sync url " + url + " is not a url.");
+            logger.warning(Messages.get("console.sync.sync-url-is-not-a", "url", url));
             return false;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -754,7 +758,8 @@ public final class SyncClient {
                 }
             }
         } catch (IOException e) {
-            logger.warning("Could not read the Studio sync claims in " + claimsFile + ": " + e.getMessage());
+            logger.warning(Messages.get("console.sync.could-not-read-the-studio",
+                    "claims-file", claimsFile, "error", e.getMessage()));
         }
     }
 
@@ -783,7 +788,8 @@ public final class SyncClient {
                     Files.move(temp, claimsFile, StandardCopyOption.REPLACE_EXISTING);
                 }
             } catch (IOException e) {
-                logger.warning("Could not save the Studio sync claims to " + claimsFile + ": " + e.getMessage());
+                logger.warning(Messages.get("console.sync.could-not-save-the-studio",
+                        "claims-file", claimsFile, "error", e.getMessage()));
             }
         }
     }

@@ -4,6 +4,7 @@ import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ScoreboardInfo;
 import ai.resourcepack.engine.api.Scoreboards;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.font.IconsImpl;
 import ai.resourcepack.engine.core.font.OverlayRuntime;
@@ -257,8 +258,8 @@ public final class ScoreboardRuntime implements Scoreboards, Listener {
             unsupported = true;
             view.board = null;
             view.showing = null;
-            plugin.getLogger().log(Level.WARNING, "Scoreboards cannot be shown on this server version, so "
-                    + "scoreboards/ is ignored until RP Engine is updated: " + e, e);
+            plugin.getLogger().log(Level.WARNING,
+                    Messages.get("console.scoreboards.scoreboards-cannot-be-shown-on", "error", e), e);
         }
     }
 

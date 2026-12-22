@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -67,8 +69,8 @@ final class ItemsAdderSound {
             if (!paths.isEmpty()) {
                 if (paths.size() > 1) {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "picks one of " + paths.size() + " files at random. An RP Engine sound plays one "
-                                    + "file, so only " + paths.get(0) + " came across."));
+                            Messages.get("console.imports.itemsadder.picks-one-of-files-at",
+                                    "count", paths.size(), "file", paths.get(0))));
                 }
                 sound.put("file", file(paths.get(0), namespace));
             }
@@ -87,8 +89,8 @@ final class ItemsAdderSound {
             if (entry.raw("jukebox") != null) skipped.add("jukebox");
             if (!skipped.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        String.join(", ", skipped) + " have no RP Engine equivalent and were skipped. "
-                                + "The sound itself still plays."));
+                        Messages.get("console.imports.itemsadder.have-no-rp-engine-equivalent-and",
+                                "skipped", String.join(", ", skipped))));
             }
         }
         return out;
@@ -105,13 +107,13 @@ final class ItemsAdderSound {
         try {
             JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
             if (!parsed.isJsonObject()) {
-                diagnostics.add(Diagnostic.warning(origin, "is not a JSON object, so none of its sounds were read."));
+                diagnostics.add(Diagnostic.warning(origin, Messages.get("console.imports.itemsadder.not-a-json-object-so")));
                 return out;
             }
             root = parsed.getAsJsonObject();
         } catch (IOException | JsonParseException e) {
-            diagnostics.add(Diagnostic.warning(origin, "could not be read as JSON, so none of its sounds were read. "
-                    + firstLine(e)));
+            diagnostics.add(Diagnostic.warning(origin, Messages.get("console.imports.itemsadder.could-not-be-read-as",
+                    "first-line", firstLine(e))));
             return out;
         }
 
@@ -124,26 +126,28 @@ final class ItemsAdderSound {
                 entry.getAsJsonArray("sounds").forEach(variants::add);
             }
             if (variants.isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, id, "names no sound file, so it was skipped."));
+                diagnostics.add(Diagnostic.warning(origin, id,
+                        Messages.get("console.imports.itemsadder.names-no-sound-file-so")));
                 continue;
             }
             JsonElement first = variants.get(0);
             JsonObject detail = first.isJsonObject() ? first.getAsJsonObject() : new JsonObject();
             String name = first.isJsonObject() ? text(detail, "name") : first.getAsString();
             if (name == null) {
-                diagnostics.add(Diagnostic.warning(origin, id, "names no sound file, so it was skipped."));
+                diagnostics.add(Diagnostic.warning(origin, id,
+                        Messages.get("console.imports.itemsadder.names-no-sound-file-so")));
                 continue;
             }
             if ("event".equals(text(detail, "type"))) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "plays another sound event (" + name + ") rather than a file, which an RP Engine sound "
-                                + "cannot, so it was skipped."));
+                        Messages.get("console.imports.itemsadder.plays-another-sound-event-rather",
+                                "name", name)));
                 continue;
             }
             if (variants.size() > 1) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "picks one of " + variants.size() + " files at random. An RP Engine sound plays one "
-                                + "file, so only " + name + " came across."));
+                        Messages.get("console.imports.itemsadder.picks-one-of-files-at-random",
+                                "count", variants.size(), "name", name)));
             }
 
             Map<String, Object> sound = new LinkedHashMap<>();
@@ -154,8 +158,8 @@ final class ItemsAdderSound {
                     sound.put("subtitle", lang.get(subtitle));
                 } else {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "has the subtitle key " + subtitle + ", and the pack has no English text for it. An RP "
-                                    + "Engine subtitle is the text itself, so it was left out."));
+                            Messages.get("console.imports.itemsadder.has-the-subtitle-key-and",
+                                    "subtitle", subtitle)));
                 }
             }
             if (text(detail, "volume") != null) sound.put("volume", text(detail, "volume"));

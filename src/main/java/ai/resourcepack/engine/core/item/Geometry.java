@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.item;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -222,7 +224,7 @@ public final class Geometry {
         try {
             return Optional.of(Files.readAllBytes(file));
         } catch (IOException e) {
-            onProblem.accept("Could not measure " + id + ": " + e.getMessage());
+            onProblem.accept(Messages.get("console.items.could-not-measure", "id", id, "error", e.getMessage()));
             return Optional.empty();
         }
     }

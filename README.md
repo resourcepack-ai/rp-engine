@@ -59,6 +59,12 @@ vehicles, your comments — untouched.
 Turn it off in `config.yml` under `edit:` if you would rather nothing here
 talked to the outside world. Everything else works exactly the same.
 
+## Another language
+
+Everything the plugin says, in chat and in the console, is in
+`plugins/RPEngine/messages.yml`. Change the text and `/rp reload`. Updates add
+new messages to the file and leave the lines you changed as you wrote them.
+
 ## Requirements
 
 - **Minecraft 1.19.4 or newer.** The floor is where display entities arrived;

@@ -8,6 +8,8 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.RecipeInfo;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,8 +60,8 @@ public final class RecipeDefinitions {
             type = RecipeInfo.Type.valueOf(declared);
         } catch (IllegalArgumentException e) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "type: " + declared.toLowerCase(Locale.ROOT) + " is not a kind of recipe. One of: "
-                            + types() + "."));
+                    Messages.get("console.recipes.type-is-not-a-kind",
+                            "value", declared.toLowerCase(Locale.ROOT), "types", types())));
             return Optional.empty();
         }
 
@@ -76,15 +78,14 @@ public final class RecipeDefinitions {
         Optional<String> result = body.string("result");
         if (result.isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "No result. A recipe has to make something - a content id, or a vanilla "
-                            + "material like DIAMOND."));
+                    Messages.get("console.recipes.no-result-a-recipe-has")));
             return Optional.empty();
         }
 
         int amount = body.integer("amount").orElse(1);
         if (amount < 1 || amount > 64) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "amount: " + amount + " is outside 1 to 64. Using 1."));
+                    Messages.get("console.recipes.amount-is-outside-1-to", "amount", amount)));
             amount = 1;
         }
 
@@ -96,20 +97,20 @@ public final class RecipeDefinitions {
             rows = body.strings("pattern");
             if (rows.isEmpty()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "A shaped recipe needs a pattern: up to three rows of up to three characters, "
-                                + "with a space for an empty slot."));
+                        Messages.get("console.recipes.shaped-recipe-needs-a-pattern")));
                 return Optional.empty();
             }
             if (rows.size() > MAX_ROWS) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "A pattern is at most " + MAX_ROWS + " rows; this has " + rows.size() + "."));
+                        Messages.get("console.recipes.pattern-is-at-most-rows",
+                                "max-rows", MAX_ROWS, "count", rows.size())));
                 return Optional.empty();
             }
             for (String row : rows) {
                 if (row.length() > MAX_COLUMNS) {
                     diagnostics.add(Diagnostic.error(origin, where,
-                            "The row \"" + row + "\" is " + row.length() + " wide; a crafting grid is "
-                                    + MAX_COLUMNS + "."));
+                            Messages.get("console.recipes.row-is-wide-a-crafting",
+                                    "row", row, "count", row.length(), "max-columns", MAX_COLUMNS)));
                     return Optional.empty();
                 }
             }
@@ -131,8 +132,8 @@ public final class RecipeDefinitions {
                     String character = String.valueOf(row.charAt(i));
                     if (!character.equals(" ") && !keys.containsKey(character)) {
                         diagnostics.add(Diagnostic.error(origin, where,
-                                "The pattern uses '" + character + "' and keys does not say what that is. "
-                                        + "A space means an empty slot."));
+                                Messages.get("console.recipes.pattern-uses-and-keys-does",
+                                        "character", character)));
                         return Optional.empty();
                     }
                 }
@@ -147,18 +148,19 @@ public final class RecipeDefinitions {
             }
             if (ingredients.isEmpty()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "Nothing to make it from. Give it an ingredient, or a list of ingredients."));
+                        Messages.get("console.recipes.nothing-to-make-it-from")));
                 return Optional.empty();
             }
             if (type != RecipeInfo.Type.SHAPELESS && ingredients.size() > 1) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "A " + declared.toLowerCase(Locale.ROOT) + " recipe takes one ingredient; "
-                                + "using the first and ignoring " + (ingredients.size() - 1) + "."));
+                        Messages.get("console.recipes.recipe-takes-one-ingredient-using",
+                                "value", declared.toLowerCase(Locale.ROOT), "count", ingredients.size() - 1)));
                 ingredients = List.of(ingredients.get(0));
             }
             if (type == RecipeInfo.Type.SHAPELESS && ingredients.size() > 9) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "A crafting grid holds nine ingredients; this has " + ingredients.size() + "."));
+                        Messages.get("console.recipes.crafting-grid-holds-nine-ingredients",
+                                "count", ingredients.size())));
                 return Optional.empty();
             }
         }
@@ -175,7 +177,8 @@ public final class RecipeDefinitions {
             cookingTime = body.integer("time").orElse(fallback);
             if (cookingTime < 1) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "time: " + cookingTime + " is not a number of ticks. Using " + fallback + "."));
+                        Messages.get("console.recipes.time-is-not-a-number",
+                                "cooking-time", cookingTime, "used", fallback)));
                 cookingTime = fallback;
             }
         }
@@ -218,22 +221,22 @@ public final class RecipeDefinitions {
         }
         if (!missing.isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "A " + name + " recipe needs " + String.join(", ", missing) + ". "
-                            + slotsOf(type)));
+                    Messages.get("console.recipes.recipe-needs",
+                            "name", name, "missing", String.join(", ", missing), "slots-of", slotsOf(type))));
             return Optional.empty();
         }
 
         int amount = body.integer("amount").orElse(1);
         if (amount < 1 || amount > 64) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "amount: " + amount + " is outside 1 to 64. Using 1."));
+                    Messages.get("console.recipes.amount-is-outside-1-to", "amount", amount)));
             amount = 1;
         }
 
         String made = result.orElse("");
         if (type == RecipeInfo.Type.SMITHING_TRIM && result.isPresent()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "A trim recipe has no result: what comes out is the base, trimmed. result was ignored."));
+                    Messages.get("console.recipes.trim-recipe-has-no-result")));
             made = "";
         }
 
@@ -245,37 +248,36 @@ public final class RecipeDefinitions {
             additionAmount = body.integer("addition-amount").orElse(1);
             if (additionAmount < 1 || additionAmount > 64) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "addition-amount: " + additionAmount + " is outside 1 to 64. Using 1."));
+                        Messages.get("console.recipes.addition-amount-is-outside-1",
+                                "addition-amount", additionAmount)));
                 additionAmount = 1;
             }
             cost = body.integer("cost").orElse(1);
             if (cost < 0) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "cost: " + cost + " is not a number of levels. Using 0."));
+                        Messages.get("console.recipes.cost-is-not-a-number", "cost", cost)));
                 cost = 0;
             } else if (cost >= 40) {
                 // Vanilla's own ceiling: at 40 a survival player is told
                 // "Too Expensive!" and cannot take the result at all.
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "cost: " + cost + " is 40 or more, which a survival player cannot pay at an anvil."));
+                        Messages.get("console.recipes.cost-is-40-or-more", "cost", cost)));
             }
             Optional<String> repair = body.string("repair");
             if (repair.isPresent() && result.isPresent()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "An anvil recipe either makes a result or repairs its base, not both. "
-                                + "Remove result or repair."));
+                        Messages.get("console.recipes.anvil-recipe-either-makes-a")));
                 return Optional.empty();
             }
             if (repair.isEmpty() && result.isEmpty()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "An anvil recipe needs a result, or repair: to mend its base - a number of "
-                                + "durability points, or a percentage like 25%."));
+                        Messages.get("console.recipes.anvil-recipe-needs-a-result")));
                 return Optional.empty();
             }
             if (repair.isPresent()) {
                 if (addition.isEmpty()) {
                     diagnostics.add(Diagnostic.error(origin, where,
-                            "A repair needs an addition: the material it is mended with."));
+                            Messages.get("console.recipes.repair-needs-an-addition-the")));
                     return Optional.empty();
                 }
                 String text = repair.get().trim();
@@ -291,8 +293,7 @@ public final class RecipeDefinitions {
                 }
                 if (repairFraction <= 0f && repairPoints <= 0) {
                     diagnostics.add(Diagnostic.error(origin, where,
-                            "repair: " + text + " is not a number of durability points or a percentage "
-                                    + "like 25%."));
+                            Messages.get("console.recipes.repair-is-not-a-number", "text", text)));
                     return Optional.empty();
                 }
                 repairFraction = Math.min(1f, repairFraction);
@@ -301,7 +302,8 @@ public final class RecipeDefinitions {
             for (String key : List.of("cost", "repair", "addition-amount")) {
                 if (body.has(key)) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            key + " is for an anvil recipe and does nothing on a " + name + " recipe."));
+                            Messages.get("console.recipes.for-an-anvil-recipe-and",
+                                    "key", key, "name", name)));
                 }
             }
         }
@@ -330,7 +332,7 @@ public final class RecipeDefinitions {
             }
             if (!key.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
                 diagnostics.add(Diagnostic.warning(definition.origin(), definition.id().path(),
-                        "replaces: " + written + " is not a recipe id like minecraft:stick. Ignored."));
+                        Messages.get("console.recipes.replaces-is-not-a-recipe", "value", written)));
             } else if (!keys.contains(key)) {
                 keys.add(key);
             }
@@ -342,14 +344,13 @@ public final class RecipeDefinitions {
     private static String slotsOf(RecipeInfo.Type type) {
         switch (type) {
             case SMITHING:
-                return "A smithing table takes a template, a base and an addition, and makes the result.";
+                return Messages.get("console.recipes.smithing-table-takes-a-template");
             case SMITHING_TRIM:
-                return "A smithing table takes a template, a base and an addition, and trims the base.";
+                return Messages.get("console.recipes.smithing-table-takes-a-template-a");
             case BREWING:
-                return "A brewing stand brews the base (the bottle slots) with the ingredient (the top slot) "
-                        + "into the result.";
+                return Messages.get("console.recipes.brewing-stand-brews-the-base");
             default:
-                return "An anvil takes a base on the left and, optionally, an addition on the right.";
+                return Messages.get("console.recipes.anvil-takes-a-base-on");
         }
     }
 

@@ -19,6 +19,7 @@ import ai.resourcepack.engine.api.VehicleHandling;
 import ai.resourcepack.engine.api.VehicleMedium;
 import ai.resourcepack.engine.api.VehicleSeat;
 import ai.resourcepack.engine.api.VehicleState;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.armor3d.Armor3dSet;
 import ai.resourcepack.engine.core.sync.StudioWire.*;
 
@@ -317,7 +318,8 @@ public final class StudioContent {
         StudioContent read = new StudioContent();
         MergeResult result = read.updateFromJson(json, log);
         if (!result.ok()) {
-            if (log != null) log.warning("Could not read " + where + ": " + result.error());
+            if (log != null) log.warning(Messages.get("console.sync.could-not-read",
+                    "where", where, "error", result.error()));
             return null;
         }
         return read;
@@ -635,7 +637,8 @@ public final class StudioContent {
         String[] problem = new String[1];
         ai.resourcepack.engine.core.item.ItemTooltip out = read.withLive(lines, tooltip.values, problem);
         if (problem[0] != null && log != null) {
-            log.warning("Pushed Tooltip " + tooltip.id + " is shown without the words that are filled in: " + problem[0] + ".");
+            log.warning(Messages.get("console.sync.pushed-tooltip-is-shown-without",
+                    "id", tooltip.id, "problem", problem[0]));
         }
         return out;
     }
@@ -790,16 +793,16 @@ public final class StudioContent {
      */
     public MergeResult updateFromJson(String json, Logger log, boolean trusted) {
         if (json == null || json.isEmpty()) {
-            return MergeResult.failed("empty manifest");
+            return MergeResult.failed(Messages.get("console.sync.empty-manifest"));
         }
         Manifest manifest;
         try {
             manifest = gson.fromJson(json, Manifest.class);
         } catch (JsonSyntaxException e) {
-            return MergeResult.failed("not JSON: " + e.getMessage());
+            return MergeResult.failed(Messages.get("console.sync.not-json", "error", e.getMessage()));
         }
         if (manifest == null) {
-            return MergeResult.failed("not a manifest");
+            return MergeResult.failed(Messages.get("console.sync.not-a-manifest"));
         }
 
         // The commands {@code trusted} false took out, counted for the caller to say so.
@@ -834,7 +837,7 @@ public final class StudioContent {
             if (hud == null || hud.title == null) {
                 continue;
             }
-            id(hud.id, log, "HUD overlay").ifPresent(id ->
+            id(hud.id, log, Messages.get("console.sync.hud-overlay")).ifPresent(id ->
                     readHuds.put(id, OverlayInfo.pushed(id, hud.title, "", slotOf(hud.slot),
                             hud.color, hud.font, hud.text, triggers(hud.triggers),
                             runs(hud.runs))
@@ -931,8 +934,8 @@ public final class StudioContent {
             // The handshake: what Studio says this page needs, against what this engine does.
             List<String> lacking = ai.resourcepack.dialogruntime.DialogFeatures.missing(dialog.requires, DIALOG_FEATURES);
             if (!lacking.isEmpty() && log != null) {
-                log.warning("The dialog " + dialog.id + " needs what this RP Engine cannot do (" + String.join(", ", lacking)
-                        + "). It opens without it: update RP Engine to show it as it was made.");
+                log.warning(Messages.get("console.sync.dialog-needs-what-this-rp",
+                        "id", dialog.id, "lacking", String.join(", ", lacking)));
             }
             id(dialog.id, log, "dialog").ifPresent(id -> readDialogs.put(id,
                     ai.resourcepack.engine.api.DialogInfo.pushed(id, dialog.json.toString(), dialog.name, vars, icons)
@@ -978,7 +981,7 @@ public final class StudioContent {
             if (effect == null || effect.color == null || !effect.color.matches("#[0-9a-fA-F]{6}")) {
                 continue;
             }
-            id(effect.id, log, "text effect").ifPresent(id -> readEffects.put(id,
+            id(effect.id, log, Messages.get("console.sync.text-effect")).ifPresent(id -> readEffects.put(id,
                     new ai.resourcepack.engine.api.TextEffectInfo(id, effect.name, effect.color,
                             ai.resourcepack.engine.api.TextEffectInfo.Source.STUDIO, null)));
         }
@@ -1005,8 +1008,8 @@ public final class StudioContent {
             }
             ai.resourcepack.engine.core.vfx.VfxRecipe recipe = ai.resourcepack.engine.core.vfx.VfxRecipe.clean(effect.recipe);
             if (!recipe.drawable()) {
-                if (log != null) log.warning("Pushed VFX " + effect.id + " has nothing in it that can be drawn: "
-                        + String.join("; ", recipe.problems()));
+                if (log != null) log.warning(Messages.get("console.sync.pushed-vfx-has-nothing-in",
+                        "id", effect.id, "problems", String.join("; ", recipe.problems())));
                 continue;
             }
             id(effect.id, log, "VFX").ifPresent(id -> readVfx.put(id, new ai.resourcepack.engine.core.vfx.VfxEntry(
@@ -1023,8 +1026,8 @@ public final class StudioContent {
             if (transition == null || transition.glyph == null || transition.glyph.isEmpty()
                     || !ai.resourcepack.engine.core.transition.TransitionTitles.isColor(transition.in)
                     || !ai.resourcepack.engine.core.transition.TransitionTitles.isColor(transition.out)) {
-                if (log != null && transition != null) log.warning("Pushed transition " + transition.id
-                        + " is missing its character or a #rrggbb colour, so it was skipped.");
+                if (log != null && transition != null) log.warning(Messages.get("console.sync.pushed-transition-is-missing-its",
+                        "id", transition.id));
                 continue;
             }
             id(transition.id, log, "transition").ifPresent(id -> readTransitions.put(id,
@@ -1052,7 +1055,8 @@ public final class StudioContent {
                 if (read != null) {
                     readTooltips.put(id, withLive(read, tooltip, log));
                 } else if (log != null) {
-                    log.warning("Pushed Tooltip " + tooltip.id + " was skipped: " + problem[0] + ".");
+                    log.warning(Messages.get("console.sync.pushed-tooltip-was-skipped",
+                            "id", tooltip.id, "problem", problem[0]));
                 }
             });
         }
@@ -1115,7 +1119,7 @@ public final class StudioContent {
     private static Armor3dSet armor3dOf(Armor3d set, Logger log) {
         if (set == null || set.id == null || !set.id.matches("[a-z0-9_.-]+")) {
             if (log != null && set != null) {
-                log.warning("Skipped a 3D armour set with an unusable id: " + set.id);
+                log.warning(Messages.get("console.sync.skipped-a-3d-armour-set", "id", set.id));
             }
             return null;
         }
@@ -1127,8 +1131,8 @@ public final class StudioContent {
             Armor3dSet.Piece which = Armor3dSet.Piece.of(piece.piece).orElse(null);
             if (which == null) {
                 if (log != null) {
-                    log.warning("3D armour set " + set.id + " has a piece called " + piece.piece
-                            + ", which is not helmet, chestplate, leggings or boots.");
+                    log.warning(Messages.get("console.sync.3d-armour-set-has-a",
+                            "id", set.id, "piece", piece.piece));
                 }
                 continue;
             }
@@ -1297,8 +1301,8 @@ public final class StudioContent {
         }
         if (!spawnable) {
             if (log != null) {
-                log.warning("Pushed mob " + id.path() + " is a " + mob.type
-                        + ", which is not a mob this server can spawn, so it was skipped.");
+                log.warning(Messages.get("console.sync.pushed-mob-is-a-which",
+                        "path", id.path(), "type", mob.type));
             }
             return java.util.Optional.empty();
         }
@@ -1549,8 +1553,7 @@ public final class StudioContent {
         if (claimed == null) {
             // Only if a content folder is called "studio", which is a name
             // clash a server owner can fix in one rename.
-            log.warning("The namespace " + NAMESPACE + " is taken, so a pushed pack's "
-                    + "sounds and screens cannot be named. Rename that content folder.");
+            log.warning(Messages.get("console.sync.namespace-is-taken-so-a", "namespace", NAMESPACE));
             return;
         }
         for (ContentId id : sounds.keySet()) {
@@ -1619,13 +1622,16 @@ public final class StudioContent {
             MergeResult result = updateFromJson(json, log, trusted && kept);
             if (result.ok()) {
                 if (result.count() > 0) {
-                    log.info("Loaded " + result.count() + " pushed asset(s) from " + file.getName());
+                    log.info(Messages.get("console.sync.loaded-pushed-asset-s-from",
+                            "count", result.count(), "file", file.getName()));
                 }
             } else {
-                log.warning(file.getName() + " could not be read: " + result.error());
+                log.warning(Messages.get("console.sync.could-not-be-read",
+                        "file", file.getName(), "error", result.error()));
             }
         } catch (IOException e) {
-            log.warning(file.getName() + " could not be read: " + e.getMessage());
+            log.warning(Messages.get("console.sync.could-not-be-read",
+                    "file", file.getName(), "error", e.getMessage()));
         }
     }
 
@@ -1644,7 +1650,8 @@ public final class StudioContent {
             try {
                 Files.deleteIfExists(file.toPath());
             } catch (IOException e) {
-                log.warning("Could not remove " + file.getName() + ": " + e.getMessage());
+                log.warning(Messages.get("console.sync.could-not-remove",
+                        "file", file.getName(), "error", e.getMessage()));
             }
             return;
         }
@@ -1901,7 +1908,8 @@ public final class StudioContent {
             Files.createDirectories(file.getParentFile().toPath());
             Files.write(file.toPath(), gson.toJson(manifest).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            log.warning("Could not write " + file.getName() + ": " + e.getMessage());
+            log.warning(Messages.get("console.sync.could-not-write",
+                    "file", file.getName(), "error", e.getMessage()));
         }
     }
 
@@ -2324,9 +2332,7 @@ public final class StudioContent {
     private static java.util.Optional<ContentId> id(String path, Logger log, String what) {
         java.util.Optional<ContentId> parsed = id(path);
         if (parsed.isEmpty() && log != null) {
-            log.warning("A pushed " + what + " is named \"" + path + "\", which is not usable as a content id "
-                    + "(a-z, 0-9, _, . and - only), so it was skipped. Whatever pushed this pack is sending a "
-                    + "display name where an id belongs.");
+            log.warning(Messages.get("console.sync.pushed-is-named-which-is", "what", what, "path", path));
         }
         return parsed;
     }

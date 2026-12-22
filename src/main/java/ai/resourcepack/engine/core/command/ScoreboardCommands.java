@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ScoreboardInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.scoreboard.ScoreboardRuntime;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -31,17 +32,17 @@ public final class ScoreboardCommands implements Area {
 
     @Override
     public String title() {
-        return "Scoreboards";
+        return Messages.get("help.titles.scoreboards");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("scoreboard", "list the scoreboards"),
-                Help.of("scoreboard show", "<id> [player]", "show one"),
-                Help.of("scoreboard hide", "[player]", "hide it"),
-                Help.of("scoreboard auto", "[player]", "back to the usual one"),
-                Help.of("scoreboard toggle", "hide yours, or bring it back"));
+                Help.of("scoreboard", Messages.get("help.scoreboards.list-the-scoreboards")),
+                Help.of("scoreboard show", "<id> [player]", Messages.get("help.scoreboards.show-one")),
+                Help.of("scoreboard hide", "[player]", Messages.get("help.scoreboards.hide-it")),
+                Help.of("scoreboard auto", "[player]", Messages.get("help.scoreboards.back-to-the-usual-one")),
+                Help.of("scoreboard toggle", Messages.get("help.scoreboards.hide-yours-or-bring-it")));
     }
 
     @Override
@@ -51,11 +52,11 @@ public final class ScoreboardCommands implements Area {
         }
         String verb = args[1].toLowerCase(Locale.ROOT);
         if (!VERBS.contains(verb)) {
-            Reply.to(sender, "/rp scoreboard [show <id>|hide|auto|toggle] [player]");
+            Reply.to(sender, Messages.get("commands.scoreboards.rp-scoreboard-show-id-hide"));
             return true;
         }
         if (!sender.hasPermission("rpengine.scoreboard." + verb)) {
-            Reply.error(sender, "You need rpengine.scoreboard." + verb + " for that.");
+            Reply.error(sender, Messages.get("commands.scoreboards.you-need-rpengine-scoreboard-for", "verb", verb));
             return true;
         }
         if (verb.equals("show")) {
@@ -64,28 +65,32 @@ public final class ScoreboardCommands implements Area {
         Player target = Targets.of(sender, verb.equals("toggle") ? null : args.length > 2 ? args[2] : null);
         if (target == null) {
             Reply.to(sender, verb.equals("toggle")
-                    ? "Only a player has a scoreboard to toggle."
-                    : "Name a player: /rp scoreboard " + verb + " <player>");
+                    ? Messages.get("commands.scoreboards.only-a-player-has-a")
+                    : Messages.get("commands.scoreboards.name-a-player-rp-scoreboard", "verb", verb));
             return true;
         }
         if (!Targets.permitted(sender, "scoreboard", target)) {
-            Targets.refuse(sender, "scoreboard", "change the scoreboard of");
+            Targets.refuse(sender, "scoreboard", Messages.get("commands.scoreboards.change-the-scoreboard-of"));
             return true;
         }
         switch (verb) {
             case "hide":
                 scoreboards.setHidden(target, true);
-                Reply.to(sender, "Hid the scoreboard for " + target.getName() + ". /rp scoreboard toggle brings it back.");
+                Reply.to(sender, Messages.get("commands.scoreboards.hid-the-scoreboard-for-rp",
+                        "player", target.getName()));
                 break;
             case "auto":
                 scoreboards.reset(target);
                 scoreboards.setHidden(target, false);
-                Reply.to(sender, target.getName() + " is back on the scoreboard of where they are.");
+                Reply.to(sender, Messages.get("commands.scoreboards.back-on-the-scoreboard-of",
+                        "player", target.getName()));
                 break;
             default:
                 boolean hide = !scoreboards.hidden(target);
                 scoreboards.setHidden(target, hide);
-                Reply.to(sender, hide ? "Scoreboard hidden. /rp scoreboard toggle brings it back." : "Scoreboard shown.");
+                Reply.to(sender, hide
+                        ? Messages.get("commands.scoreboards.scoreboard-hidden-rp-scoreboard-toggle")
+                        : Messages.get("commands.scoreboards.scoreboard-shown"));
                 break;
         }
         return true;
@@ -93,27 +98,31 @@ public final class ScoreboardCommands implements Area {
 
     private boolean list(CommandSender sender) {
         if (scoreboards.ids().isEmpty()) {
-            Reply.to(sender, "No scoreboards loaded. A pack declares them in scoreboards/.");
+            Reply.to(sender, Messages.get("commands.scoreboards.no-scoreboards-loaded-a-pack"));
             return true;
         }
-        Reply.heading(sender, "Scoreboards", Reply.plural(scoreboards.ids().size(), "scoreboard")
-                + ", /rp scoreboard show <id> to see one");
+        Reply.heading(sender, Messages.get("commands.scoreboards.scoreboards"),
+                Messages.get("commands.scoreboards.scoreboard-rp-scoreboard-show-id",
+                "count", scoreboards.ids().size()));
         for (ContentId id : scoreboards.ids()) {
             ScoreboardInfo info = scoreboards.info(id).orElse(null);
             if (info == null) {
                 continue;
             }
-            Reply.row(sender, id.toString(), Reply.plural(info.lines().size(), "line")
-                    + (info.background() ? " · own background" : "")
-                    + (!info.automatic() ? " · by command only"
-                    : info.worlds().isEmpty() ? "" : " · in " + String.join(", ", info.worlds())));
+            Reply.row(sender, id.toString(), Messages.get("commands.scoreboards.line",
+                    "count", info.lines().size(),
+                    "background", (info.background() ? Messages.get("commands.scoreboards.own-background") : ""),
+                    "by-command", (!info.automatic() ? Messages.get("commands.scoreboards.by-command-only") : info.worlds().isEmpty()
+                    ? ""
+                    : Messages.get("commands.scoreboards.in", "worlds", String.join(", ", info.worlds())))));
         }
         if (sender instanceof Player player) {
             if (scoreboards.hidden(player)) {
-                Reply.to(sender, "Yours is hidden. /rp scoreboard toggle brings it back.");
+                Reply.to(sender, Messages.get("commands.scoreboards.yours-is-hidden-rp-scoreboard"));
             } else {
-                scoreboards.showing(player).ifPresent(id -> Reply.to(sender, "Showing you: " + id
-                        + (scoreboards.pinned(player) ? " (set by command; /rp scoreboard auto ends that)" : "")));
+                scoreboards.showing(player).ifPresent(id -> Reply.to(sender, scoreboards.pinned(player)
+                        ? Messages.get("commands.scoreboards.showing-you-set-by-command", "id", id)
+                        : Messages.get("commands.scoreboards.showing-you", "id", id)));
             }
         }
         return true;
@@ -121,22 +130,23 @@ public final class ScoreboardCommands implements Area {
 
     private boolean show(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            Reply.to(sender, "/rp scoreboard show <id> [player]");
+            Reply.to(sender, Messages.get("commands.scoreboards.rp-scoreboard-show-id-player"));
             return true;
         }
         Player target = Targets.of(sender, args.length > 3 ? args[3] : null);
         if (target == null) {
-            Reply.to(sender, "Name a player: /rp scoreboard show <id> <player>");
+            Reply.to(sender, Messages.get("commands.scoreboards.name-a-player-rp-scoreboard-show"));
             return true;
         }
         if (!Targets.permitted(sender, "scoreboard", target)) {
-            Targets.refuse(sender, "scoreboard", "change the scoreboard of");
+            Targets.refuse(sender, "scoreboard", Messages.get("commands.scoreboards.change-the-scoreboard-of"));
             return true;
         }
         boolean shown = ContentId.parse(args[2]).map(id -> scoreboards.show(target, id)).orElse(Boolean.FALSE);
         Reply.to(sender, shown
-                ? "Showing " + args[2] + " to " + target.getName() + ". /rp scoreboard auto ends it."
-                : "No scoreboard called " + args[2] + ".");
+                ? Messages.get("commands.scoreboards.showing-to-rp-scoreboard-auto",
+                        "name", args[2], "player", target.getName())
+                : Messages.get("commands.scoreboards.no-scoreboard-called", "name", args[2]));
         return true;
     }
 

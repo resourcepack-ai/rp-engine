@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.model;
 
 import ai.resourcepack.engine.api.Keyframe;
 import ai.resourcepack.engine.api.MergeResult;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.animation.RigMath;
 
 import com.google.gson.Gson;
@@ -215,10 +216,10 @@ public final class RigStore {
         try {
             manifest = gson.fromJson(json, Manifest.class);
         } catch (RuntimeException e) {
-            return MergeResult.failed("rig manifest wasn't readable: " + e.getMessage());
+            return MergeResult.failed(Messages.get("console.models.rig-manifest-wasnt-readable", "error", e.getMessage()));
         }
         if (manifest == null || manifest.models == null) {
-            return MergeResult.failed("rig manifest carried no models");
+            return MergeResult.failed(Messages.get("console.models.rig-manifest-carried-no-models"));
         }
 
         if (manifest.packId != null && !manifest.packId.isEmpty()) {
@@ -284,7 +285,7 @@ public final class RigStore {
         try {
             File parent = file.getParentFile();
             if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                logger.warning("Couldn't create " + parent + " to persist rigs");
+                logger.warning(Messages.get("console.models.couldnt-create-to-persist-rigs", "parent", parent));
                 return;
             }
             Manifest manifest = new Manifest();
@@ -292,7 +293,7 @@ public final class RigStore {
             manifest.packs = new HashMap<>(packOfModel);
             Files.write(file.toPath(), gson.toJson(manifest).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            logger.warning("Couldn't persist rigs.json: " + e.getMessage());
+            logger.warning(Messages.get("console.models.couldnt-persist-rigs-json", "error", e.getMessage()));
         }
     }
 
@@ -323,10 +324,10 @@ public final class RigStore {
 
             if (dropped > 0) {
                 logger.info(
-                    "Dropped " + dropped + " rig(s) with no owning pack — sync from the panel to restore them");
+                    Messages.get("console.models.dropped-rig-s-with-no", "dropped", dropped));
             }
         } catch (IOException | RuntimeException e) {
-            logger.warning("Couldn't load rigs.json: " + e.getMessage());
+            logger.warning(Messages.get("console.models.couldnt-load-rigs-json", "error", e.getMessage()));
         }
     }
 }

@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.storage;
 
 import ai.resourcepack.dialogruntime.ItemBytes;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.inventory.ItemStack;
@@ -88,8 +90,8 @@ public final class PdcStorage implements StorageHolder {
             // What was stored before stays stored: a failed write changes
             // nothing rather than writing half of something.
             if (logger != null) {
-                logger.severe("Could not save the contents of " + key + ": " + e.getMessage()
-                        + ". The last saved contents are kept.");
+                logger.severe(Messages.get("console.containers.could-not-save-the-contents",
+                        "key", key, "error", e.getMessage()));
             }
         }
     }

@@ -8,6 +8,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,8 +70,8 @@ public final class BlockDefinitions {
                 base = BlockInfo.Base.NOTE_BLOCK;
             } else if (base == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "base: " + declared.get() + " is not " + BASES.keySet()
-                                + ", nor a stair, slab, door, trapdoor, grate or bulb to take over. Using note_block."));
+                        Messages.get("console.blocks.base-is-not-nor-a",
+                                "value", declared.get(), "options", BASES.keySet())));
                 base = BlockInfo.Base.NOTE_BLOCK;
             }
         }
@@ -106,14 +108,13 @@ public final class BlockDefinitions {
         }
         if (model == null && shape != BlockInfo.Shape.CUBE) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "No model and no texture, so this " + shape.name().toLowerCase(Locale.ROOT)
-                            + " draws as the vanilla block it takes over. Add texture: <name> for a picture under "
-                            + "assets/textures/."));
+                    Messages.get("console.blocks.no-model-and-no-texture",
+                            "shape", shape.name().toLowerCase(Locale.ROOT))));
         } else if (model == null && body.raw("stages") == null && body.raw("appearances") == null
                 && body.raw("random") == null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "No model, so this renders as a plain " + base.name().toLowerCase(Locale.ROOT)
-                            + ". Add model: <name> for a model under assets/models/."));
+                    Messages.get("console.blocks.no-model-so-this-renders",
+                            "base", base.name().toLowerCase(Locale.ROOT))));
         }
 
         // A plant breaks at a touch unless it says otherwise; anything solid is
@@ -125,7 +126,8 @@ public final class BlockDefinitions {
                 hardness = Float.parseFloat(declaredHardness.get().trim());
             } catch (NumberFormatException e) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "hardness: " + declaredHardness.get() + " is not a number. Using 1.5."));
+                        Messages.get("console.blocks.hardness-is-not-a-number",
+                                "value", declaredHardness.get())));
             }
             if (hardness < 0) {
                 hardness = 0;
@@ -137,8 +139,7 @@ public final class BlockDefinitions {
         // works. Saying where it does work is the useful half of the message.
         if (body.raw("light") != null && shape == BlockInfo.Shape.BULB) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "light: a bulb gives off its base block's own light when switched on (15, 12, 8 or 4, "
-                            + "whichever bulb it is handed), so the number was not used."));
+                    Messages.get("console.blocks.light-a-bulb-gives-off")));
         }
 
         ContentId drop = null;
@@ -147,8 +148,8 @@ public final class BlockDefinitions {
             drop = ContentId.parse(declaredDrop.get()).orElse(null);
             if (drop == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "drop: " + declaredDrop.get() + " is not a namespace:id. "
-                                + "It gives back itself."));
+                        Messages.get("console.blocks.drop-is-not-a-namespace",
+                                "value", declaredDrop.get())));
             }
         }
 
@@ -166,7 +167,8 @@ public final class BlockDefinitions {
         Optional<Integer> light = body.integer("light");
         if (light.isPresent() && shape != BlockInfo.Shape.BULB && light.get() > 0) {
             if (light.get() > 15) {
-                diagnostics.add(Diagnostic.warning(origin, where, "light: " + light.get() + " is above 15. Using 15."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.blocks.light-is-above-15-using", "light", light.get())));
             }
             block = block.withLight(light.get());
         }
@@ -181,13 +183,13 @@ public final class BlockDefinitions {
                 ai.resourcepack.engine.core.model.ModelDefinitions.station(body, origin, where, diagnostics);
         if ((furnace != null || station != null) && storage.isPresent()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "furnace: and station: are ignored on a block with storage:, which takes the click."));
+                    Messages.get("console.blocks.furnace-and-station-are-ignored")));
             furnace = null;
             station = null;
         }
         if (furnace != null && station != null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "station: is ignored on a block with furnace:, which takes the click."));
+                    Messages.get("console.blocks.station-is-ignored-on-a")));
             station = null;
         }
         if (furnace != null) {
@@ -227,8 +229,8 @@ public final class BlockDefinitions {
         BlockInfo.Shape shape = SHAPES.get(declared.get().trim().toLowerCase(Locale.ROOT));
         if (shape == null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "shape: " + declared.get() + " is not cube, stairs, slab, door, trapdoor, grate or bulb. "
-                            + "It is a cube."));
+                    Messages.get("console.blocks.shape-is-not-cube-stairs",
+                            "value", declared.get())));
             return BlockInfo.Shape.CUBE;
         }
         return shape;
@@ -263,8 +265,9 @@ public final class BlockDefinitions {
         for (String role : named.keys()) {
             if (!shape.roles().contains(role)) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "models." + role + " is not a part of a " + shape.name().toLowerCase(Locale.ROOT)
-                                + ", which are " + shape.roles() + ". It was skipped."));
+                        Messages.get("console.blocks.models-is-not-a-part",
+                                "role", role, "shape", shape.name().toLowerCase(Locale.ROOT),
+                                "roles", shape.roles())));
                 continue;
             }
             Object raw = named.raw(role);
@@ -288,9 +291,8 @@ public final class BlockDefinitions {
             }
             if (out.size() > 1 && named.keys().isEmpty() && shape != BlockInfo.Shape.BULB) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "has one model for every part of a " + shape.name().toLowerCase(Locale.ROOT)
-                                + ". Give it texture: and the parts are made for you, or name each under models: "
-                                + shape.roles() + "."));
+                        Messages.get("console.blocks.has-one-model-for-every",
+                                "shape", shape.name().toLowerCase(Locale.ROOT), "roles", shape.roles())));
             }
         }
         return out;
@@ -429,20 +431,21 @@ public final class BlockDefinitions {
                     break;
                 default:
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "rotate: " + rotate.get() + " is not horizontal, all or axis, so it does not turn."));
+                            Messages.get("console.blocks.rotate-is-not-horizontal-all",
+                                    "rotate", rotate.get())));
             }
         } else if (rotate.isPresent()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "rotate: a " + block.shape().name().toLowerCase(Locale.ROOT)
-                            + " already turns the way the game turns one, so it was ignored."));
+                    Messages.get("console.blocks.rotate-a-already-turns-the",
+                            "shape", block.shape().name().toLowerCase(Locale.ROOT))));
         }
 
         DefinitionNode declared = body.node("properties").orElse(DefinitionNode.empty());
         for (String name : declared.keys()) {
             if (block.shape() != BlockInfo.Shape.CUBE) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "properties: a " + block.shape().name().toLowerCase(Locale.ROOT)
-                                + " has its base block's own, so " + name + " was ignored."));
+                        Messages.get("console.blocks.properties-a-has-its-base",
+                                "shape", block.shape().name().toLowerCase(Locale.ROOT), "name", name)));
                 continue;
             }
             if (properties.stream().anyMatch(known -> known.name().equals(name))) {
@@ -473,8 +476,8 @@ public final class BlockDefinitions {
                     break;
                 default:
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "properties." + name + " is not facing, facing-all, axis, boolean or a list of "
-                                    + "values, so it was skipped."));
+                            Messages.get("console.blocks.properties-is-not-facing-facing",
+                                    "name", name)));
             }
         }
 
@@ -495,8 +498,8 @@ public final class BlockDefinitions {
         for (BlockInfo.Appearance appearance : appearances) {
             if (appearance.x() % 90 != 0 || appearance.y() % 90 != 0) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "an appearance is turned by " + appearance.x() + "/" + appearance.y()
-                                + " degrees; a block model turns in quarter turns only."));
+                        Messages.get("console.blocks.appearance-is-turned-by-degrees",
+                                "x", appearance.x(), "y", appearance.y())));
             }
         }
 
@@ -543,7 +546,7 @@ public final class BlockDefinitions {
         String cycle = body.string("click").or(() -> body.string("cycle")).map(String::trim).orElse(null);
         if (cycle != null && properties.stream().noneMatch(known -> known.name().equals(cycle))) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "click: " + cycle + " is not one of its properties, so a click changes nothing."));
+                    Messages.get("console.blocks.click-is-not-one-of", "cycle", cycle)));
         }
 
         if (properties.isEmpty() && appearances.isEmpty()) {
@@ -555,9 +558,9 @@ public final class BlockDefinitions {
         }
         if (block.shape() == BlockInfo.Shape.CUBE && states > 16) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "has " + states + " states, and every one is a spare state of the pool ("
-                            + BlockStates.capacity(block.base()) + " for a " + block.base().name().toLowerCase(Locale.ROOT)
-                            + "). Consider fewer values, or mushroom_stem."));
+                    Messages.get("console.blocks.has-states-and-every-one",
+                            "states", states, "most", BlockStates.capacity(block.base()),
+                            "base", block.base().name().toLowerCase(Locale.ROOT))));
         }
         BlockInfo stated = block.withStates(properties, appearances, cycle);
         return growth(stated, body, origin, where, diagnostics);
@@ -588,7 +591,7 @@ public final class BlockDefinitions {
             return block;
         }
         if (falls && (block.shape() != BlockInfo.Shape.CUBE || block.base() == BlockInfo.Base.TRIPWIRE)) {
-            diagnostics.add(Diagnostic.warning(origin, where, "falls: only a solid cube falls, so it does not."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.blocks.falls-only-a-solid-cube")));
             falls = false;
         }
         return block.withBehaviour(new BlockInfo.Behaviour(strip, stripDrop, clickInto, falls, blastProof));
@@ -626,7 +629,7 @@ public final class BlockDefinitions {
         }
         if (body.has("drop") && out.stream().anyMatch(entry -> entry.state().isEmpty())) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "drop: is not used: drops: covers every state."));
+                    Messages.get("console.blocks.drop-is-not-used-drops")));
         }
         return block.withStateDrops(out);
     }
@@ -648,10 +651,11 @@ public final class BlockDefinitions {
                         .filter(known -> known.name().equals(name)).findFirst();
                 if (property.isEmpty() || !property.get().values().contains(value)) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "drops: " + key + " is not one of its states ("
-                                    + (property.isEmpty() ? "it has no property " + name
-                                    : name + " is one of " + property.get().values())
-                                    + "), so those drops were skipped."));
+                            property.isEmpty()
+                                    ? Messages.get("console.blocks.drops-is-not-one-of",
+                                            "key", key, "name", name)
+                                    : Messages.get("console.blocks.drops-is-not-one-of-its",
+                                            "key", key, "name", name, "values", property.get().values())));
                     return null;
                 }
                 pairs.add(name + "=" + value);
@@ -678,9 +682,10 @@ public final class BlockDefinitions {
             return stepping.get().name() + "=" + key;
         }
         diagnostics.add(Diagnostic.warning(origin, where,
-                "drops: " + key + " is not one of its states. Write a state like age=2"
-                        + (stages.isEmpty() ? "" : ", a stage's number (0 to " + (stages.size() - 1)
-                        + ") or a stage's model name") + ", so those drops were skipped."));
+                stages.isEmpty()
+                        ? Messages.get("console.blocks.drops-is-not-one-of-its-states", "key", key)
+                        : Messages.get("console.blocks.drops-is-not-one-of-its-states-write",
+                                "key", key, "last", stages.size() - 1)));
         return null;
     }
 
@@ -702,8 +707,8 @@ public final class BlockDefinitions {
             }
             if (line.get().kind != ai.resourcepack.engine.core.entity.MobLoot.Kind.ITEM) {
                 diagnostics.add(Diagnostic.warning(origin, at,
-                        "A block's drops are items; " + line.get().kind.name().toLowerCase(Locale.ROOT)
-                                + " lines are a mob's, so it was skipped."));
+                        Messages.get("console.blocks.blocks-drops-are-items-lines",
+                                "kind", line.get().kind.name().toLowerCase(Locale.ROOT))));
                 continue;
             }
             out.add(ai.resourcepack.engine.api.EntityDrop.of(line.get().what, line.get().min, line.get().max,
@@ -722,7 +727,8 @@ public final class BlockDefinitions {
         Optional<ContentId> parsed = ContentId.parse(value.contains(":") ? value
                 : block.id().namespace() + ":" + value);
         if (parsed.isEmpty()) {
-            diagnostics.add(Diagnostic.warning(origin, where, key + ": " + written + " is not an id, so it was skipped."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.blocks.not-an-id-so-it", "key", key, "value", written)));
         }
         return parsed.orElse(null);
     }
@@ -753,18 +759,17 @@ public final class BlockDefinitions {
         if (chosen == null || block.properties().stream().noneMatch(known -> known.name().equals(chosen)
                 && known.kind() == BlockInfo.Property.Kind.VALUES)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "grow: there is no property with values to grow through (give it stages: or an age "
-                            + "property), so it does not grow."));
+                    Messages.get("console.blocks.grow-there-is-no-property")));
             return block;
         }
         if (block.shape() != BlockInfo.Shape.CUBE) {
-            diagnostics.add(Diagnostic.warning(origin, where, "grow: only a cube or a plant grows, so it does not."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.blocks.grow-only-a-cube-or")));
             return block;
         }
         Integer seconds = seconds(every);
         if (seconds == null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "grow.every: " + every + " is not a time like 30s, 5m or 600t. Using 60s."));
+                    Messages.get("console.blocks.grow-every-is-not-a", "every", every)));
             seconds = 60;
         }
         return block.withGrowth(BlockInfo.Growth.of(chosen, seconds, grow.integer("light").orElse(0),

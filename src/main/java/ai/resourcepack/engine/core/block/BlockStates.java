@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.block;
 
 import ai.resourcepack.engine.api.BlockInfo;
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 
@@ -532,9 +534,8 @@ public final class BlockStates {
             // block in every world depends on this file, so a server owner has
             // to see this rather than find out by walking past a wall that used
             // to be one thing and is now another.
-            logger.severe("blocks.json could not be read: " + e.getMessage());
-            logger.severe("Custom blocks already placed in your worlds will be MISREAD until it is."
-                    + " Stop the server and restore the file rather than letting it be rewritten.");
+            logger.severe(Messages.get("console.blocks.blocks-json-could-not-be", "error", e.getMessage()));
+            logger.severe(Messages.get("console.blocks.custom-blocks-already-placed-in"));
         }
     }
 
@@ -560,8 +561,7 @@ public final class BlockStates {
             Files.createDirectories(file.getParentFile().toPath());
             Files.write(file.toPath(), gson.toJson(saved).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            logger.severe("Could not write blocks.json: " + e.getMessage()
-                    + ". Custom blocks placed from now on may not survive a restart.");
+            logger.severe(Messages.get("console.blocks.could-not-write-blocks-json", "error", e.getMessage()));
         }
     }
 }

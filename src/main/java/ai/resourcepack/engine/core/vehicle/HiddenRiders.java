@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.vehicle;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -278,10 +280,6 @@ final class HiddenRiders {
             return;
         }
         warnedGhost = true;
-        plugin.getLogger().warning("A rider in a hidden vehicle seat can still see a see-through copy "
-                + "of themselves, because they are on scoreboard team '" + team.getName() + "' and that "
-                + "team has canSeeFriendlyInvisibles switched on - which makes a client draw a friendly "
-                + "invisible as a ghost rather than as nothing. Whichever plugin creates that team wants "
-                + "setCanSeeFriendlyInvisibles(false); this plugin must not change somebody else's team.");
+        plugin.getLogger().warning(Messages.get("console.vehicles.rider-in-a-hidden-vehicle", "team", team.getName()));
     }
 }

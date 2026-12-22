@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.entity;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -162,8 +164,8 @@ public final class MobOptions {
             if (PREVENT.contains(key)) {
                 out.prevent.add(key);
             } else {
-                diagnostics.add(Diagnostic.warning(origin, where, "prevent: " + what + " is not one of "
-                        + String.join(", ", PREVENT) + "."));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.prevent-is-not-one-of",
+                        "what", what, "prevent", String.join(", ", PREVENT))));
             }
         }
         out.killMessages.addAll(body.strings("kill-messages"));
@@ -184,8 +186,8 @@ public final class MobOptions {
         }
         int[] range = MobLoot.range(body.string("xp").orElse(""));
         if (range == null) {
-            diagnostics.add(Diagnostic.warning(origin, where, "xp: " + body.raw("xp")
-                    + " is not a number or a range like 5to10. Using 0."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.mobs.xp-is-not-a-number", "value", body.raw("xp"))));
             return 0;
         }
         out.xpMin = Math.max(0, Math.min(10000, range[0]));
@@ -204,15 +206,16 @@ public final class MobOptions {
             for (String key : slots.keys()) {
                 String slot = slot(key);
                 if (slot == null) {
-                    diagnostics.add(Diagnostic.warning(origin, where, "equipment: " + key + " is not one of "
-                            + String.join(", ", SLOTS) + "."));
+                    diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.equipment-is-not-one-of",
+                            "key", key, "slots", String.join(", ", SLOTS))));
                     continue;
                 }
                 Optional<DefinitionNode> detailed = slots.node(key);
                 if (detailed.isPresent()) {
                     Optional<String> item = detailed.get().string("item");
                     if (item.isEmpty()) {
-                        diagnostics.add(Diagnostic.warning(origin, where, "equipment." + key + " has no item:."));
+                        diagnostics.add(Diagnostic.warning(origin, where,
+                                Messages.get("console.mobs.equipment-has-no-item", "key", key)));
                         continue;
                     }
                     out.equipment.put(slot, new Equip(item.get().trim(),
@@ -226,7 +229,7 @@ public final class MobOptions {
         }
         if (!(raw instanceof List)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "equipment: is not a map. Try equipment: {head: minecraft:iron_helmet, hand: mypack:axe}."));
+                    Messages.get("console.mobs.equipment-is-not-a-map")));
             return;
         }
         // MythicMobs' list: "- iron_helmet HEAD", "- mypack:axe HAND", "- DIAMOND_SWORD:0".
@@ -256,8 +259,8 @@ public final class MobOptions {
                 }
             }
             if (slot == null) {
-                diagnostics.add(Diagnostic.warning(origin, where, "equipment: \"" + text
-                        + "\" names no slot. Write it as item SLOT, like iron_helmet HEAD."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.equipment-names-no-slot-write", "text", text)));
                 continue;
             }
             out.equipment.put(slot, new Equip(item, chance));
@@ -312,13 +315,13 @@ public final class MobOptions {
                 if (parts.length == 2) {
                     pairs.put(parts[0], parts[1]);
                 } else {
-                    diagnostics.add(Diagnostic.warning(origin, where, "damage-modifiers: \"" + entry
-                            + "\" is not CAUSE multiplier, like FIRE 0."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.mobs.damage-modifiers-is-not-cause", "entry", entry)));
                 }
             }
         } else {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "damage-modifiers: is not a map. Try damage-modifiers: {FIRE: 0, PROJECTILE: 0.5}."));
+                    Messages.get("console.mobs.damage-modifiers-is-not-a")));
             return;
         }
         for (Map.Entry<String, Object> pair : pairs.entrySet()) {
@@ -326,15 +329,16 @@ public final class MobOptions {
             try {
                 value = Double.parseDouble(String.valueOf(pair.getValue()).trim());
             } catch (NumberFormatException e) {
-                diagnostics.add(Diagnostic.warning(origin, where, "damage-modifiers." + pair.getKey()
-                        + ": " + pair.getValue() + " is not a number."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.damage-modifiers-is-not-a-number",
+                        "key", pair.getKey(), "value", pair.getValue())));
                 continue;
             }
             value = clamp(value, 0, 100);
             List<String> causes = causes(pair.getKey());
             if (causes.isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, where, "damage-modifiers: " + pair.getKey()
-                        + " is no damage cause this server knows (FIRE, LAVA, PROJECTILE, ENTITY_ATTACK, FALL...)."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.damage-modifiers-is-no-damage", "key", pair.getKey())));
                 continue;
             }
             for (String cause : causes) {
@@ -397,8 +401,8 @@ public final class MobOptions {
                 out.despawn = "chunk";
                 break;
             default:
-                diagnostics.add(Diagnostic.warning(origin, where, "despawn: " + raw
-                        + " is not never, natural or chunk."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.despawn-is-not-never-natural", "value", raw)));
         }
     }
 
@@ -407,8 +411,8 @@ public final class MobOptions {
         if (body.has("level")) {
             int[] range = MobLoot.range(body.string("level").orElse(""));
             if (range == null || range[0] < 1 || range[1] > 1000) {
-                diagnostics.add(Diagnostic.warning(origin, where, "level: " + body.raw("level")
-                        + " is not a level from 1 to 1000 or a range like 1to5. Using 1."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.level-is-not-a-level", "value", body.raw("level"))));
             } else {
                 out.levelMin = range[0];
                 out.levelMax = range[1];
@@ -420,7 +424,7 @@ public final class MobOptions {
         }
         if (!(raw instanceof Map)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "per-level: is not a map. Try per-level: {health: 10, damage: 1}."));
+                    Messages.get("console.mobs.per-level-is-not-a")));
             return;
         }
         DefinitionNode per = DefinitionNode.of((Map<?, ?>) raw);
@@ -428,13 +432,14 @@ public final class MobOptions {
             String name = key.trim().toLowerCase(Locale.ROOT).replace("armour", "armor")
                     .replace("movementspeed", "speed").replace("movement-speed", "speed");
             if (!PER_LEVEL.contains(name)) {
-                diagnostics.add(Diagnostic.warning(origin, where, "per-level: " + key + " is not one of "
-                        + String.join(", ", PER_LEVEL) + "."));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.per-level-is-not-one",
+                        "key", key, "per-level", String.join(", ", PER_LEVEL))));
                 continue;
             }
             Optional<Double> value = per.decimal(key);
             if (value.isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, where, "per-level." + key + " is not a number."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.per-level-is-not-a-number", "key", key)));
                 continue;
             }
             out.perLevel.put(name, value.get());
@@ -448,12 +453,13 @@ public final class MobOptions {
         }
         Optional<Double> value = body.decimal(key);
         if (value.isEmpty() || !Double.isFinite(value.get())) {
-            diagnostics.add(Diagnostic.warning(origin, where, key + ": " + body.raw(key) + " is not a number."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.mobs.not-a-number", "key", key, "value", body.raw(key))));
             return otherwise;
         }
         if (value.get() < low || value.get() > high) {
-            diagnostics.add(Diagnostic.warning(origin, where, key + ": " + value.get() + " is outside "
-                    + low + " to " + high + "."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.outside-to",
+                    "key", key, "value", value.get(), "low", low, "high", high)));
         }
         return clamp(value.get(), low, high);
     }

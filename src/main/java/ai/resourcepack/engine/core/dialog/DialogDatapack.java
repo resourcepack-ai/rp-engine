@@ -9,6 +9,8 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.DialogInfo;
 import ai.resourcepack.common.datapack.DataPackFolder;
 import ai.resourcepack.common.datapack.DataPackMeta;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 
@@ -305,8 +307,8 @@ public final class DialogDatapack {
             if (problem == null) {
                 dialogs.add(dialog);
             } else {
-                log.warning("Leaving " + dialog.id() + " out of the dialog datapack: the game will not read it ("
-                        + problem + "). A dialog in that folder the game cannot read stops the server starting.");
+                log.warning(Messages.get("console.dialogs.leaving-out-of-the-dialog",
+                        "id", dialog.id(), "error", problem));
             }
         }
         // Absolute and normalized: DataPackFolder may answer .\world\..., and a file
@@ -331,7 +333,7 @@ public final class DialogDatapack {
                 // arrive from a push, so the file is held to its folder here
                 // too: nothing this writes may land outside the datapack.
                 if (!file.startsWith(folder.normalize())) {
-                    log.warning("Leaving " + id + " out of the dialog datapack: its id is not a path inside it.");
+                    log.warning(Messages.get("console.dialogs.leaving-out-of-the-dialog-datapack", "id", id));
                     continue;
                 }
                 // The file's own folder rather than dialog/: a path may carry
@@ -353,7 +355,7 @@ public final class DialogDatapack {
             }
             changed |= removeOthers(data, wanted.keySet());
         } catch (IOException e) {
-            log.warning("Could not write the dialog datapack: " + e.getMessage());
+            log.warning(Messages.get("console.dialogs.could-not-write-the-dialog", "error", e.getMessage()));
             return;
         }
 
@@ -370,11 +372,9 @@ public final class DialogDatapack {
             if (!told) {
                 told = true;
                 if (notes != null) {
-                    notes.accept("Written to " + root + ", open now. Registry ids after the next restart");
+                    notes.accept(Messages.get("console.dialogs.written-to-open-now-registry", "root", root));
                 } else {
-                    log.info("Dialogs were written to " + root + ". They open now — /rp dialogs lists them. "
-                            + "After the next restart each one is also a registry id other datapacks and "
-                            + "command blocks can name, and their pages turn without waiting for the server.");
+                    log.info(Messages.get("console.dialogs.dialogs-were-written-to-they", "root", root));
                 }
             }
         }

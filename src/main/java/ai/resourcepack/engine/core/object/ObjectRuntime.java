@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.object;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ShaderObjectInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.common.scheduler.Tasks;
 
@@ -256,7 +257,8 @@ public final class ObjectRuntime implements Listener {
         try {
             driven.tick();
         } catch (RuntimeException e) {
-            log.warning("A 3D object (" + driven.id() + ") stopped its sequence: " + e);
+            log.warning(Messages.get("console.shader-objects.3d-object-stopped-its-sequence",
+                    "id", driven.id(), "error", e));
             driven.stop();
         }
     }

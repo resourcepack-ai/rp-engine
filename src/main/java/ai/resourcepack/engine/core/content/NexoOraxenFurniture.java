@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,7 +65,8 @@ final class NexoOraxenFurniture {
                 claimedBy = "states";
             } else {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "states were skipped: its " + claimedBy + " already uses the piece's one list of states."));
+                        Messages.get("console.imports.nexo-oraxen.states-were-skipped-its-already",
+                                "claimed-by", claimedBy)));
             }
         }
         Optional<DefinitionNode> lights = furniture.node("lights");
@@ -73,11 +76,11 @@ final class NexoOraxenFurniture {
         if (switched) {
             if (claimedBy == null) {
                 lightSwitch(lights.orElse(DefinitionNode.empty()), toggle.orElse(null), namespace, place);
-                claimedBy = "switched light";
+                claimedBy = Messages.get("console.imports.nexo-oraxen.switched-light");
             } else {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "its light switch was skipped: its " + claimedBy + " already uses the piece's one list of "
-                                + "states, so the light stays as placed."));
+                        Messages.get("console.imports.nexo-oraxen.its-light-switch-was-skipped",
+                                "claimed-by", claimedBy)));
             }
         }
         if (furniture.bool("rotatable").orElse(Boolean.FALSE)) {
@@ -93,7 +96,8 @@ final class NexoOraxenFurniture {
                 place.put("states", turns);
             } else {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "rotatable was skipped: its " + claimedBy + " already uses the piece's one list of states."));
+                        Messages.get("console.imports.nexo-oraxen.rotatable-was-skipped-its-already",
+                                "claimed-by", claimedBy)));
             }
         }
         furniture.node("evolution").ifPresent(evolution -> evolution(evolution, id, namespace, origin, diagnostics,
@@ -116,8 +120,7 @@ final class NexoOraxenFurniture {
         if (base == null && connectable.keys().stream().noneMatch(key -> List.of("straight", "left", "right",
                 "inner", "outer").contains(key))) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "connectable picks its look from one item model that reads the connection off the item, "
-                            + "which is Nexo's own; name straight, left, right, inner and outer and it joins here."));
+                    Messages.get("console.imports.nexo-oraxen.connectable-picks-its-look-from")));
             return;
         }
         Map<String, Object> looks = new LinkedHashMap<>();
@@ -171,11 +174,11 @@ final class NexoOraxenFurniture {
                 .map(properties -> properties.raw("left_rotation") != null || properties.raw("right_rotation") != null)
                 .orElse(Boolean.FALSE)) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "its open_properties rotation is not carried; an open hinged door turns a quarter here."));
+                    Messages.get("console.imports.nexo-oraxen.its-open-properties-rotation-is")));
         }
         if (door.raw("delay_hitbox_toggle") != null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "delay_hitbox_toggle is not carried: the barrier goes the moment the door opens."));
+                    Messages.get("console.imports.nexo-oraxen.delay-hitbox-toggle-is-not")));
         }
     }
 
@@ -234,15 +237,15 @@ final class NexoOraxenFurniture {
         if (!out.isEmpty()) place.put("states", out);
         declared.string("reset_after").ifPresent(delay -> place.put("reset-after", delay));
         if (declared.raw("next_after") != null) {
-            lost.add("next_after (states here only reset)");
+            lost.add(Messages.get("console.imports.nexo-oraxen.next-after-states-here-only"));
         }
         if (declared.raw("condition") != null) {
             lost.add("condition");
         }
         if (!lost.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "of its states, " + String.join(", ", lost) + " were not carried: ModelEngine states and "
-                            + "conditions are Nexo's own, custom_model_data states have no model to wear here."));
+                    Messages.get("console.imports.nexo-oraxen.of-its-states-were-not",
+                            "lost", String.join(", ", lost))));
         }
     }
 
@@ -287,8 +290,8 @@ final class NexoOraxenFurniture {
         }
         if (!lost.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "evolution " + String.join(", ", lost) + " were not carried: a piece here grows at one steady "
-                            + "chance."));
+                    Messages.get("console.imports.nexo-oraxen.evolution-were-not-carried-a",
+                            "lost", String.join(", ", lost))));
         }
     }
 

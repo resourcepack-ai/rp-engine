@@ -8,6 +8,8 @@ import ai.resourcepack.common.quick.QuickActionPack;
 import ai.resourcepack.common.quick.StandIn;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.DialogInfo;
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import org.bukkit.Bukkit;
@@ -91,8 +93,8 @@ public final class QuickDialogs implements Listener {
             String launcher = launcher(info).toString();
             String refused = DialogPackets.refusal(launcher);
             if (refused != null) {
-                plugin.getLogger().warning(info.id() + " is left off the Quick Actions key: the game will not read its launcher ("
-                        + refused + ")");
+                plugin.getLogger().warning(Messages.get("console.dialogs.left-off-the-quick-actions",
+                        "id", info.id(), "refused", refused));
                 continue;
             }
             next.put(id, info);
@@ -105,12 +107,13 @@ public final class QuickDialogs implements Listener {
             try {
                 if (QuickActionPack.write(worlds.get(0), PACK, "RP Engine quick actions. Generated; edits are overwritten.", files)) {
                     plugin.getLogger().info(files.isEmpty()
-                            ? "Nothing is on the Quick Actions key any more. That takes effect when the server next restarts."
-                            : "The Quick Actions key (G) now opens " + String.join(", ", next.values().stream()
-                            .map(d -> d.id().toString()).toList()) + ". That takes effect when the server next restarts.");
+                            ? Messages.get("console.dialogs.nothing-is-on-the-quick")
+                            : Messages.get("console.dialogs.quick-actions-key-g-now",
+                                    "ids", String.join(", ", next.values().stream()
+                                    .map(d -> d.id().toString()).toList())));
                 }
             } catch (IOException | RuntimeException e) {
-                plugin.getLogger().log(Level.WARNING, "Could not write the quick actions datapack", e);
+                plugin.getLogger().log(Level.WARNING, Messages.get("console.dialogs.could-not-write-the-quick"), e);
             }
         }
 
@@ -118,8 +121,7 @@ public final class QuickDialogs implements Listener {
             installTried = true;
             copies = JoinCopies.install(plugin);
             if (copies == null) {
-                plugin.getLogger().info("This server cannot give each player their own copy of a quick action"
-                        + " (that needs Paper), so the Quick Actions key opens a launcher for every dialog on it.");
+                plugin.getLogger().info(Messages.get("console.dialogs.this-server-cannot-give-each"));
             }
         }
     }
@@ -150,8 +152,8 @@ public final class QuickDialogs implements Listener {
             return;
         }
         copies.put(player, json).forEach((id, why) -> {
-            plugin.getLogger().warning("The Quick Actions key opens the launcher for " + onKey.get(id).id()
-                    + ": the game will not read it as drawn (" + why + ")");
+            plugin.getLogger().warning(Messages.get("console.dialogs.quick-actions-key-opens-the",
+                    "id", onKey.get(id).id(), "error", why));
             Map<ContentId, String> mine = drawn.get(player);
             if (mine != null) {
                 mine.remove(onKey.get(id).id());
@@ -194,7 +196,8 @@ public final class QuickDialogs implements Listener {
                 out.put(id, sent);
                 mine.put(info.id(), sent);
             } catch (RuntimeException e) {
-                plugin.getLogger().warning("Could not draw " + info.id() + " for the Quick Actions key, so it opens the launcher: " + e);
+                plugin.getLogger().warning(Messages.get("console.dialogs.could-not-draw-for-the",
+                        "id", info.id(), "error", e));
             }
         });
         drawn.put(player, mine);

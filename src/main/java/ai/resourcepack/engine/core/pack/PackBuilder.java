@@ -9,6 +9,8 @@ import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -245,15 +247,16 @@ public final class PackBuilder {
         // contributors, so the models they wrote follow the files they name.
         LowercasePaths.Result lowered = LowercasePaths.complete(zip);
         lowered.renamed().forEach((namespace, files) -> diagnostics.add(Diagnostic.warning(namespace + "/assets",
-                files.size() + (files.size() == 1 ? " file has capital letters in its name (" : " files have capital letters in their names (")
-                        + String.join(", ", files.subList(0, Math.min(4, files.size())))
-                        + (files.size() > 4 ? ", ..." : "") + "), which Minecraft refuses to load. They are"
-                        + " lowercased in the built pack, and so is everything that names them. Rename them to"
-                        + " lowercase to quiet this.")));
+                files.size() > 4
+                        ? Messages.get("console.packs.file-has-capital-letters-in",
+                                "count", files.size(),
+                                "files", String.join(", ", files.subList(0, Math.min(4, files.size()))))
+                        : Messages.get("console.packs.file-has-capital-letters-in-its",
+                                "count", files.size(),
+                                "files", String.join(", ", files.subList(0, Math.min(4, files.size())))))));
         lowered.clashes().forEach((namespace, files) -> diagnostics.add(Diagnostic.warning(namespace + "/assets",
-                "Minecraft refuses capital letters in a file's name, and these could not be lowercased because"
-                        + " the lowercase name is already taken, so they will not load: "
-                        + String.join(", ", files) + ".")));
+                Messages.get("console.packs.minecraft-refuses-capital-letters-in",
+                        "files", String.join(", ", files)))));
         // Last, so it sees every model the contributors wrote as well.
         ModelAtlas.complete(zip);
 
@@ -265,7 +268,7 @@ public final class PackBuilder {
             built.add(BuiltPack.of(bundle.name(), file, sha1, Files.size(file), zip.size()));
         } catch (IOException e) {
             diagnostics.add(Diagnostic.error(bundle.name() + ".zip",
-                    "Could not be written. " + message(e)));
+                    Messages.get("console.packs.could-not-be-written", "message", message(e))));
         }
     }
 
@@ -564,7 +567,7 @@ public final class PackBuilder {
             declared = list.getAsJsonArray();
         } catch (IOException | RuntimeException e) {
             diagnostics.add(Diagnostic.warning(namespace, metaPath,
-                    "Could not be read, so its overlays are not shipped. " + message(e)));
+                    Messages.get("console.packs.could-not-be-read-so", "message", message(e))));
             return;
         }
         for (com.google.gson.JsonElement entry : declared) {
@@ -572,7 +575,8 @@ public final class PackBuilder {
             String directory = entry.getAsJsonObject().get("directory").getAsString();
             if (!OVERLAY_DIRECTORY.matcher(directory).matches() || directory.equals(ASSETS)) {
                 diagnostics.add(Diagnostic.warning(namespace, metaPath,
-                        "Overlay directory '" + directory + "' is not a name the game accepts; skipped."));
+                        Messages.get("console.packs.overlay-directory-is-not-a",
+                                "directory", directory)));
                 continue;
             }
             copyTree(resourcePack.resolve(directory), directory, namespace, bundle, zip, writtenBy, diagnostics);
@@ -648,8 +652,9 @@ public final class PackBuilder {
                     languageBy.put(entry.getKey(), namespace);
                 } else if (!previous.equals(entry.getValue())) {
                     String first = languageBy.get(entry.getKey());
-                    diagnostics.add(Diagnostic.warning(namespace, metaPath, "Both " + first + " and " + namespace
-                            + " declare the language '" + entry.getKey() + "'. " + first + "'s is kept."));
+                    diagnostics.add(Diagnostic.warning(namespace, metaPath,
+                            Messages.get("console.packs.both-and-declare-the-language",
+                            "first", first, "namespace", namespace, "key", entry.getKey())));
                 }
             }
         }
@@ -694,8 +699,8 @@ public final class PackBuilder {
         // moves depending on which pack was installed first.
         if (writtenBy.containsKey(ICON)) {
             diagnostics.add(Diagnostic.warning(namespace + "/" + ICON,
-                    "The bundle " + bundle.name() + " already takes its icon from "
-                            + writtenBy.get(ICON) + ", so this one is unused."));
+                    Messages.get("console.packs.bundle-already-takes-its-icon",
+                            "bundle", bundle.name(), "first", writtenBy.get(ICON))));
             return;
         }
         readInto(icon, ICON, namespace, zip, writtenBy, diagnostics);
@@ -723,7 +728,8 @@ public final class PackBuilder {
                     zip.add(path, mine);
                     writtenBy.put(path, namespace);
                 } catch (IOException e) {
-                    diagnostics.add(Diagnostic.error(namespace, "Could not read " + path + ". " + message(e)));
+                    diagnostics.add(Diagnostic.error(namespace, Messages.get("console.packs.could-not-read",
+                            "path", path, "message", message(e))));
                 }
                 continue;
             }
@@ -734,8 +740,9 @@ public final class PackBuilder {
                 String folder = from.endsWith(Path.of(RESOURCE_PACK, ASSETS)) ? RESOURCE_PACK
                         : from.endsWith(OVERRIDES) ? OVERRIDES : from.getFileName().toString();
                 diagnostics.add(Diagnostic.warning(namespace + "/" + folder,
-                        "Both " + previous + " and " + namespace + " replace " + path
-                                + " in the bundle " + bundle.name() + ". " + namespace + " wins."));
+                        Messages.get("console.packs.both-and-replace-in-the",
+                                "previous", previous, "namespace", namespace, "path", path,
+                                "bundle", bundle.name())));
             }
             readInto(file, path, namespace, zip, writtenBy, diagnostics);
         }
@@ -786,7 +793,8 @@ public final class PackBuilder {
             zip.add(path, Files.readAllBytes(file));
             writtenBy.put(path, namespace);
         } catch (IOException e) {
-            diagnostics.add(Diagnostic.error(namespace, "Could not read " + path + ". " + message(e)));
+            diagnostics.add(Diagnostic.error(namespace,
+                    Messages.get("console.packs.could-not-read", "path", path, "message", message(e))));
         }
     }
 
@@ -804,7 +812,8 @@ public final class PackBuilder {
                 }
             }
         } catch (IOException e) {
-            diagnostics.add(Diagnostic.error(namespace, "Could not list a folder. " + message(e)));
+            diagnostics.add(Diagnostic.error(namespace,
+                    Messages.get("console.packs.could-not-list-a-folder", "message", message(e))));
         }
         return found;
     }

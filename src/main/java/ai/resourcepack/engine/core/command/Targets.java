@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.command;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
@@ -55,7 +57,8 @@ final class Targets {
 
     /** The refusal, naming the node a server owner has to grant. */
     static void refuse(CommandSender sender, String sub, String doing) {
-        Reply.to(sender, "You need " + EngineCommand.othersPermissionFor(sub) + " to " + doing + " somebody else.");
+        Reply.to(sender, Messages.get("commands.other-players.you-need-to-somebody-else",
+                "permission", EngineCommand.othersPermissionFor(sub), "doing", doing));
     }
 
     /**

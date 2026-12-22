@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.TransitionInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.transition.TransitionRuntime;
 
 import org.bukkit.Bukkit;
@@ -37,14 +38,15 @@ public final class TransitionCommands implements Area {
 
     @Override
     public String title() {
-        return "Transitions";
+        return Messages.get("help.titles.transitions");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("transitions", "each transition this server can play"),
-                Help.of("transition", "<name> [player] [holdTicks]", "cover a player's screen, hold, uncover it"));
+                Help.of("transitions", Messages.get("help.transitions.each-transition-this-server-can")),
+                Help.of("transition", "<name> [player] [holdTicks]",
+                        Messages.get("help.transitions.cover-a-players-screen-hold")));
     }
 
     @Override
@@ -58,26 +60,29 @@ public final class TransitionCommands implements Area {
     private boolean list(CommandSender sender) {
         List<ContentId> ids = runtime.ids();
         if (ids.isEmpty()) {
-            Reply.to(sender, "No transitions. Make one in Studio and sync or publish the pack.");
+            Reply.to(sender, Messages.get("commands.transitions.no-transitions-make-one-in"));
             return true;
         }
-        Reply.heading(sender, "Transitions", Reply.plural(ids.size(), "transition") + ", play one with /rp transition <name>");
+        Reply.heading(sender, Messages.get("commands.transitions.transitions"),
+                Messages.get("commands.transitions.transition-play-one-with-rp", "count", ids.size()));
         for (ContentId id : ids) {
-            runtime.info(id).ifPresent(info -> Reply.row(sender, id.toString(), info.name() + " · "
-                    + seconds(info.inTicks()) + " in, " + seconds(info.holdTicks()) + " hold, "
-                    + seconds(info.outTicks()) + " out"));
+            runtime.info(id).ifPresent(info -> Reply.row(sender, id.toString(),
+                    Messages.get("commands.transitions.in-hold-out",
+                    "info", info.name(), "in", seconds(info.inTicks()), "hold", seconds(info.holdTicks()),
+                    "out", seconds(info.outTicks()))));
         }
         return true;
     }
 
     private boolean play(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp transition <name> [player] [holdTicks]. /rp transitions lists them.");
+            Reply.to(sender, Messages.get("commands.transitions.rp-transition-name-player-holdticks"));
             return true;
         }
         Optional<TransitionInfo> found = runtime.find(args[1]);
         if (found.isEmpty()) {
-            Reply.to(sender, "No transition called " + args[1] + ". /rp transitions lists them.");
+            Reply.to(sender, Messages.get("commands.transitions.no-transition-called-rp-transitions",
+                    "name", args[1]));
             return true;
         }
         TransitionInfo info = found.get();
@@ -98,7 +103,7 @@ public final class TransitionCommands implements Area {
         int hold = info.holdTicks();
         if (holdWord != null) {
             if (!isWhole(holdWord)) {
-                Reply.to(sender, "The hold is a whole number of ticks, like 40.");
+                Reply.to(sender, Messages.get("commands.transitions.hold-is-a-whole-number"));
                 return true;
             }
             hold = Math.min(MAX_HOLD, Integer.parseInt(holdWord));
@@ -106,14 +111,16 @@ public final class TransitionCommands implements Area {
 
         List<Player> targets = targets(sender, who);
         if (targets.isEmpty()) {
-            Reply.to(sender, who != null ? "No player matches " + who + "." : "/rp transition <name> <player>, from the console.");
+            Reply.to(sender, who != null
+                    ? Messages.get("commands.transitions.no-player-matches", "who", who)
+                    : Messages.get("commands.transitions.rp-transition-name-player-from"));
             return true;
         }
         int played = 0;
         List<String> without = new ArrayList<>();
         for (Player target : targets) {
             if (!Targets.permitted(sender, "transition", target)) {
-                Targets.refuse(sender, "transition", "play a transition on");
+                Targets.refuse(sender, "transition", Messages.get("commands.transitions.play-a-transition-on"));
                 return true;
             }
             if (runtime.play(target, info.id(), hold, null).isPresent()) {
@@ -123,12 +130,13 @@ public final class TransitionCommands implements Area {
             }
         }
         if (!without.isEmpty()) {
-            Reply.to(sender, String.join(", ", without) + (without.size() == 1 ? "'s pack does" : "'s packs do")
-                    + " not have " + info.id() + ": it plays only for players holding the pack it came in.");
+            Reply.to(sender, Messages.get("commands.transitions.pack-does-not-have-it",
+                    "without", String.join(", ", without), "count", without.size(), "id", info.id()));
         }
         // Said only when it is not the sender's own screen, which shows it.
         if (played > 0 && !(targets.size() == 1 && targets.get(0) == sender)) {
-            Reply.to(sender, "Playing " + info.id() + " on " + Reply.plural(played, "player") + ".");
+            Reply.to(sender, Messages.get("commands.transitions.playing-on-player",
+                    "id", info.id(), "count", played));
         }
         return true;
     }

@@ -1,6 +1,9 @@
 package ai.resourcepack.engine.core.distribution;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.google.gson.Gson;
@@ -276,18 +279,13 @@ public final class DistributionManager implements Listener {
                     // result.name is this SERVER's name on the panel, not the
                     // pack's — don't print it as if it were a pack.
                     if (manifest.enabled && !manifest.entries.isEmpty() && into != null) {
-                        sender.sendMessage("Server bound. The pack is in content/" + into
-                                + "/ and is served to everyone who joins.");
+                        Chat.send(sender, Messages.get("commands.publishing.server-bound-the-pack-is", "into", into));
                     } else if (manifest.enabled && !manifest.entries.isEmpty() && mirroring()) {
-                        sender.sendMessage("Server bound, but the pack could not be put in content/ yet. "
-                                + "The console says why; it is tried again every minute.");
+                        Chat.send(sender, Messages.get("commands.publishing.server-bound-but-the-pack"));
                     } else if (manifest.enabled && !manifest.entries.isEmpty()) {
-                        sender.sendMessage("Server bound. "
-                                + "Serving the pack to everyone who joins.");
+                        Chat.send(sender, Messages.get("commands.publishing.server-bound-serving-the-pack"));
                     } else {
-                        sender.sendMessage(""
-                                + "Server bound, ready for distribution. "
-                                + "Head back to the studio to finish setting up.");
+                        Chat.send(sender, Messages.get("commands.publishing.server-bound-ready-for-distribution"));
                     }
                     // Anybody already standing here gets it now rather than on
                     // their next join: somebody binding a server mid-session
@@ -314,8 +312,7 @@ public final class DistributionManager implements Listener {
         writeToken(null);
         StudioPackMirror into = mirror;
         if (into == null) {
-            sender.sendMessage("This server is no longer serving a pack. "
-                    + "Players keep what they already downloaded until they rejoin.");
+            Chat.send(sender, Messages.get("commands.publishing.this-server-is-no-longer"));
             return;
         }
         Tasks.async(plugin, () -> {
@@ -326,20 +323,20 @@ public final class DistributionManager implements Listener {
                 try {
                     had = into.remove(keep);
                 } catch (IOException e) {
-                    Tasks.global(plugin, () -> sender.sendMessage("This server is no longer serving a pack, but content/"
-                            + folder + "/ could not be cleared: " + e.getMessage()));
+                    Tasks.global(plugin, () -> Chat.send(sender, Messages.get("commands.publishing.this-server-is-no-longer-serving",
+                            "folder", folder, "error", e.getMessage())));
                     return;
                 }
             }
             Tasks.global(plugin, () -> {
                 if (!had) {
-                    sender.sendMessage("This server is no longer serving a pack.");
+                    Chat.send(sender, Messages.get("commands.publishing.this-server-is-no-longer-serving-a"));
                 } else if (keep) {
-                    sender.sendMessage("This server is no longer bound. content/" + folder
-                            + "/ is yours now and will not be updated.");
+                    Chat.send(sender, Messages.get("commands.publishing.this-server-is-no-longer-bound",
+                            "folder", folder));
                 } else {
-                    sender.sendMessage("This server is no longer serving a pack, and content/" + folder
-                            + "/ is gone. Anything changed in it by hand is in " + StudioPackMirror.BACKUPS + "/.");
+                    Chat.send(sender, Messages.get("commands.publishing.this-server-is-no-longer-serving-a-pack",
+                            "folder", folder, "backups", StudioPackMirror.BACKUPS));
                 }
                 Runnable rebuild = afterMirror;
                 if (had && !keep && rebuild != null) {
@@ -377,7 +374,8 @@ public final class DistributionManager implements Listener {
                 // A failed refresh keeps the manifest we already have. That is
                 // the entire reason it is cached: we can be unreachable and
                 // this server keeps serving the last thing it was told.
-                plugin.getLogger().warning("Couldn't refresh the distribution manifest: " + e.getMessage());
+                plugin.getLogger().warning(Messages.get("console.publishing.couldnt-refresh-the-distribution-manifest",
+                        "error", e.getMessage()));
             }
         });
     }
@@ -396,8 +394,7 @@ public final class DistributionManager implements Listener {
             try {
                 if (!current.enabled || current.releaseId.isEmpty()) {
                     if (into.remove(false)) {
-                        plugin.getLogger().info("The published pack is not being served any more, "
-                                + "so its folder was taken out of content/.");
+                        plugin.getLogger().info(Messages.get("console.publishing.published-pack-is-not-being"));
                         mirrored();
                     }
                     return;
@@ -407,7 +404,7 @@ public final class DistributionManager implements Listener {
                 }
                 Manifest.Entry entry = mirrorEntry(current);
                 if (entry == null) {
-                    plugin.getLogger().warning("The published pack has no Java version, so nothing was put in content/.");
+                    plugin.getLogger().warning(Messages.get("console.publishing.published-pack-has-no-java"));
                     return;
                 }
                 java.nio.file.Path zip = plugin.getDataFolder().toPath().resolve("distribution-download.zip");
@@ -415,16 +412,17 @@ public final class DistributionManager implements Listener {
                 String content = client.content(token);
                 StudioPackMirror.Installed done = into.install(zip, current.packId, current.releaseId, content);
                 java.nio.file.Files.deleteIfExists(zip);
-                plugin.getLogger().info("The published pack (built for Minecraft " + entry.version
-                        + ") is in content/" + done.folder() + "/.");
+                plugin.getLogger().info(Messages.get("console.publishing.published-pack-built-for-minecraft",
+                        "version", entry.version, "folder", done.folder()));
                 if (done.keptEdits() > 0) {
-                    plugin.getLogger().warning(done.keptEdits() + " file(s) changed by hand in content/" + done.folder()
-                            + "/ were replaced by the new version. Copies are in "
-                            + plugin.getDataFolder().toPath().relativize(done.backup()) + ".");
+                    plugin.getLogger().warning(Messages.get("console.publishing.file-s-changed-by-hand",
+                            "count", done.keptEdits(), "folder", done.folder(),
+                            "copies", plugin.getDataFolder().toPath().relativize(done.backup())));
                 }
                 mirrored();
             } catch (DistributionClient.DistributionException | IOException e) {
-                plugin.getLogger().warning("Couldn't put the published pack in content/: " + e.getMessage());
+                plugin.getLogger().warning(Messages.get("console.publishing.couldnt-put-the-published-pack",
+                        "error", e.getMessage()));
             }
         }
     }
@@ -481,9 +479,8 @@ public final class DistributionManager implements Listener {
         Manifest.Entry chosen = below != null ? below : above;
         if (chosen != null && !server.equals(warnedVersion)) {
             warnedVersion = server;
-            plugin.getLogger().warning("The pack was not published for Minecraft " + server
-                    + ", so the version built for " + chosen.version + " is used. Tick " + server
-                    + " when publishing in Studio for an exact match.");
+            plugin.getLogger().warning(Messages.get("console.publishing.pack-was-not-published-for",
+                    "server", server, "version", chosen.version));
         }
         return chosen;
     }
@@ -522,7 +519,8 @@ public final class DistributionManager implements Listener {
         try {
             json = client.content(token);
         } catch (DistributionClient.DistributionException e) {
-            plugin.getLogger().warning("Couldn't fetch the published pack's content: " + e.getMessage());
+            plugin.getLogger().warning(Messages.get("console.publishing.couldnt-fetch-the-published-packs",
+                    "error", e.getMessage()));
             return;
         }
         contentRelease = releaseId;
@@ -602,7 +600,8 @@ public final class DistributionManager implements Listener {
             awaiting.put(player.getUniqueId(), Boolean.TRUE);
         } catch (Exception e) {
             record(player, entry.version, protocol, "failed");
-            plugin.getLogger().warning("Couldn't serve the pack to " + player.getName() + ": " + e.getMessage());
+            plugin.getLogger().warning(Messages.get("console.publishing.couldnt-serve-the-pack-to",
+                    "player", player.getName(), "error", e.getMessage()));
         }
     }
 
@@ -836,8 +835,8 @@ public final class DistributionManager implements Listener {
             plugin.getDataFolder().mkdirs();
             config.save(file);
         } catch (IOException e) {
-            plugin.getLogger().severe("Couldn't save the distribution token - this server will need "
-                    + "/rpai distribute again after a restart: " + e.getMessage());
+            plugin.getLogger().severe(Messages.get("console.publishing.couldnt-save-the-distribution-token",
+                    "error", e.getMessage()));
         }
     }
 

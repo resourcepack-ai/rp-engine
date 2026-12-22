@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.model;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Location;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
@@ -106,9 +108,7 @@ public final class Seats implements Listener {
             // Neither exists, which no supported version does. Seats still
             // work; they are cleaned up on quit and on the model breaking,
             // and only standing up early leaves one behind.
-            owner.getLogger().warning("This server has no EntityDismountEvent, so a seat is "
-                    + "cleared when you log out or the model breaks rather than the moment "
-                    + "you stand up.");
+            owner.getLogger().warning(Messages.get("console.models.this-server-has-no-entitydismountevent"));
             return;
         }
         owner.getServer().getPluginManager().registerEvent(

@@ -8,6 +8,8 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.VfxInfo;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
@@ -77,8 +79,8 @@ public final class VfxDefinitions {
             if (presetKey.isPresent()) {
                 Optional<VfxData.Preset> found = data.preset(presetKey.get());
                 if (found.isEmpty()) {
-                    diagnostics.add(Diagnostic.error(origin, where, "preset: " + presetKey.get()
-                            + " is not one of the presets. /rp vfx presets lists them. Skipped."));
+                    diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.vfx.preset-is-not-one-of",
+                            "preset-key", presetKey.get())));
                     continue;
                 }
                 raw = found.get().recipe();
@@ -91,32 +93,32 @@ public final class VfxDefinitions {
                 String file = body.string("file").get().trim();
                 String text = readFile == null ? null : readFile.apply(file);
                 if (text == null || text.isBlank()) {
-                    diagnostics.add(Diagnostic.error(origin, where, "file: " + file
-                            + " is not a file in the content folder. Skipped."));
+                    diagnostics.add(Diagnostic.error(origin, where,
+                            Messages.get("console.vfx.file-is-not-a-file", "file", file)));
                     continue;
                 }
                 try {
                     raw = JsonParser.parseString(text);
                 } catch (JsonParseException e) {
-                    diagnostics.add(Diagnostic.error(origin, where, "file: " + file + " is not JSON: "
-                            + e.getMessage() + " Skipped."));
+                    diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.vfx.file-is-not-json-skipped",
+                            "file", file, "error", e.getMessage())));
                     continue;
                 }
                 name = named.orElse(definition.id().path());
             } else {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "A VFX needs preset: (one of /rp vfx presets), recipe: or file:. Skipped."));
+                        Messages.get("console.vfx.vfx-needs-preset-one-of")));
                 continue;
             }
             VfxRecipe recipe = VfxRecipe.clean(raw);
             if (!recipe.drawable()) {
-                diagnostics.add(Diagnostic.error(origin, where, "Nothing in it can be drawn, so it was left out: "
-                        + String.join("; ", recipe.problems())));
+                diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.vfx.nothing-in-it-can-be",
+                        "problems", String.join("; ", recipe.problems()))));
                 continue;
             }
             if (!recipe.problems().isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, where, "Cleaned the way Studio cleans a recipe: "
-                        + String.join("; ", recipe.problems())));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.vfx.cleaned-the-way-studio-cleans",
+                        "problems", String.join("; ", recipe.problems()))));
             }
             effects.put(definition.id(), new VfxEntry(
                     new VfxInfo(definition.id(), name, recipe.duration(), VfxInfo.Source.CONTENT, preset), recipe));

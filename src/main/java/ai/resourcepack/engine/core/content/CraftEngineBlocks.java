@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.content;
 
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -72,41 +74,34 @@ final class CraftEngineBlocks {
 
     /** Why the behaviours with no equivalent stay behind. */
     private static final Map<String, String> REASONS = Map.ofEntries(
-            Map.entry("fence_block", "a fence joins its neighbours by a multipart model and a fence's own state "
-                    + "logic, and RP Engine has no fence to take over"),
-            Map.entry("fence_gate_block", "RP Engine has no fence gate to take over; it places as a block"),
-            Map.entry("button_block", "RP Engine has no button to take over; actions on interact are the nearest"),
-            Map.entry("pressure_plate_block", "RP Engine has no pressure plate to take over"),
-            Map.entry("concrete_powder_block", "turning into another block in water is not something RP Engine "
-                    + "blocks do; falls: comes across"),
-            Map.entry("grass_block", "spreading to its neighbours is not something RP Engine blocks do"),
-            Map.entry("spreading_block", "spreading to its neighbours is not something RP Engine blocks do"),
-            Map.entry("surface_spreading_block", "spreading to its neighbours is not something RP Engine blocks do"),
-            Map.entry("drawer_block", "a drawer showing its contents on its face is CraftEngine's own; storage: is "
-                    + "the nearest"),
-            Map.entry("display_item_block", "an item shown on a block is CraftEngine's own"),
-            Map.entry("item_frame_block", "an item shown on a block is CraftEngine's own"),
-            Map.entry("seat_block", "sitting on a block is a placed model's seat: here"),
-            Map.entry("sofa_block", "sitting on a block is a placed model's seat: here"),
-            Map.entry("bouncing_block", "bouncing is the base block's own physics"),
-            Map.entry("simple_particle_block", "particles from a standing block are not something RP Engine blocks "
-                    + "do"),
-            Map.entry("wall_torch_particle_block", "particles from a standing block are not something RP Engine "
-                    + "blocks do"),
-            Map.entry("chime_block", "a block that plays when struck is CraftEngine's own; actions on interact "
-                    + "are the nearest"),
-            Map.entry("budding_block", "growing crystals on its faces is CraftEngine's own"),
-            Map.entry("decay_block", "decaying away is CraftEngine's own"),
-            Map.entry("stackable_block", "stacking into one block is CraftEngine's own"),
-            Map.entry("snowy_block", "a block changing under snow is CraftEngine's own"),
-            Map.entry("sturdy_base_block", "a placement rule; RP Engine blocks go where their base block may"),
-            Map.entry("directional_attached_block", "a placement rule; RP Engine blocks go where their base block may"),
-            Map.entry("face_attached_horizontal_directional_block", "a placement rule; RP Engine blocks go where "
-                    + "their base block may"),
-            Map.entry("hangable_block", "a placement rule; RP Engine blocks go where their base block may"),
-            Map.entry("drop_experience_block", "experience is not a drop RP Engine blocks give"),
-            Map.entry("drop_exp_block", "experience is not a drop RP Engine blocks give"),
-            Map.entry("tint_source_block", "tinting by biome is the base block's own"));
+            Map.entry("fence_block", "console.imports.craftengine.why-fence-joins-its-neighbours-by"),
+            Map.entry("fence_gate_block", "console.imports.craftengine.why-rp-engine-has-no-fence"),
+            Map.entry("button_block", "console.imports.craftengine.why-rp-engine-has-no-button"),
+            Map.entry("pressure_plate_block", "console.imports.craftengine.why-rp-engine-has-no-pressure"),
+            Map.entry("concrete_powder_block", "console.imports.craftengine.why-turning-into-another-block-in"),
+            Map.entry("grass_block", "console.imports.craftengine.why-spreading-to-its-neighbours-is"),
+            Map.entry("spreading_block", "console.imports.craftengine.why-spreading-to-its-neighbours-is"),
+            Map.entry("surface_spreading_block", "console.imports.craftengine.why-spreading-to-its-neighbours-is"),
+            Map.entry("drawer_block", "console.imports.craftengine.why-drawer-showing-its-contents-on"),
+            Map.entry("display_item_block", "console.imports.craftengine.why-item-shown-on-a-block"),
+            Map.entry("item_frame_block", "console.imports.craftengine.why-item-shown-on-a-block"),
+            Map.entry("seat_block", "console.imports.craftengine.why-sitting-on-a-block-is"),
+            Map.entry("sofa_block", "console.imports.craftengine.why-sitting-on-a-block-is"),
+            Map.entry("bouncing_block", "console.imports.craftengine.why-bouncing-is-the-base-blocks"),
+            Map.entry("simple_particle_block", "console.imports.craftengine.why-particles-from-a-standing-block"),
+            Map.entry("wall_torch_particle_block", "console.imports.craftengine.why-particles-from-a-standing-block"),
+            Map.entry("chime_block", "console.imports.craftengine.why-block-that-plays-when-struck"),
+            Map.entry("budding_block", "console.imports.craftengine.why-growing-crystals-on-its-faces"),
+            Map.entry("decay_block", "console.imports.craftengine.why-decaying-away-is-craftengines-own"),
+            Map.entry("stackable_block", "console.imports.craftengine.why-stacking-into-one-block-is"),
+            Map.entry("snowy_block", "console.imports.craftengine.why-block-changing-under-snow-is"),
+            Map.entry("sturdy_base_block", "console.imports.craftengine.why-placement-rule-rp-engine-blocks"),
+            Map.entry("directional_attached_block", "console.imports.craftengine.why-placement-rule-rp-engine-blocks"),
+            Map.entry("face_attached_horizontal_directional_block", "console.imports.craftengine.why-placement-rule-rp-engine-blocks"),
+            Map.entry("hangable_block", "console.imports.craftengine.why-placement-rule-rp-engine-blocks"),
+            Map.entry("drop_experience_block", "console.imports.craftengine.why-experience-is-not-a-drop"),
+            Map.entry("drop_exp_block", "console.imports.craftengine.why-experience-is-not-a-drop"),
+            Map.entry("tint_source_block", "console.imports.craftengine.why-tinting-by-biome-is-the"));
 
     /**
      * Fills {@code out} with what the block looks like and does.
@@ -133,7 +128,7 @@ final class CraftEngineBlocks {
         Map<String, Object> state = map(get(entry.body, "state", "states"));
         if (state == null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has no state, so there is nothing to draw it with; it renders as a plain note block."));
+                    Messages.get("console.imports.craftengine.has-no-state-so-there")));
             behave(library, entry, behaviours, null, out, diagnostics);
             return null;
         }
@@ -195,8 +190,8 @@ final class CraftEngineBlocks {
             }
             if (properties != null && !properties.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "is see-through leaves, whose properties (" + String.join(", ", properties.keySet())
-                                + ") are the game's own decay rules; it came across as one look."));
+                        Messages.get("console.imports.craftengine.see-through-leaves-whose-properties",
+                                "options", String.join(", ", properties.keySet()))));
             }
         } else {
             itemModel = stated(library, entry, state, properties, appearances, out, diagnostics);
@@ -279,8 +274,8 @@ final class CraftEngineBlocks {
                                       List<Diagnostic> diagnostics) {
         if (string(appearance.get("state")) != null && vanillaBlock(appearance) != null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "takes the vanilla state " + appearance.get("state") + " for itself; RP Engine hands out a "
-                            + "spare state of its own instead, so any of these already in a world are not carried."));
+                    Messages.get("console.imports.craftengine.takes-the-vanilla-state-for",
+                            "state", appearance.get("state"))));
         }
     }
 
@@ -325,13 +320,12 @@ final class CraftEngineBlocks {
             turn(declared, out);
         } else if (get(appearance, "blueprint") != null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "blueprint is CraftEngine's own Blockbench reader; save the .bbmodel into assets/models/ and "
-                            + "set the block's model: to it."));
+                    Messages.get("console.imports.craftengine.blueprint-is-craftengines-own-blockbench")));
         }
         turn(appearance, out);
         if (get(appearance, "entity_render", "entity_renderer") != null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "entity_renderer draws display entities on the block, which RP Engine blocks do not have."));
+                    Messages.get("console.imports.craftengine.entity-renderer-draws-display-entities")));
         }
         return out.containsKey("model") || out.containsKey("random") ? out : null;
     }
@@ -488,14 +482,14 @@ final class CraftEngineBlocks {
         }
         if (!dropped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "the properties " + String.join(", ", dropped) + " are not ones an RP Engine block can have, so "
-                            + "every state is drawn at their default."));
+                    Messages.get("console.imports.craftengine.properties-are-not-ones-an",
+                            "dropped", String.join(", ", dropped))));
         }
         if (!written.isEmpty()) out.put("properties", written);
         if (combinations > 49) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "has " + combinations + " states, more than a note block's pool holds; the ones that do not fit "
-                            + "are placed in its first state."));
+                    Messages.get("console.imports.craftengine.has-states-more-than-a",
+                            "combinations", combinations)));
         }
 
         Map<String, Object> keyed = new LinkedHashMap<>();
@@ -506,8 +500,8 @@ final class CraftEngineBlocks {
             Map<String, Object> drawn = drawn(library, entry, appearance.getValue(), diagnostics);
             if (drawn != null && drawn.remove("random") != null) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "the appearance " + appearance.getKey() + " picks a model at random; a block with "
-                                + "properties draws each state one way here, so it draws the first."));
+                        Messages.get("console.imports.craftengine.appearance-picks-a-model-at",
+                                "key", appearance.getKey())));
             }
             if (drawn != null) byName.put(appearance.getKey(), drawn);
         }
@@ -519,8 +513,8 @@ final class CraftEngineBlocks {
                 if (drawn != null) keyed.put(only(variant.getKey(), kept), drawn);
                 if (detail != null && map(detail.get("settings")) != null) {
                     diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                            "the variant " + variant.getKey() + " changes the block's settings, which an RP Engine "
-                                    + "block's states share; they were skipped."));
+                            Messages.get("console.imports.craftengine.variant-changes-the-blocks-settings",
+                                    "key", variant.getKey())));
                 }
             }
         } else {
@@ -590,8 +584,8 @@ final class CraftEngineBlocks {
                 }
                 if (type.equals("sapling_block") || type.equals("stem_block")) {
                     diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                            type + " grows through its stages here; what it becomes at the end (a tree, a fruit) "
-                                    + "is CraftEngine's own and does not come across."));
+                            Messages.get("console.imports.craftengine.grows-through-its-stages-here",
+                                    "type", type)));
                 }
                 continue;
             }
@@ -609,8 +603,8 @@ final class CraftEngineBlocks {
                         out.put("strip", strip);
                     } else {
                         diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                "strips into " + behaviour.get("stripped") + ", which is not a block of a loaded "
-                                        + "pack, so stripping was skipped."));
+                                Messages.get("console.imports.craftengine.strips-into-which-is-not",
+                                        "block", behaviour.get("stripped"))));
                     }
                     continue;
                 }
@@ -638,9 +632,7 @@ final class CraftEngineBlocks {
                         out.put("click", "lit");
                     }
                     diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                            "toggleable_lamp_block switches its look on a click here; its light belongs to the "
-                                    + "vanilla block underneath, which a note block does not give. shape: bulb gives "
-                                    + "real light, switched by redstone."));
+                            Messages.get("console.imports.craftengine.toggleable-lamp-block-switches-its")));
                     continue;
                 case "leaves_block":
                 case "lamp_block":
@@ -668,8 +660,11 @@ final class CraftEngineBlocks {
         for (String type : skipped) {
             String reason = REASONS.get(type);
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "the block behaviour " + type + " was skipped: "
-                            + (reason == null ? "it is CraftEngine's own" : reason) + "."));
+                    reason == null
+                            ? Messages.get("console.imports.craftengine.block-behaviour-was-skipped-it",
+                                    "type", type)
+                            : Messages.get("console.imports.craftengine.block-behaviour-was-skipped",
+                                    "type", type, "reason", Messages.get(reason))));
         }
     }
 

@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.liquid.LiquidBiomes;
 import ai.resourcepack.engine.core.liquid.LiquidPools;
 import ai.resourcepack.engine.core.liquid.Liquids;
@@ -45,21 +46,21 @@ public final class LiquidCommands implements Area {
 
     @Override
     public String title() {
-        return "Liquids";
+        return Messages.get("help.titles.liquids");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("liquid corner", "mark one corner of a pool"),
-                Help.of("liquid fill", "<id>", "fill to where you stand"),
-                Help.of("liquid clear", "remove the pool you are in"));
+                Help.of("liquid corner", Messages.get("help.liquids.mark-one-corner-of-a")),
+                Help.of("liquid fill", "<id>", Messages.get("help.liquids.fill-to-where-you-stand")),
+                Help.of("liquid clear", Messages.get("help.liquids.remove-the-pool-you-are")));
     }
 
     @Override
     public boolean run(CommandSender sender, String sub, String[] args) {
         if (!(sender instanceof Player)) {
-            Reply.to(sender, "/rp liquid, as a player.");
+            Reply.to(sender, Messages.get("commands.liquids.rp-liquid-as-a-player"));
             return true;
         }
         Player player = (Player) sender;
@@ -70,8 +71,8 @@ public final class LiquidCommands implements Area {
         switch (verb) {
             case "corner":
                 corners.put(player.getUniqueId(), here);
-                Reply.to(player, "Corner at " + here[0] + " " + here[1] + " " + here[2]
-                        + ". Stand at the opposite one and run /rp liquid fill <id>.");
+                Reply.to(player, Messages.get("commands.liquids.corner-at-stand-at-the",
+                        "x", here[0], "y", here[1], "z", here[2]));
                 return true;
             case "fill":
                 return fill(player, args, standing, here);
@@ -96,16 +97,16 @@ public final class LiquidCommands implements Area {
     private boolean fill(Player player, String[] args, Location standing, int[] here) {
         int[] from = corners.get(player.getUniqueId());
         if (from == null) {
-            Reply.to(player, "Mark a corner first with /rp liquid corner.");
+            Reply.to(player, Messages.get("commands.liquids.mark-a-corner-first-with"));
             return true;
         }
         if (args.length < 3) {
-            Reply.to(player, "/rp liquid fill <id>");
+            Reply.to(player, Messages.get("commands.liquids.rp-liquid-fill-id"));
             return true;
         }
         Optional<ContentId> id = ContentId.parse(args[2]);
         if (id.isEmpty() || liquids.info(id.get()).isEmpty()) {
-            Reply.to(player, "No liquid called " + args[2] + ".");
+            Reply.to(player, Messages.get("commands.liquids.no-liquid-called", "name", args[2]));
             return true;
         }
         LiquidPools.Pool pool = pools.add(id.get(), standing.getWorld().getName(), from, here);
@@ -117,13 +118,12 @@ public final class LiquidCommands implements Area {
         pools.save(log);
         corners.remove(player.getUniqueId());
         Reply.to(player, pool + ".");
-        Reply.to(player, "The blocks are still ordinary water. This says what being in them means.");
+        Reply.to(player, Messages.get("commands.liquids.blocks-are-still-ordinary-water"));
         if (liquids.info(id.get()).map(l -> l.color().isPresent()).orElse(false)
                 && biomes.biomeOf(id.get()).isEmpty()) {
             Reply.to(player, biomes.supported()
-                    ? "Its colour needs a restart before it shows: a biome is registered "
-                            + "when the server starts and a reload cannot add one."
-                    : "Its colour needs Minecraft 1.21.6 or newer; here it keeps vanilla water's.");
+                    ? Messages.get("commands.liquids.its-colour-needs-a-restart")
+                    : Messages.get("commands.liquids.its-colour-needs-minecraft-1"));
         }
         return true;
     }
@@ -140,7 +140,9 @@ public final class LiquidCommands implements Area {
                         pool.min()[0], pool.min()[1], pool.min()[2],
                         pool.max()[0], pool.max()[1], pool.max()[2], before)));
         pools.save(log);
-        Reply.to(player, gone.isPresent() ? "Removed " + gone.get() + "." : "No pool here.");
+        Reply.to(player, gone.isPresent()
+                ? Messages.get("commands.liquids.removed", "gone", gone.get())
+                : Messages.get("commands.liquids.no-pool-here"));
         return true;
     }
 
@@ -150,10 +152,10 @@ public final class LiquidCommands implements Area {
                     + liquids.info(id).map(l -> l.base().name().toLowerCase(Locale.ROOT)).orElse("?"));
         }
         if (liquids.ids().isEmpty()) {
-            Reply.to(player, "No liquids loaded.");
+            Reply.to(player, Messages.get("commands.liquids.no-liquids-loaded"));
         }
         for (LiquidPools.Pool pool : pools.pools()) {
-            Reply.to(player, "pool: " + pool);
+            Reply.to(player, Messages.get("commands.liquids.pool", "pool", pool));
         }
         // One command per line rather than three joined by pipes. The joined
         // form read as a single command to the chat linker, which now
@@ -162,7 +164,7 @@ public final class LiquidCommands implements Area {
         // clicked a usage line. Three lines are also simply easier to read,
         // and each of them is now separately clickable.
         Reply.to(player, "/rp liquid corner");
-        Reply.to(player, "/rp liquid fill <id>");
+        Reply.to(player, Messages.get("commands.liquids.rp-liquid-fill-id"));
         Reply.to(player, "/rp liquid clear");
         return true;
     }

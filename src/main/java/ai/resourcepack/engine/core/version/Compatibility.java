@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.version;
 import ai.resourcepack.engine.api.Feature;
 import ai.resourcepack.engine.api.ItemEra;
 import ai.resourcepack.engine.api.McVersion;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.PackFormats;
 
 import java.util.ArrayList;
@@ -156,24 +157,22 @@ public final class Compatibility {
     public List<String> report() {
         List<String> lines = new ArrayList<>();
         if (formatOverridden()) {
-            lines.add("Pack format " + packFormat + " from config.yml, overriding the "
-                    + "value for Minecraft " + version + ".");
+            lines.add(Messages.get("console.version.pack-format-from-config-yml",
+                    "pack-format", packFormat, "version", version));
         } else if (formatGuessed) {
-            lines.add("Minecraft " + version + " is newer than this build knows about. Using "
-                    + "pack format " + packFormat + ", the format for "
-                    + PackFormats.newestKnownVersion() + ". If players see a "
-                    + "\"made for a different version\" warning, set pack.format in "
-                    + "config.yml and update the plugin.");
+            lines.add(Messages.get("console.version.minecraft-is-newer-than-this",
+                    "version", version, "pack-format", packFormat,
+                    "newest-known-version", PackFormats.newestKnownVersion()));
         }
         List<Feature> missing = reportable();
         if (missing.isEmpty()) {
             return lines;
         }
-        lines.add("Running on Minecraft " + version + ", so " + missing.size()
-                + (missing.size() == 1 ? " feature is" : " features are") + " reduced:");
+        lines.add(Messages.get("console.version.running-on-minecraft-so-feature",
+                "version", version, "count", missing.size()));
         for (Feature feature : missing) {
-            lines.add("  - " + feature.label() + " (needs " + feature.since() + "). "
-                    + feature.without());
+            lines.add(Messages.get("console.version.needs",
+                    "label", label(feature), "since", feature.since(), "without", without(feature)));
         }
         return lines;
     }
@@ -211,5 +210,19 @@ public final class Compatibility {
             out = out.substring(0, out.length() - 1);
         }
         return out.isEmpty() ? raw : out;
+    }
+
+    /** What a feature is called, in the server's own wording. */
+    public static String label(Feature feature) {
+        return Messages.get(key(feature));
+    }
+
+    /** What a server without a feature gets instead, in its own wording. */
+    public static String without(Feature feature) {
+        return Messages.get(key(feature) + "-without");
+    }
+
+    private static String key(Feature feature) {
+        return "console.features." + feature.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
     }
 }

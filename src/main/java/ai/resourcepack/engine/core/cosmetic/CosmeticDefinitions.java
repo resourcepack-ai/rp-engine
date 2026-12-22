@@ -5,6 +5,7 @@ import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.armor3d.Armor3dBaker;
 import ai.resourcepack.engine.core.armor3d.Armor3dBlockbench;
 import ai.resourcepack.engine.core.armor3d.Armor3dSet;
@@ -81,18 +82,16 @@ public final class CosmeticDefinitions {
             String key = definition.id().path();
             for (String written : body.keys()) {
                 if (!KEYS.contains(written)) {
-                    diagnostics.add(Diagnostic.warning(origin, key, written + " is not a cosmetic setting, so it "
-                            + "was ignored. A cosmetic takes name, model and slot."));
+                    diagnostics.add(Diagnostic.warning(origin, key,
+                            Messages.get("console.cosmetics.not-a-cosmetic-setting-so", "value", written)));
                 }
             }
             String model = body.string("model").orElse(key);
             Optional<ModelSources.Found> found = ModelSources.find(namespace, model, ".bbmodel",
                     path -> files.read(namespace, path));
             if (found.isEmpty()) {
-                diagnostics.add(Diagnostic.error(origin, key, "No model at "
-                        + ModelSources.describe(namespace, model, ".bbmodel")
-                        + ". A cosmetic is a Blockbench project on the player template, with cubes in groups "
-                        + "named after the bones they ride."));
+                diagnostics.add(Diagnostic.error(origin, key, Messages.get("console.cosmetics.no-model-at-a-cosmetic",
+                        "where", ModelSources.describe(namespace, model, ".bbmodel"))));
                 continue;
             }
             Optional<Armor3dBlockbench.Source> source = Armor3dBlockbench.read(found.get().bytes(), origin, key,
@@ -101,9 +100,8 @@ public final class CosmeticDefinitions {
                 continue;
             }
             if (!source.get().quads().isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, key, "The model has mesh faces, which a cosmetic "
-                        + "cannot draw (only the client's armour shaders can, and a cosmetic is not armour). "
-                        + "They are left out; use cubes."));
+                diagnostics.add(Diagnostic.warning(origin, key,
+                        Messages.get("console.cosmetics.model-has-mesh-faces-which")));
             }
             // Under cosmetics/ in the file paths, so a cosmetic and a 3D armour
             // set with the same name in one namespace write different files.
@@ -111,15 +109,15 @@ public final class CosmeticDefinitions {
                     body.string("name").orElse(key), source.get());
             boolean anything = set.set().pieces().values().stream().anyMatch(p -> !p.parts().isEmpty());
             if (!anything) {
-                diagnostics.add(Diagnostic.error(origin, key, "The model has no cubes on any bone, so there is "
-                        + "nothing to wear. Name its groups " + Armor3dBaker.BONES.keySet() + "."));
+                diagnostics.add(Diagnostic.error(origin, key, Messages.get("console.cosmetics.model-has-no-cubes-on",
+                        "options", Armor3dBaker.BONES.keySet())));
                 continue;
             }
             String slot = body.string("slot").map(s -> s.trim().toLowerCase(Locale.ROOT))
                     .orElseGet(() -> defaultSlot(set.set()));
             if (!SLOT.matcher(slot).matches()) {
-                diagnostics.add(Diagnostic.error(origin, key, "slot: " + slot + " is not a slot name. Use "
-                        + "lower-case letters, digits, - and _, such as back or hat."));
+                diagnostics.add(Diagnostic.error(origin, key,
+                        Messages.get("console.cosmetics.slot-is-not-a-slot", "slot", slot)));
                 continue;
             }
             String id = namespace + ":" + key;

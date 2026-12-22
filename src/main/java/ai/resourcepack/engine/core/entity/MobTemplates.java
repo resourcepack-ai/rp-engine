@@ -7,6 +7,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -118,15 +120,15 @@ public final class MobTemplates {
         Optional<ContentDefinition> found = find(parent, definition.id(), byId);
         if (found.isEmpty()) {
             diagnostics.add(Diagnostic.warning(definition.origin(), definition.id().path(),
-                    "extends: " + parent + " is no mob, so this one is only what it says itself."));
+                    Messages.get("console.mobs.extends-is-no-mob-so", "parent", parent)));
             done.put(definition.id(), own);
             return own;
         }
         chain.add(definition.id());
         if (chain.contains(found.get().id()) || chain.size() > MAX_CHAIN) {
             diagnostics.add(Diagnostic.warning(definition.origin(), definition.id().path(),
-                    "extends: " + parent + " goes round in a loop (" + chain + "), so this mob is only what "
-                            + "it says itself."));
+                    Messages.get("console.mobs.extends-goes-round-in-a",
+                            "parent", parent, "chain", chain)));
             done.put(definition.id(), own);
             return own;
         }

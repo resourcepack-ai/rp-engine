@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.armor3d;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.Images;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -159,7 +160,7 @@ final class Armor3dShaderEncoder {
     static Encoded encode(String namespace, String prefix, List<Part> parts, List<Quad> quads, int atlasW,
                           int atlasH, byte[] rgba) {
         if (!prefix.matches("[a-z0-9_./-]+")) {
-            throw new IllegalArgumentException("Bad armour asset prefix: " + prefix);
+            throw new IllegalArgumentException(Messages.get("console.armor.bad-armour-asset-prefix", "prefix", prefix));
         }
 
         // ---- the faces, in the order the reference emits them --------------
@@ -244,7 +245,7 @@ final class Armor3dShaderEncoder {
         }
         int nfaces = faceParts.size();
         if (nfaces == 0) {
-            throw new IllegalArgumentException("the set has no faces to encode");
+            throw new IllegalArgumentException(Messages.get("console.armor.set-has-no-faces-to"));
         }
 
         // Each part is measured from its pivot, turned the same half round.
@@ -296,16 +297,17 @@ final class Armor3dShaderEncoder {
         int tw = atlasW;
         int th = atlasH;
         if (tw < 23) {
-            throw new IllegalArgumentException("an armour atlas must be at least 23px wide (got " + tw + ")");
+            throw new IllegalArgumentException(Messages.get("console.armor.armour-atlas-must-be-at", "width", tw));
         }
         if (tw > 65535 || th > 65535) {
-            throw new IllegalArgumentException("armour atlas too large: " + tw + "x" + th);
+            throw new IllegalArgumentException(Messages.get("console.armor.armour-atlas-too-large-x",
+                    "width", tw, "height", th));
         }
         for (double[] p : positions) {
             for (int a = 0; a < 3; a++) {
                 double w = p[a] - (a == 1 ? 0.5 : 0);
                 if (!(w >= -128 && w < 128)) {
-                    throw new IllegalArgumentException("a cube is too far from its bone to encode");
+                    throw new IllegalArgumentException(Messages.get("console.armor.cube-is-too-far-from"));
                 }
             }
         }

@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.item;
 
 import ai.resourcepack.engine.api.ContentId;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -119,13 +121,13 @@ public final class ItemTooltip {
                                  String[] problem) {
         String why = null;
         if (font == null || !LOCATION.matcher(font).matches()) {
-            why = "its font is not a namespace:path";
+            why = Messages.get("console.items.its-font-is-not-a");
         } else if (text == null || text.isEmpty() || text.length() > MAX_TEXT) {
-            why = "it has no picture line";
+            why = Messages.get("console.items.it-has-no-picture-line");
         } else if (color == null || !COLOR.matcher(color).matches()) {
-            why = "its colour is not #rrggbb";
+            why = Messages.get("console.items.its-colour-is-not-rrggbb");
         } else if (style == null || !LOCATION.matcher(style).matches()) {
-            why = "its tooltip style is not a namespace:path";
+            why = Messages.get("console.items.its-tooltip-style-is-not");
         }
         if (why != null) {
             if (problem != null && problem.length > 0) {
@@ -161,11 +163,11 @@ public final class ItemTooltip {
                 continue;
             }
             if (line.line() < 0 || line.line() > emptyLines || !seen.add(line.line())) {
-                why = "a line of its words is on lore line " + line.line() + ", which it does not have";
+                why = Messages.get("console.items.line-of-its-words-is", "line", line.line());
                 break;
             }
             if (line.parts().size() > MAX_PARTS) {
-                why = "a line of its words has " + line.parts().size() + " parts";
+                why = Messages.get("console.items.line-of-its-words-has", "count", line.parts().size());
                 break;
             }
             List<Part> parts = new ArrayList<>();
@@ -173,7 +175,7 @@ public final class ItemTooltip {
                 if (part == null || part.text() == null || part.text().length() > MAX_PART_TEXT
                         || part.font() == null || !LOCATION.matcher(part.font()).matches()
                         || (part.color() != null && !COLOR.matcher(part.color()).matches())) {
-                    why = "one of its words is not a text, a font and a colour";
+                    why = Messages.get("console.items.one-of-its-words-is");
                     break;
                 }
                 parts.add(new Part(part.text(), part.font(),

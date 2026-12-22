@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.skill;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Color;
 import org.bukkit.Keyed;
 import org.bukkit.Location;
@@ -104,7 +106,7 @@ final class Effects {
             return;
         }
         if (particle.isEmpty()) {
-            runtime.warnOnce("particle:" + name, "No particle " + name + " (a mob skill's particles{p=...}).");
+            runtime.warnOnce("particle:" + name, Messages.get("console.skills.no-particle-a-mob-skills", "name", name));
             return;
         }
         Particle p = particle.get();
@@ -125,7 +127,8 @@ final class Effects {
         } else if (data == Integer.class) {
             extra = 0;
         } else if (data != Void.class) {
-            runtime.warnOnce("particledata:" + name, "Particle " + name + " needs data this cannot make up; skipped.");
+            runtime.warnOnce("particledata:" + name,
+                    Messages.get("console.skills.particle-needs-data-this-cannot", "name", name));
             return;
         }
         int count = Math.max(0, Math.min(500, amount));

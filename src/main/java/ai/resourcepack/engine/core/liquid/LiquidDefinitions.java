@@ -8,6 +8,8 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LiquidInfo;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,21 +54,24 @@ public final class LiquidDefinitions {
                 base = LiquidInfo.Base.valueOf(declared.get().trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "base: " + declared.get() + " is not water or lava. Using water."));
+                        Messages.get("console.liquids.base-is-not-water-or",
+                                "value", declared.get())));
             }
         }
 
         String effect = body.string("effect").map(name -> name.trim().toUpperCase(Locale.ROOT)).orElse(null);
         if (effect != null && !isEffect(effect)) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "effect: " + effect.toLowerCase(Locale.ROOT) + " is not a potion effect."));
+                    Messages.get("console.liquids.effect-is-not-a-potion",
+                            "effect", effect.toLowerCase(Locale.ROOT))));
             return Optional.empty();
         }
 
         int amplifier = body.integer("amplifier").orElse(0);
         if (amplifier < 0 || amplifier > 255) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "amplifier: " + amplifier + " is outside 0 to 255. Using 0."));
+                    Messages.get("console.liquids.amplifier-is-outside-0-to",
+                            "amplifier", amplifier)));
             amplifier = 0;
         }
 
@@ -77,11 +82,13 @@ public final class LiquidDefinitions {
                 damage = Double.parseDouble(declaredDamage.get().trim());
             } catch (NumberFormatException e) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "damage: " + declaredDamage.get() + " is not a number. Using none."));
+                        Messages.get("console.liquids.damage-is-not-a-number",
+                                "value", declaredDamage.get())));
             }
             if (damage < 0 || damage > 100) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "damage: " + declaredDamage.get() + " is outside 0 to 100. Using none."));
+                        Messages.get("console.liquids.damage-is-outside-0-to",
+                                "value", declaredDamage.get())));
                 damage = 0;
             }
         }
@@ -99,8 +106,8 @@ public final class LiquidDefinitions {
                     : colorOf(declaredColor.get());
             if (rgb < 0) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "color: " + declaredColor.get() + " is not a hex colour or a colour name. "
-                                + "Left untinted."));
+                        Messages.get("console.liquids.color-is-not-a-hex",
+                                "value", declaredColor.get())));
             } else {
                 liquid = liquid.withColor(rgb);
             }

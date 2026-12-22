@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.model;
 
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
@@ -241,11 +243,11 @@ public final class ModelPlacementListener implements Listener {
         Optional<ai.resourcepack.engine.api.OverlayInfo> art = overlays.screen(screen);
         if (art.isEmpty()) {
             found.add(ai.resourcepack.engine.api.Diagnostic.warning(owner,
-                    "screen: " + screen + " is not a screen on this server. It opens the plain one."));
+                    Messages.get("console.models.screen-is-not-a-screen", "screen", screen)));
         } else if (!container.equalsIgnoreCase(art.get().container())) {
             found.add(ai.resourcepack.engine.api.Diagnostic.warning(owner,
-                    "screen: " + screen + " was drawn for " + art.get().container() + ", and this opens as " + container
-                            + ". Its art will be out of place."));
+                    Messages.get("console.models.screen-was-drawn-for-and",
+                            "screen", screen, "container", art.get().container(), "opens-as", container)));
         }
     }
 
@@ -272,7 +274,7 @@ public final class ModelPlacementListener implements Listener {
             return;
         }
         if (!StationScreens.open(player, station, hitbox.getLocation(), title)) {
-            player.sendMessage(org.bukkit.ChatColor.RED + "This server cannot open that screen.");
+            Chat.send(player, Messages.get("players.models.screen-not-supported"));
         }
     }
 
@@ -1155,46 +1157,40 @@ public final class ModelPlacementListener implements Listener {
                 furnace.screen().ifPresent(screen -> checkScreen(screen, "furnace", info.id().toString(), found));
                 if (furnace.effects().light() > 0 && info.solid()) {
                     found.add(ai.resourcepack.engine.api.Diagnostic.warning(info.id().toString(),
-                            "furnace effects light: does nothing on a solid piece, because one block cannot be a "
-                                    + "barrier and a light. Use glow: true."));
+                            Messages.get("console.models.furnace-effects-light-does-nothing")));
                 }
                 if (furnace.effects().animation() != null && !isRig(info)) {
                     found.add(ai.resourcepack.engine.api.Diagnostic.warning(info.id().toString(),
-                            "furnace effects animation: does nothing on a piece that is not animated."));
+                            Messages.get("console.models.furnace-effects-animation-does-nothing")));
                 }
             });
             info.stationScreen().ifPresent(screen -> checkScreen(screen, "brewing", info.id().toString(), found));
             if (info.station().filter(ModelInfo.Station.BREWING_STAND::equals).isPresent() && !brewers.available()) {
                 found.add(ai.resourcepack.engine.api.Diagnostic.warning(info.id().toString(),
-                        "station: brewing_stand needs Paper 1.20.5 or newer, or Minecraft 26.1 or newer. "
-                                + "It opens nothing on this server."));
+                        Messages.get("console.models.station-brewing-stand-needs-paper")));
             }
             if (info.station().filter(one -> one != ModelInfo.Station.BREWING_STAND).isPresent()
                     && !StationScreens.available(info.station().get())) {
                 found.add(ai.resourcepack.engine.api.Diagnostic.warning(info.id().toString(),
-                        "station: " + info.station().get().key() + " needs Paper, or Spigot 1.21 or newer. "
-                                + "It opens nothing on this server."));
+                        Messages.get("console.models.station-needs-paper-or-spigot",
+                                "key", info.station().get().key())));
             }
             if (!isRig(info)) {
                 continue;
             }
             if (info.jukebox().flatMap(ModelInfo.Jukebox::playingModel).isPresent()) {
                 found.add(ai.resourcepack.engine.api.Diagnostic.warning(info.id().toString(),
-                        "jukebox playing-model: does nothing on an animated piece, whose look is its "
-                                + "parts. It plays without changing."));
+                        Messages.get("console.models.jukebox-playing-model-does-nothing")));
             }
             if (info.furnace().flatMap(ModelInfo.Furnace::litModel).isPresent()) {
                 found.add(ai.resourcepack.engine.api.Diagnostic.warning(info.id().toString(),
-                        "furnace lit-model: does nothing on an animated piece, whose look is its "
-                                + "parts. It cooks without changing."));
+                        Messages.get("console.models.furnace-lit-model-does-nothing")));
             }
             for (int i = 0; i < info.states().size(); i++) {
                 ModelInfo.State state = info.states().get(i);
                 if (state.model().isPresent() || state.moves()) {
                     found.add(ai.resourcepack.engine.api.Diagnostic.warning(info.id().toString(),
-                            "state " + (i + 1) + ": model, turn and offset do nothing on an animated piece, "
-                                    + "whose parts are posed by its animation. Its light, solid and sound "
-                                    + "still change; give it a right-click animation to show the change."));
+                            Messages.get("console.models.state-model-turn-and-offset", "i", i + 1)));
                 }
             }
         }

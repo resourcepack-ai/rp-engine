@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.serve;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -150,7 +152,7 @@ public final class PaperPreJoin implements Listener {
             player = (UUID) profileId.invoke(getProfile.invoke(connection));
             audience = getAudience.invoke(connection);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            logger.log(Level.FINE, "Could not read a configuring connection", e);
+            logger.log(Level.FINE, Messages.get("console.hosting.could-not-read-a-configuring"), e);
             return;
         }
         if (player == null) {
@@ -201,8 +203,7 @@ public final class PaperPreJoin implements Listener {
             builderCallback.invoke(builder, callback);
             sendPacks.invoke(audience, builderBuild.invoke(builder));
         } catch (ReflectiveOperationException | RuntimeException e) {
-            logger.warning("Could not send the packs before join (send.before-join): " + e
-                    + ". They are sent once the player is in, as with it off.");
+            logger.warning(Messages.get("console.hosting.could-not-send-the-packs", "error", e));
             source.done(player, List.of(), Map.of());
             return;
         }

@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.model;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Sounds;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -68,9 +70,7 @@ final class ComponentDiscs implements Discs {
             return Optional.of(ours.get().toString());
         }
         if (warned.add(song.toString()) && logger != null) {
-            logger.warning("The music disc song " + song + " goes into placed jukeboxes but plays nothing: "
-                    + "Bukkit does not say which sound a datapack song plays. Give this server a sound "
-                    + "with the id " + song + " and it will play that.");
+            logger.warning(Messages.get("console.models.music-disc-song-goes-into", "song", song));
         }
         return Optional.of("");
     }

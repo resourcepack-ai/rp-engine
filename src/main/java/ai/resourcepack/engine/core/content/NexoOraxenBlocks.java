@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -264,8 +266,8 @@ final class NexoOraxenBlocks {
                     }
                 }
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "its " + paths.size() + " textures were matched to " + parent + "'s slots " + textures.keySet()
-                                + " by name and then in order. Check the faces in game."));
+                        Messages.get("console.imports.nexo-oraxen.its-textures-were-matched-to",
+                                "count", paths.size(), "parent", parent, "options", textures.keySet())));
             }
         }
         textures.putIfAbsent("particle", textures.values().iterator().next());
@@ -306,7 +308,8 @@ final class NexoOraxenBlocks {
         DefinitionNode directional = found.get();
         if (!shape.equals("cube") && !shape.equals("mushroom")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "directional on a " + shape + " is not something RP Engine turns, so it was skipped."));
+                    Messages.get("console.imports.nexo-oraxen.directional-on-a-is-not",
+                            "shape", shape)));
             return;
         }
         String kind = directional.string("type").or(() -> directional.string("directional_type")).orElse("LOG")
@@ -343,8 +346,8 @@ final class NexoOraxenBlocks {
                 appearances.put(property + "=" + direction, model.get());
             } else {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "directional " + direction + "_block " + part.get() + " has no model this file shows, so that "
-                                + "direction is the block's own model turned."));
+                        Messages.get("console.imports.nexo-oraxen.directional-block-has-no-model",
+                                "direction", direction, "part", part.get())));
             }
         }
         if (!appearances.isEmpty()) {
@@ -392,8 +395,9 @@ final class NexoOraxenBlocks {
             for (String key : List.of("sapling", "is_tall", "placeable_on_water", "requires_supporting",
                     "random_place", "stackable")) {
                 if (mechanic.raw(key) != null) {
-                    diagnostics.add(Diagnostic.warning(origin, id, "string block " + key + " was skipped: "
-                            + PLANT_REASONS.get(key) + "."));
+                    diagnostics.add(Diagnostic.warning(origin, id,
+                            Messages.get("console.imports.nexo-oraxen.string-block-was-skipped",
+                            "key", key, "reason", Messages.get(PLANT_REASONS.get(key)))));
                 }
             }
         }
@@ -403,14 +407,16 @@ final class NexoOraxenBlocks {
             if (KNOWN.contains(name) || (shape.equals("plant") && PLANT_REASONS.containsKey(name))) continue;
             if (REASONS.containsKey(name)) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "custom block " + name + " was skipped: " + REASONS.get(name) + "."));
+                        Messages.get("console.imports.nexo-oraxen.custom-block-was-skipped",
+                                "name", name, "reason", Messages.get(REASONS.get(name)))));
             } else {
                 skipped.add(name);
             }
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "custom block " + String.join(", ", skipped) + " have no RP Engine equivalent and were skipped."));
+                    Messages.get("console.imports.nexo-oraxen.custom-block-have-no-rp",
+                            "skipped", String.join(", ", skipped))));
         }
     }
 
@@ -435,24 +441,19 @@ final class NexoOraxenBlocks {
     }
 
     private static final Map<String, String> PLANT_REASONS = Map.of(
-            "sapling", "growing into a WorldEdit schematic is a whole tree pasted in, which RP Engine does not do; "
-                    + "grow: steps a plant through its own stages instead",
-            "is_tall", "a two-block plant is drawn by its model, which may be taller than a block, but only its "
-                    + "lower block is the plant",
-            "placeable_on_water", "it is placed where string can go, as any plant here is",
-            "requires_supporting", "a plant here stands where it was put",
-            "random_place", "each placed block is the item that placed it; random: picks a look per placement "
-                    + "instead",
-            "stackable", "a plant that grows denser when clicked with itself has no equivalent; stages: and click "
-                    + "are the nearest");
+            "sapling", "console.imports.nexo-oraxen.why-growing-into-a-worldedit-schematic",
+            "is_tall", "console.imports.nexo-oraxen.why-two-block-plant-is-drawn",
+            "placeable_on_water", "console.imports.nexo-oraxen.why-placed-where-string-can-go",
+            "requires_supporting", "console.imports.nexo-oraxen.why-plant-here-stands-where-it",
+            "random_place", "console.imports.nexo-oraxen.why-each-placed-block-is-the",
+            "stackable", "console.imports.nexo-oraxen.why-plant-that-grows-denser-when");
 
     private static final Map<String, String> REASONS = Map.of(
-            "beacon_base_block", "a beacon base is a property of a vanilla block type, so it would make every note "
-                    + "block one",
-            "blocklocker", "BlockLocker protection is that plugin's own business",
-            "limited_placing", "a block here goes wherever its base block may",
-            "placeable", "a block here goes wherever its base block may, floor, wall or ceiling",
-            "farmblock", "watering a block on a timer is a whole farming system rather than a property of a block");
+            "beacon_base_block", "console.imports.nexo-oraxen.why-beacon-base-is-a-property",
+            "blocklocker", "console.imports.nexo-oraxen.why-blocklocker-protection-is-that-plugins",
+            "limited_placing", "console.imports.nexo-oraxen.why-block-here-goes-wherever-its",
+            "placeable", "console.imports.nexo-oraxen.why-block-here-goes-anywhere",
+            "farmblock", "console.imports.nexo-oraxen.why-watering-a-block-on-a");
 
     private static final List<String> KNOWN = List.of("model", "appearance", "hardness", "drop", "sound",
             "block_sounds", "block-sounds", "type", "custom_variation", "custom-variation", "breaking", "light",

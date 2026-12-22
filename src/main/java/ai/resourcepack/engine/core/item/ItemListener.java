@@ -3,11 +3,12 @@ package ai.resourcepack.engine.core.item;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemAction;
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.liquid.LiquidBuckets;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.api.event.ItemUseEvent;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -110,7 +111,7 @@ public final class ItemListener implements Listener {
             // underneath would otherwise still fill with water while telling
             // somebody they may not use it.
             event.setCancelled(true);
-            player.sendMessage(ChatColor.GRAY + "You cannot use that.");
+            Chat.send(player, Messages.get("players.items.not-allowed"));
             return;
         }
 

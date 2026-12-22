@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.skill;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.entity.LivingEntity;
 
 import java.util.List;
@@ -32,7 +34,7 @@ final class Auras {
         long interval = Math.max(1, Math.round(cast.number("interval", 20, "i")));
         int charges = cast.integer("charges", 0, "c");
         String key = target.getUniqueId() + "/" + name;
-        String source = cast.context.mob + " aura " + name;
+        String source = Messages.get("console.skills.aura", "mob", cast.context.mob, "name", name);
         List<SkillLine> onStart = runtime.inline(cast.raw("onstart", "os", "onstartskill"), source);
         List<SkillLine> onTick = runtime.inline(cast.raw("ontick", "ot", "ontickskill"), source);
         List<SkillLine> onEnd = runtime.inline(cast.raw("onend", "oe", "onendskill"), source);

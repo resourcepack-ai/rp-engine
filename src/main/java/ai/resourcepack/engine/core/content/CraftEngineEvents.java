@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.content;
 
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -86,13 +88,13 @@ final class CraftEngineEvents {
         String whose = owner == Owner.ITEM ? "" : owner.name().toLowerCase(Locale.ROOT) + " ";
         if (!noTrigger.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the " + whose + "events " + String.join(", ", noTrigger) + " have no RP Engine trigger and "
-                            + "were skipped."));
+                    Messages.get("console.imports.craftengine.events-have-no-rp-engine",
+                            "whose", whose, "no-trigger", String.join(", ", noTrigger))));
         }
         if (!noStep.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the functions " + String.join(", ", noStep) + " have no RP Engine step and were skipped; the "
-                            + "rest of each event still runs."));
+                    Messages.get("console.imports.craftengine.functions-have-no-rp-engine",
+                            "no-step", String.join(", ", noStep))));
         }
         for (String note : notes) {
             diagnostics.add(Diagnostic.warning(origin, id, note + "."));
@@ -103,7 +105,7 @@ final class CraftEngineEvents {
     private static void event(List<String> on, List<Object> conditions, List<Object> functions, Owner owner,
                               boolean stands, ImportedActions actions, Set<String> noTrigger, Set<String> noStep,
                               List<String> notes) {
-        String gate = permission(conditions, "an event", notes);
+        String gate = permission(conditions, Messages.get("console.imports.craftengine.event"), notes);
         if (gate == BLOCKED) return;
         for (String written : on) {
             String trigger = trigger(written, owner, stands);
@@ -117,19 +119,19 @@ final class CraftEngineEvents {
             if (gate != null) {
                 plain.addAll(gated);
                 if (inner != null && !inner.equals(gate)) {
-                    notes.add("functions behind the permission " + inner + " inside an event already behind "
-                            + gate + " were skipped");
+                    notes.add(Messages.get("console.imports.craftengine.functions-behind-the-permission-inside",
+                            "inner", inner, "gate", gate));
                     plain.removeAll(gated);
                 }
                 if (!actions.addGated(trigger, gate, plain)) {
-                    notes.add("a " + written + " event behind the permission " + gate + " was skipped: another "
-                            + "already asks for a different one, and a permission step stops everything after it");
+                    notes.add(Messages.get("console.imports.craftengine.event-behind-the-permission-was",
+                            "value", written, "gate", gate));
                 }
             } else {
                 actions.addAll(trigger, plain);
                 if (!actions.addGated(trigger, inner, gated)) {
-                    notes.add("functions behind the permission " + inner + " were skipped: another on " + written
-                            + " already asks for a different one");
+                    notes.add(Messages.get("console.imports.craftengine.functions-behind-the-permission-were",
+                            "inner", inner, "value", written));
                 }
             }
         }
@@ -146,8 +148,8 @@ final class CraftEngineEvents {
             String type = condition == null ? String.valueOf(raw) : CraftEngineItems.type(condition.get("type"));
             String permission = condition == null ? null : string(condition.get("permission"));
             if (!type.equals("permission") || permission == null || (found != null && !found.equals(permission))) {
-                notes.add(what + " behind the condition " + type + " was skipped: actions here have no branches, "
-                        + "and a permission is the only check they can make");
+                notes.add(Messages.get("console.imports.craftengine.behind-the-condition-was-skipped",
+                        "what", what, "type", type));
                 return BLOCKED;
             }
             found = permission;
@@ -168,19 +170,19 @@ final class CraftEngineEvents {
             Map<String, Object> function = map(raw);
             if (function == null) continue;
             String type = CraftEngineItems.type(function.get("type"));
-            String permission = permission(list(get(function, "condition", "conditions")), "the " + type
-                    + " function", notes);
+            String permission = permission(list(get(function, "condition", "conditions")),
+                    Messages.get("console.imports.craftengine.function", "type", type), notes);
             if (permission == BLOCKED) continue;
             if (function.get("target") != null && !"self".equals(string(function.get("target")))) {
-                notes.add("the " + type + " function aims at other players, and an RP Engine step acts on whoever "
-                        + "set it off, so it was skipped");
+                notes.add(Messages.get("console.imports.craftengine.function-aims-at-other-players",
+                        "type", type));
                 continue;
             }
             List<Map<String, Object>> into = plain;
             if (permission != null) {
                 if (gate != null && !gate.equals(permission)) {
-                    notes.add("the " + type + " function behind the permission " + permission + " was skipped: "
-                            + "another function in the event asks for " + gate);
+                    notes.add(Messages.get("console.imports.craftengine.function-behind-the-permission-was",
+                            "type", type, "permission", permission, "gate", gate));
                     continue;
                 }
                 gate = permission;
@@ -188,8 +190,7 @@ final class CraftEngineEvents {
             }
             if (type.equals("run")) {
                 if (number(function.get("delay")) != null && number(function.get("delay")) > 0) {
-                    notes.add("a run function with a delay was skipped: an RP Engine step runs when its trigger "
-                            + "does");
+                    notes.add(Messages.get("console.imports.craftengine.run-function-with-a-delay"));
                     continue;
                 }
                 List<Map<String, Object>> innerPlain = new ArrayList<>();
@@ -202,8 +203,8 @@ final class CraftEngineEvents {
                         gate = inner;
                         gated.addAll(innerGated);
                     } else {
-                        notes.add("functions behind the permission " + inner + " inside a run behind " + outer
-                                + " were skipped");
+                        notes.add(Messages.get("console.imports.craftengine.functions-behind-the-permission-inside-a",
+                                "inner", inner, "outer", outer));
                     }
                 }
                 continue;
@@ -221,8 +222,7 @@ final class CraftEngineEvents {
         switch (type) {
             case "command": {
                 if (truthy(function.get("as_op"))) {
-                    notes.add("an as_op command was skipped: running a command as an opped player is not a step "
-                            + "here, so write it as a console command");
+                    notes.add(Messages.get("console.imports.craftengine.as-op-command-was-skipped"));
                     return true;
                 }
                 String verb = truthy(function.get("as_player")) || truthy(function.get("as_event")) ? "run" : "console";
@@ -230,8 +230,8 @@ final class CraftEngineEvents {
                     String line = ImportedActions.placeholders(command).trim();
                     while (line.startsWith("/")) line = line.substring(1);
                     if (line.contains("<arg:")) {
-                        notes.add("the command " + command + " uses a CraftEngine argument RP Engine does not fill, "
-                                + "so it was skipped");
+                        notes.add(Messages.get("console.imports.craftengine.command-uses-a-craftengine-argument",
+                                "command", command));
                         continue;
                     }
                     out.add(ImportedActions.step(verb, line));

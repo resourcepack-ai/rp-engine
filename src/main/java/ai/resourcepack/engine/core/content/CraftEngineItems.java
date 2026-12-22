@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -123,8 +125,7 @@ final class CraftEngineItems {
         for (CraftEngine.Entry entry : items) {
             if (entry.namespace().equals("minecraft")) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "changes a vanilla item, which RP Engine content does not do: an RP Engine item is a "
-                                + "new id. It was skipped."));
+                        Messages.get("console.imports.craftengine.changes-a-vanilla-item-which")));
                 continue;
             }
             Map<String, Object> item = item(library, entry, diagnostics);
@@ -153,8 +154,8 @@ final class CraftEngineItems {
                     }
                     if (!type.equals("block_item")) {
                         diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                type + " places its block by a rule of CraftEngine's own; here it places like an "
-                                        + "ordinary block."));
+                                Messages.get("console.imports.craftengine.places-its-block-by-a",
+                                        "type", type)));
                     }
                 } else if (FURNITURE_ITEMS.contains(type)) {
                     Object piece = behaviour.get("furniture");
@@ -167,12 +168,13 @@ final class CraftEngineItems {
                     rules = map(behaviour.get("rules"));
                     if (type.equals("liquid_collision_furniture_item")) {
                         diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                "is placed on liquid in CraftEngine; here it is placed on a block."));
+                                Messages.get("console.imports.craftengine.placed-on-liquid-in-craftengine")));
                     }
                     for (String key : List.of("against_blocks", "against_block_tags")) {
                         if (behaviour.get(key) != null) {
                             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                    key + " limits which blocks it goes on, which RP Engine has no rule for."));
+                                    Messages.get("console.imports.craftengine.limits-which-blocks-it-goes",
+                                            "key", key)));
                         }
                     }
                 } else {
@@ -181,8 +183,8 @@ final class CraftEngineItems {
             }
             if (!skipped.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "the behaviours " + String.join(", ", skipped) + " are CraftEngine's own and were skipped. "
-                                + "The item itself still loads."));
+                        Messages.get("console.imports.craftengine.behaviours-are-craftengines-own-and",
+                                "skipped", String.join(", ", skipped))));
             }
 
             // An item and a block written under the same id are one thing.
@@ -191,8 +193,8 @@ final class CraftEngineItems {
             }
             if (blockId != null && !blocks.containsKey(blockId) && !library.blocks.containsKey(blockId)) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "places the block " + blockId + ", which no loaded CraftEngine pack defines. It came across "
-                                + "as an item that places nothing."));
+                        Messages.get("console.imports.craftengine.places-the-block-which-no",
+                                "block-id", blockId)));
                 blockId = null;
             }
             if (blockId != null) {
@@ -206,9 +208,11 @@ final class CraftEngineItems {
                 }
                 String target = library.reference(blockId, "minecraft");
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "places the block " + blockId + ". In RP Engine a block is placed by its own id, so "
-                                + (target != null && target.contains(":") ? "/rp give " + target
-                                : "that block's item") + " places it; this item came across without placing anything."));
+                        target != null && target.contains(":")
+                                ? Messages.get("console.imports.craftengine.places-the-block-in-rp",
+                                        "block-id", blockId, "target", target)
+                                : Messages.get("console.imports.craftengine.places-the-block-in-rp-engine",
+                                        "block-id", blockId)));
             }
 
             if (furnitureId == null && furnitureByItem.containsKey(entry.id)) {
@@ -223,8 +227,8 @@ final class CraftEngineItems {
                 }
                 if (body == null) {
                     diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                            "places the furniture " + furnitureId + ", which no loaded CraftEngine pack defines. "
-                                    + "It came across as an item that places nothing."));
+                            Messages.get("console.imports.craftengine.places-the-furniture-which-no",
+                                    "furniture-id", furnitureId)));
                 } else {
                     usedFurniture.add(furnitureId);
                     item.put("place", place(library, entry, body, rules, diagnostics));
@@ -242,8 +246,7 @@ final class CraftEngineItems {
             if (written.contains(block.id)) continue;
             if (block.namespace().equals("minecraft")) {
                 diagnostics.add(Diagnostic.warning(block.origin, block.id,
-                        "changes a vanilla block, which RP Engine content does not do: an RP Engine block is a new "
-                                + "id. It was skipped."));
+                        Messages.get("console.imports.craftengine.changes-a-vanilla-block-which")));
                 continue;
             }
             Map<String, Object> translated = block(library, block, blockText.get(block.id),
@@ -263,8 +266,7 @@ final class CraftEngineItems {
             String reference = shown == null ? null : library.reference(full(shown, "minecraft"), "minecraft");
             if (reference == null || !reference.contains(":") || reference.equals(library.ours(piece))) {
                 diagnostics.add(Diagnostic.warning(piece.origin, piece.id,
-                        "is furniture no item places, and the model it shows is not an item of a loaded pack, "
-                                + "so there is nothing to put down. It was skipped."));
+                        Messages.get("console.imports.craftengine.furniture-no-item-places-and")));
                 continue;
             }
             Map<String, Object> item = new LinkedHashMap<>();
@@ -275,8 +277,8 @@ final class CraftEngineItems {
                     true, piece.id, piece.origin, diagnostics, item);
             out.add(new CraftEngine.Output(ContentKind.ITEM, piece.path(), item, piece.origin));
             diagnostics.add(Diagnostic.warning(piece.origin, piece.id,
-                    "is furniture no item places, so it came across as an item of its own, " + library.ours(piece)
-                            + ", wearing " + reference + "'s model."));
+                    Messages.get("console.imports.craftengine.furniture-no-item-places-so",
+                            "ours", library.ours(piece), "reference", reference)));
         }
     }
 
@@ -295,8 +297,8 @@ final class CraftEngineItems {
         components(library, entry, data, material, out, skipped, diagnostics);
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "the data " + String.join(", ", skipped) + " have no RP Engine property and were skipped. "
-                            + "The item itself still loads."));
+                    Messages.get("console.imports.craftengine.data-have-no-rp-engine",
+                            "skipped", String.join(", ", skipped))));
         }
         settings(library, entry, settings, material, out, diagnostics);
         art(entry, body, material, out, library.generated, diagnostics);
@@ -305,7 +307,8 @@ final class CraftEngineItems {
                 "custom_model_data", "item_model", "override_data")) {
             if (get(body, key) != null) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        key + " was skipped: RP Engine gives each item its model by id."));
+                        Messages.get("console.imports.craftengine.was-skipped-rp-engine-gives",
+                                "key", key)));
             }
         }
         return out;
@@ -325,14 +328,14 @@ final class CraftEngineItems {
         CraftEngineText.Converted converted = CraftEngineText.convert(raw, library::english);
         if (!converted.unresolved().isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    field + " uses the language key" + (converted.unresolved().size() == 1 ? " " : "s ")
-                            + String.join(", ", converted.unresolved()) + ", which no loaded pack gives English "
-                            + "text for, so the key itself is shown."));
+                    Messages.get("console.imports.craftengine.uses-the-language-key-which",
+                            "field", field, "count", converted.unresolved().size(),
+                            "unresolved", String.join(", ", converted.unresolved()))));
         }
         if (!converted.dropped().isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    field + ": the MiniMessage tags " + String.join(", ", converted.dropped())
-                            + " were removed; RP Engine text is & colour codes."));
+                    Messages.get("console.imports.craftengine.minimessage-tags-were-removed-rp",
+                            "field", field, "dropped", String.join(", ", converted.dropped()))));
         }
         return converted.text();
     }
@@ -402,8 +405,7 @@ final class CraftEngineItems {
                         out.put("glow", true);
                     } else {
                         diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                "enchantment_glint_override: false hides the glint of an enchanted item, which "
-                                        + "RP Engine has no setting for, so it was skipped."));
+                                Messages.get("console.imports.craftengine.enchantment-glint-override-false-hides")));
                     }
                     break;
                 case "equippable":
@@ -432,13 +434,15 @@ final class CraftEngineItems {
             Double level = number(enchant.getValue());
             if (level == null) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "enchantment " + enchant.getKey() + " is not a level, so it was skipped."));
+                        Messages.get("console.imports.craftengine.enchantment-is-not-a-level",
+                                "key", enchant.getKey())));
                 continue;
             }
             String name = enchant.getKey().toLowerCase(Locale.ROOT);
             if (!name.startsWith("minecraft:") && name.contains(":")) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "enchantment " + name + " is not a vanilla one, so it was skipped."));
+                        Messages.get("console.imports.craftengine.enchantment-is-not-a-vanilla",
+                                "name", name)));
                 continue;
             }
             enchants.put(name.substring(name.indexOf(':') + 1), level.intValue());
@@ -457,7 +461,7 @@ final class CraftEngineItems {
             Double amount = number(modifier.get("amount"));
             if (attribute == null || amount == null) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "an attribute modifier without a type and a plain number amount was skipped."));
+                        Messages.get("console.imports.craftengine.attribute-modifier-without-a-type")));
                 continue;
             }
             String name = NexoOraxen.attributeName(attribute);
@@ -508,8 +512,8 @@ final class CraftEngineItems {
                         out.put("keep-on-death", true);
                     } else if (chance != null && chance > 0) {
                         diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                                "keep_on_death_chance " + chance + " is a chance, and RP Engine's keep-on-death "
-                                        + "is always or never, so it was skipped."));
+                                Messages.get("console.imports.craftengine.keep-on-death-chance-is",
+                                        "chance", chance)));
                     }
                     break;
                 }
@@ -519,8 +523,8 @@ final class CraftEngineItems {
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "the settings " + String.join(", ", skipped) + " are CraftEngine's own and were skipped. "
-                            + "The item itself still loads."));
+                    Messages.get("console.imports.craftengine.settings-are-craftengines-own-and",
+                            "skipped", String.join(", ", skipped))));
         }
     }
 
@@ -536,9 +540,10 @@ final class CraftEngineItems {
                 : armourSlot(string(declared.get("slot")));
         if (slot == null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "is equipped in " + (string(declared.get("slot")) == null ? "the slot of its material"
-                            : string(declared.get("slot"))) + ", which is not head, chest, legs or feet, the slots "
-                            + "RP Engine armour is worn in, so it was skipped."));
+                    string(declared.get("slot")) == null
+                            ? Messages.get("console.imports.craftengine.equipped-in-the-slot-of")
+                            : Messages.get("console.imports.craftengine.equipped-in-which-is-not",
+                                    "slot", string(declared.get("slot")))));
             return;
         }
         String asset = string(get(declared, "asset_id"));
@@ -551,8 +556,7 @@ final class CraftEngineItems {
                 return;
             }
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "is worn in " + slot + " with no art of its own (no asset_id). RP Engine armour draws a texture, "
-                            + "so it was not made armour."));
+                    Messages.get("console.imports.craftengine.worn-in-with-no-art", "slot", slot)));
             return;
         }
         String layer = slot.equals("legs") ? "humanoid_leggings" : "humanoid";
@@ -579,9 +583,11 @@ final class CraftEngineItems {
         }
         if (texture == null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "is drawn from " + assetId + ", which has no " + layer + " layer"
-                            + (others.isEmpty() ? "" : " (only " + String.join(", ", others) + ")")
-                            + ". RP Engine draws worn items on a player's body only, so it is worn as its material is."));
+                    others.isEmpty()
+                            ? Messages.get("console.imports.craftengine.drawn-from-which-has-no",
+                                    "asset-id", assetId, "layer", layer)
+                            : Messages.get("console.imports.craftengine.drawn-from-which-has-no-layer",
+                                    "asset-id", assetId, "layer", layer, "others", String.join(", ", others))));
             return;
         }
         String location = location(texture);
@@ -602,8 +608,8 @@ final class CraftEngineItems {
         }
         if (!others.isEmpty()) {
             diagnostics.add(Diagnostic.warning(equipment.origin, equipment.id,
-                    "the layers " + String.join(", ", others) + " were skipped: RP Engine draws a worn item on "
-                            + "a player's body only."));
+                    Messages.get("console.imports.craftengine.layers-were-skipped-rp-engine",
+                            "others", String.join(", ", others))));
         }
     }
 
@@ -675,10 +681,11 @@ final class CraftEngineItems {
             if (parent != null || material.endsWith("_SPEAR")) {
                 if (locations.size() > 1) {
                     diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                            "its other " + (locations.size() - 1) + " texture" + (locations.size() == 2 ? " is" : "s are")
-                                    + " the states " + material.toLowerCase(Locale.ROOT) + " switches between "
-                                    + "(drawn, cast, broken...), which an RP Engine item does not; only the first "
-                                    + "is drawn."));
+                            locations.size() == 2
+                                    ? Messages.get("console.imports.craftengine.its-other-texture-is-the",
+                                            "count", locations.size() - 1, "material", material.toLowerCase(Locale.ROOT))
+                                    : Messages.get("console.imports.craftengine.its-other-textures-are-the",
+                                            "count", locations.size() - 1, "material", material.toLowerCase(Locale.ROOT))));
                 }
                 out.put("model", inline(parent == null ? "minecraft:item/generated" : parent,
                         Map.of("layer0", locations.get(0))));
@@ -686,7 +693,7 @@ final class CraftEngineItems {
             }
             if (material.startsWith("LEATHER_")) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "a dyed leather item's tint is not carried; its texture is drawn undyed."));
+                        Messages.get("console.imports.craftengine.dyed-leather-items-tint-is")));
             }
             boolean held = handheld(material);
             if (locations.size() == 1 && !held) {
@@ -702,8 +709,7 @@ final class CraftEngineItems {
         if (declared == null) declared = get(body, "legacy_model");
         if (declared == null && get(body, "blueprint") != null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "blueprint is CraftEngine's own Blockbench reader; save the .bbmodel into assets/models/ and "
-                            + "set model: to it."));
+                    Messages.get("console.imports.craftengine.blueprint-is-craftengines-own-blockbench-reader")));
             return;
         }
         if (declared == null) return;
@@ -712,9 +718,11 @@ final class CraftEngineItems {
         if (model != null) out.put("model", model);
         if (!lost.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "its model definition switches between models (" + String.join(", ", lost) + "), which an RP "
-                            + "Engine item does not; it wears " + (model instanceof String ? model : "the default one")
-                            + " always."));
+                    model instanceof String
+                            ? Messages.get("console.imports.craftengine.its-model-definition-switches-between",
+                                    "lost", String.join(", ", lost), "model", model)
+                            : Messages.get("console.imports.craftengine.its-model-definition-switches-between-models",
+                                    "lost", String.join(", ", lost))));
         }
     }
 
@@ -729,7 +737,8 @@ final class CraftEngineItems {
         }
         if (declared instanceof List<?> models) {
             if (models.isEmpty()) return null;
-            if (models.size() > 1) lost.add("a list of " + models.size() + " models");
+            if (models.size() > 1) lost.add(Messages.get("console.imports.craftengine.list-of-models",
+                    "count", models.size()));
             return modelDefinition(models.get(0), lost, generated);
         }
         Map<String, Object> model = map(declared);
@@ -750,10 +759,12 @@ final class CraftEngineItems {
                 return models.isEmpty() ? null : modelDefinition(models.get(0), new ArrayList<>(), generated);
             }
             case "condition":
-                lost.add("condition " + string(model.get("property")));
+                lost.add(Messages.get("console.imports.craftengine.condition",
+                        "property", string(model.get("property"))));
                 return modelDefinition(get(model, "on_false"), new ArrayList<>(), generated);
             case "select": {
-                lost.add("select " + string(model.get("property")));
+                lost.add(Messages.get("console.imports.craftengine.select",
+                        "property", string(model.get("property"))));
                 Object fallback = model.get("fallback");
                 if (fallback == null) {
                     List<Object> cases = list(model.get("cases"));
@@ -762,7 +773,8 @@ final class CraftEngineItems {
                 return modelDefinition(fallback, new ArrayList<>(), generated);
             }
             case "range_dispatch": {
-                lost.add("range_dispatch " + string(model.get("property")));
+                lost.add(Messages.get("console.imports.craftengine.range-dispatch",
+                        "property", string(model.get("property"))));
                 Object fallback = model.get("fallback");
                 if (fallback == null) {
                     List<Object> entries = list(model.get("entries"));
@@ -772,7 +784,10 @@ final class CraftEngineItems {
             }
             case "special": {
                 Map<String, Object> special = map(model.get("model"));
-                lost.add("special " + (special == null ? "" : type(special.get("type"))));
+                lost.add(special == null
+                        ? Messages.get("console.imports.craftengine.special")
+                        : Messages.get("console.imports.craftengine.special-2",
+                                "type", type(special.get("type"))));
                 Map<String, Object> generation = map(model.get("generation"));
                 if (generation != null) return generated(generation);
                 String path = string(get(model, "base", "path"));
@@ -920,14 +935,16 @@ final class CraftEngineItems {
         } else if (surfaces.size() > 1) {
             place.put("surface", "any");
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has " + String.join(", ", surfaces) + " variants. RP Engine places one model on any surface, "
-                            + "so the " + chosenName + " variant's model, hitbox and seat are used on all of them."
-                            + (surfaces.size() == 2 ? " It may also go on the surface it had no variant for." : "")));
+                    surfaces.size() == 2
+                            ? Messages.get("console.imports.craftengine.has-variants-rp-engine-places",
+                                    "surfaces", String.join(", ", surfaces), "variant", chosenName)
+                            : Messages.get("console.imports.craftengine.has-variants-rp-engine-places-one",
+                                    "surfaces", String.join(", ", surfaces), "variant", chosenName)));
         }
         if (!others.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the variants " + String.join(", ", others) + " are switched to by CraftEngine's own functions, "
-                            + "which RP Engine does not have, so they were skipped."));
+                    Messages.get("console.imports.craftengine.variants-are-switched-to-by",
+                            "others", String.join(", ", others))));
         }
         Map<String, Object> variant = chosenName == null ? new LinkedHashMap<>() : map(variants.get(chosenName));
         if (variant == null) variant = new LinkedHashMap<>();
@@ -951,7 +968,7 @@ final class CraftEngineItems {
             case "sixteen":
                 place.put("facing", "diagonal");
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "rotation sixteen turns in 22.5 degree steps; RP Engine's nearest is diagonal, 45."));
+                        Messages.get("console.imports.craftengine.rotation-sixteen-turns-in-22")));
                 break;
             case "north":
             case "south":
@@ -959,7 +976,8 @@ final class CraftEngineItems {
             case "west":
                 place.put("facing", "fixed");
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "rotation " + rotation + " always faces one way; it came across as facing: fixed."));
+                        Messages.get("console.imports.craftengine.rotation-always-faces-one-way",
+                                "rotation", rotation)));
                 break;
             default:
                 place.put("facing", "free");
@@ -968,15 +986,14 @@ final class CraftEngineItems {
                 : string(rule.get("alignment")).toLowerCase(Locale.ROOT);
         if (!alignment.equals("any") && !alignment.equals("center")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "alignment " + alignment + " snaps it inside its block, which RP Engine does not; it is placed "
-                            + "in the middle of the block."));
+                    Messages.get("console.imports.craftengine.alignment-snaps-it-inside-its",
+                            "alignment", alignment)));
         }
 
         light(owner, furniture, chosenName, place, diagnostics);
         if (place.containsKey("solid") && place.containsKey("light")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "is both solid and a light. One block cannot be a barrier and a light at once, and RP Engine "
-                            + "keeps the barrier."));
+                    Messages.get("console.imports.craftengine.both-solid-and-a-light")));
         }
         drop(library, owner, map(get(furniture, "loot", "loots")), place, true, diagnostics);
 
@@ -987,8 +1004,8 @@ final class CraftEngineItems {
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "furniture settings " + String.join(", ", skipped) + " have no RP Engine equivalent and were "
-                            + "skipped. The piece itself still places."));
+                    Messages.get("console.imports.craftengine.furniture-settings-have-no-rp",
+                            "skipped", String.join(", ", skipped))));
         }
         return place;
     }
@@ -1001,56 +1018,56 @@ final class CraftEngineItems {
         List<Object> elements = list(variant.get("elements"));
         if (get(variant, "blueprint", "better_model", "model_engine") != null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "is drawn by a BetterModel or ModelEngine model, which RP Engine cannot call; save the "
-                            + ".bbmodel into blueprints/ or assets/models/ and give the item that model."));
+                    Messages.get("console.imports.craftengine.drawn-by-a-bettermodel-or")));
         }
         if (elements.isEmpty()) return;
         Map<String, Object> element = map(elements.get(0));
         if (element == null) return;
         if (elements.size() > 1) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has " + elements.size() + " elements. An RP Engine piece is one model, the item's own, so "
-                            + "only the first came across; merge them into one model to keep the rest."));
+                    Messages.get("console.imports.craftengine.has-elements-an-rp-engine",
+                            "count", elements.size())));
         }
         String type = type(element.get("type"));
         if (!type.isEmpty() && !type.equals("item_display")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "its first element is a " + type + "; RP Engine places the item's model as an item display."));
+                    Messages.get("console.imports.craftengine.its-first-element-is-a",
+                            "type", type)));
         }
         String shown = string(element.get("item"));
         if (shown != null && !full(shown, "minecraft").equals(id)) {
             String reference = library.reference(full(shown, "minecraft"), "minecraft");
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "shows " + shown + "'s model when placed. RP Engine places the item's own model, so give this "
-                            + "item that model" + (reference != null && reference.contains(":")
-                            ? " (copy-model: " + reference + ")" : "") + " if they differ."));
+                    reference != null && reference.contains(":")
+                            ? Messages.get("console.imports.craftengine.shows-s-model-when-placed",
+                                    "shown", shown, "reference", reference)
+                            : Messages.get("console.imports.craftengine.shows-s-model-when-placed-rp",
+                                    "shown", shown)));
         }
         String transform = string(get(element, "display_transform", "display_context"));
         if (transform != null && !transform.equalsIgnoreCase("none")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "display_transform " + transform + " uses the model's own " + transform.toLowerCase(Locale.ROOT)
-                            + " transform; RP Engine places a model untransformed, at its real size."));
+                    Messages.get("console.imports.craftengine.display-transform-uses-the-models",
+                            "transform", transform, "name", transform.toLowerCase(Locale.ROOT))));
         }
         double[] translation = vector(element.get("translation"));
         if (translation != null && !(translation[0] == 0 && translation[1] == 0.5 && translation[2] == 0)) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "its element is translated by " + vectorText(translation) + ". RP Engine stands a model's base "
-                            + "on the block (what 0,0.5,0 does for an untransformed display), so move the offset "
-                            + "into the model itself."));
+                    Messages.get("console.imports.craftengine.its-element-is-translated-by",
+                            "vector-text", vectorText(translation))));
         }
         double[] position = vector(element.get("position"));
         if (!CraftEngine.isZero(position)) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "its element is placed " + vectorText(position) + " from the anchor; RP Engine places the model "
-                            + "at the anchor."));
+                    Messages.get("console.imports.craftengine.its-element-is-placed-from",
+                            "vector-text", vectorText(position))));
         }
         Object rotation = element.get("rotation");
         Double yaw = number(element.get("yaw"));
         Double pitch = number(element.get("pitch"));
         if ((rotation != null && !isIdentity(rotation)) || (yaw != null && yaw != 0) || (pitch != null && pitch != 0)) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "its element is turned; RP Engine places the model as the file draws it, so turn it in the "
-                            + "model instead."));
+                    Messages.get("console.imports.craftengine.its-element-is-turned-rp")));
         }
         double[] scale = vector(element.get("scale"));
         if (scale != null) {
@@ -1058,8 +1075,7 @@ final class CraftEngineItems {
                 if (scale[0] != 1) place.put("scale", scale[0]);
             } else {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "its scale is not the same on every axis, and RP Engine scales a placed model by one "
-                                + "number, so it was skipped."));
+                        Messages.get("console.imports.craftengine.its-scale-is-not-the")));
             }
         }
     }
@@ -1131,22 +1147,25 @@ final class CraftEngineItems {
                     place.put("solid", true);
                     if (!atAnchor || scale != 1 || type.equals("happy_ghast")) {
                         diagnostics.add(Diagnostic.warning(origin, id,
-                                "its " + type + " hitbox is solid; RP Engine's solid: true is one barrier at the "
-                                        + "anchor block, so only that block is solid."));
+                                Messages.get("console.imports.craftengine.its-hitbox-is-solid-rp",
+                                        "type", type)));
                     }
                     break;
                 }
                 default:
                     unused++;
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "its " + type + " hitbox has no RP Engine equivalent and was skipped."));
+                            Messages.get("console.imports.craftengine.its-hitbox-has-no-rp",
+                                    "type", type)));
             }
         }
         if (unused > 0) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has " + (unused + (sized ? 1 : 0)) + " interaction hitboxes. RP Engine has one, at the anchor"
-                            + (sized ? ", taken from the one at 0,0,0" : ", measured from the model")
-                            + "; the rest were skipped."));
+                    sized
+                            ? Messages.get("console.imports.craftengine.has-interaction-hitboxes-rp-engine",
+                                    "count", unused + (sized ? 1 : 0))
+                            : Messages.get("console.imports.craftengine.has-interaction-hitboxes-rp-engine-has",
+                                    "count", unused + (sized ? 1 : 0))));
         }
         seat(owner, seats, place, diagnostics);
     }
@@ -1179,7 +1198,8 @@ final class CraftEngineItems {
             if (parts.length > 1 && number(parts[1]) != null) yaw = number(parts[1]);
         }
         if (position == null) {
-            diagnostics.add(Diagnostic.warning(origin, id, "seat " + first + " is not x,y,z, so it was skipped."));
+            diagnostics.add(Diagnostic.warning(origin, id,
+                    Messages.get("console.imports.craftengine.seat-is-not-x-y", "first", first)));
             return;
         }
         double y = CraftEngine.round(position[1] + CRAFTENGINE_SEAT_LIFT);
@@ -1193,15 +1213,16 @@ final class CraftEngineItems {
             place.put("seat", offset);
         }
         diagnostics.add(Diagnostic.warning(origin, id,
-                "seat height " + y + " was converted from CraftEngine's seat (y + " + CraftEngine.round(CRAFTENGINE_SEAT_LIFT)
-                        + "). If players sit too high or low, adjust place.seat."));
+                Messages.get("console.imports.craftengine.seat-height-was-converted-from",
+                        "y", y, "lift", CraftEngine.round(CRAFTENGINE_SEAT_LIFT))));
         if (seats.size() > 1) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has " + seats.size() + " seats. RP Engine seats one player per piece, so only the first came across."));
+                    Messages.get("console.imports.craftengine.has-seats-rp-engine-seats",
+                            "count", seats.size())));
         }
         if (yaw != 0) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the seat's own yaw has no RP Engine equivalent; the rider faces the way the piece does."));
+                    Messages.get("console.imports.craftengine.seats-own-yaw-has-no")));
         }
     }
 
@@ -1229,8 +1250,8 @@ final class CraftEngineItems {
             if (lights.isEmpty()) {
                 if (byVariant != null && !byVariant.isEmpty()) {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "lights up only in " + String.join(", ", byVariant.keySet()) + ", switched to by its "
-                                    + "events. RP Engine light is always on, so it was given none."));
+                            Messages.get("console.imports.craftengine.lights-up-only-in-switched",
+                                    "options", String.join(", ", byVariant.keySet()))));
                 }
                 continue;
             }
@@ -1254,13 +1275,14 @@ final class CraftEngineItems {
             if (level != null) place.put("light", level);
             if (entries > 1) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "has " + entries + " lights. RP Engine lights the anchor block only, at level " + level + "."));
+                        Messages.get("console.imports.craftengine.has-lights-rp-engine-lights",
+                                "entries", entries, "level", level)));
             }
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the furniture behaviours " + String.join(", ", skipped) + " are CraftEngine's own and were "
-                            + "skipped. The piece itself still places."));
+                    Messages.get("console.imports.craftengine.furniture-behaviours-are-craftengines-own",
+                            "skipped", String.join(", ", skipped))));
         }
     }
 
@@ -1288,8 +1310,7 @@ final class CraftEngineItems {
         CraftEngineBlocks.translate(library, entry, out, diagnostics);
         if (itemModel != null && out.get("model") != null && !itemModel.equals(String.valueOf(out.get("model")))) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the item that places it has a model of its own. In RP Engine a block's item wears the "
-                            + "block's model."));
+                    Messages.get("console.imports.craftengine.item-that-places-it-has")));
         }
 
         Map<String, Object> settings = normalised(entry.body.get("settings"));
@@ -1301,13 +1322,13 @@ final class CraftEngineItems {
             out.put("tool", tool);
             if (power != null && power > 1) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "asks for break power " + power.intValue() + ". RP Engine asks for the kind of tool only, so "
-                                + "any " + tool + " gets the drop."));
+                        Messages.get("console.imports.craftengine.asks-for-break-power-rp",
+                                "power", power.intValue(), "tool", tool)));
             }
         } else if (power != null && power > 0) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "asks for break power " + power.intValue() + " without saying which tool, so no tool is "
-                            + "required here."));
+                    Messages.get("console.imports.craftengine.asks-for-break-power-without",
+                            "power", power.intValue())));
         }
         sound(entry, map(settings.get("sounds")), out, diagnostics);
         Double luminance = number(settings.get("luminance"));
@@ -1322,16 +1343,18 @@ final class CraftEngineItems {
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "block settings " + String.join(", ", skipped) + " have no RP Engine equivalent and were skipped."));
+                    Messages.get("console.imports.craftengine.block-settings-have-no-rp",
+                            "skipped", String.join(", ", skipped))));
         }
 
         Object loot = entry.body.get("loot");
         if (loot instanceof String reference) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "uses the loot table " + reference + ", which RP Engine does not read, so it drops itself."));
+                    Messages.get("console.imports.craftengine.uses-the-loot-table-which",
+                            "reference", reference)));
         } else if (loot == null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has no loot, so CraftEngine drops nothing; an RP Engine block drops itself."));
+                    Messages.get("console.imports.craftengine.has-no-loot-so-craftengine")));
         } else {
             drop(library, entry, map(loot), out, false, diagnostics);
         }
@@ -1471,8 +1494,8 @@ final class CraftEngineItems {
         }
         if (!others.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "block sounds " + String.join(", ", others) + " were skipped: a custom block here plays its "
-                            + "place sound over the base block's own, and the rest belong to the base block."));
+                    Messages.get("console.imports.craftengine.block-sounds-were-skipped-a",
+                            "others", String.join(", ", others))));
         }
     }
 
@@ -1516,14 +1539,14 @@ final class CraftEngineItems {
                     notes.add(type);
                     continue;
                 }
-                if (candidate.get("functions") != null) notes.add("counts and bonuses");
+                if (candidate.get("functions") != null) notes.add(Messages.get("console.imports.craftengine.counts-and-bonuses"));
                 if (get(candidate, "condition", "conditions") != null) notes.add("conditions");
                 dropped = string(get(candidate, "item", "id"));
                 break;
             }
             if (dropped != null || self) break;
         }
-        if (pools.size() > 1) notes.add(pools.size() + " pools");
+        if (pools.size() > 1) notes.add(Messages.get("console.imports.craftengine.pools", "count", pools.size()));
         if (dropped != null) {
             String full = full(dropped, "minecraft");
             String reference = library.reference(full, "minecraft");
@@ -1532,16 +1555,20 @@ final class CraftEngineItems {
                     out.put("drop", reference);
                 } else {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "drops " + dropped + ", and an RP Engine " + (furniture ? "piece's" : "block's")
-                                    + " drop is one of the packs' own items, so it drops itself."));
+                            furniture
+                                    ? Messages.get("console.imports.craftengine.drops-and-an-rp-engine",
+                                            "dropped", dropped)
+                                    : Messages.get("console.imports.craftengine.drops-and-an-rp-engine-blocks",
+                                            "dropped", dropped)));
                 }
             }
         }
         if (!notes.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "its loot table's " + String.join(", ", notes) + " were not carried: an RP Engine "
-                            + (furniture ? "piece" : "block") + " drops one item"
-                            + (out.get("drop") != null ? ", " + out.get("drop") : ", itself") + "."));
+                    Messages.get("console.imports.craftengine.its-loot-tables-were-not",
+                            "notes", String.join(", ", notes),
+                            "kind", (furniture ? Messages.get("console.imports.craftengine.piece") : Messages.get("console.imports.craftengine.block")),
+                            "drop", (out.get("drop") != null ? ", " + out.get("drop") : Messages.get("console.imports.craftengine.itself")))));
         }
     }
 

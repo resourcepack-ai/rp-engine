@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.item;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Items;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.command.EngineCommand;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -120,7 +121,7 @@ public final class ItemMenu implements Listener {
             String name = names.get(from + i);
             List<ContentId> ids = spaces.get(name);
             ItemStack icon = items.create(ids.get(0)).orElseGet(() -> new ItemStack(Material.CHEST));
-            label(icon, ChatColor.WHITE + name, ChatColor.GRAY + (ids.size() == 1 ? "1 item" : ids.size() + " items"));
+            label(icon, ChatColor.WHITE + name, Messages.get("players.items.menu-items", "count", ids.size()));
             inventory.setItem(i, icon);
             holder.slots.put(i, name);
         }
@@ -164,14 +165,14 @@ public final class ItemMenu implements Listener {
             holder.inventory.setItem(slot, filler);
         }
         if (holder.back) {
-            holder.inventory.setItem(BACK, button(Material.ARROW, ChatColor.WHITE + "Back"));
+            holder.inventory.setItem(BACK, button(Material.ARROW, Messages.get("players.items.menu-back")));
         }
         if (holder.page > 0) {
-            holder.inventory.setItem(PREVIOUS, button(Material.ARROW, ChatColor.WHITE + "Previous page"));
+            holder.inventory.setItem(PREVIOUS, button(Material.ARROW, Messages.get("players.items.menu-previous-page")));
         }
-        holder.inventory.setItem(CLOSE, button(Material.BARRIER, ChatColor.WHITE + "Close"));
+        holder.inventory.setItem(CLOSE, button(Material.BARRIER, Messages.get("players.items.menu-close")));
         if (holder.page < holder.pages - 1) {
-            holder.inventory.setItem(NEXT, button(Material.ARROW, ChatColor.WHITE + "Next page"));
+            holder.inventory.setItem(NEXT, button(Material.ARROW, Messages.get("players.items.menu-next-page")));
         }
     }
 
@@ -286,7 +287,7 @@ public final class ItemMenu implements Listener {
         int asked = item.getAmount();
         int left = player.getInventory().addItem(item).values().stream().mapToInt(ItemStack::getAmount).sum();
         if (left == asked) {
-            EngineCommand.say(player, "Your inventory is full.");
+            EngineCommand.say(player, Messages.get("players.items.inventory-full"));
         }
     }
 }

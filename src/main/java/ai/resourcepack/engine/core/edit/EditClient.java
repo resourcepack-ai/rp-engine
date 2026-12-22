@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.edit;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonSyntaxException;
 
@@ -58,7 +60,7 @@ final class EditClient {
         String body = send("POST", "/api/rpengine/session", null, gson.toJson(request));
         EditWire.Opened opened = parse(body, EditWire.Opened.class);
         if (opened == null || opened.id == null || opened.url == null || opened.pullToken == null) {
-            throw new EditException("The editor did not answer with a session.");
+            throw new EditException(Messages.get("commands.editor.editor-did-not-answer-with"));
         }
         return opened;
     }
@@ -77,7 +79,7 @@ final class EditClient {
         String body = send("GET", "/api/rpengine/session/" + id + "/files", pullToken, null);
         EditWire.Pull pull = parse(body, EditWire.Pull.class);
         if (pull == null || pull.files == null) {
-            throw new EditException("The editor sent nothing to write.");
+            throw new EditException(Messages.get("commands.editor.editor-sent-nothing-to-write"));
         }
         return pull;
     }
@@ -96,7 +98,7 @@ final class EditClient {
         try {
             return gson.fromJson(body, type);
         } catch (JsonSyntaxException e) {
-            throw new EditException("The editor answered with something this plugin cannot read.");
+            throw new EditException(Messages.get("commands.editor.editor-answered-with-something-this"));
         }
     }
 
@@ -134,7 +136,7 @@ final class EditClient {
             }
             throw new EditException(messageOf(text, code));
         } catch (IOException | IllegalArgumentException e) {
-            throw new EditException("Could not reach the editor: " + e.getMessage());
+            throw new EditException(Messages.get("commands.editor.could-not-reach-the-editor", "error", e.getMessage()));
         } finally {
             if (connection != null) {
                 connection.disconnect();
@@ -152,7 +154,7 @@ final class EditClient {
         } catch (JsonSyntaxException ignored) {
             // A gateway's HTML error page, most likely. The code says more.
         }
-        return "The editor refused (HTTP " + code + ").";
+        return Messages.get("console.editor.editor-refused-http", "code", code);
     }
 
     private String read(InputStream in) throws IOException {
@@ -166,7 +168,7 @@ final class EditClient {
         while ((count = in.read(buffer)) > 0) {
             total += count;
             if (total > MAX_RESPONSE_BYTES) {
-                throw new IOException("response too large");
+                throw new IOException(Messages.get("console.editor.response-too-large"));
             }
             out.write(buffer, 0, count);
         }

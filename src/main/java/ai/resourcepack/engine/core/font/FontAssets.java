@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.font;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.Images;
 import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.ContentId;
@@ -136,9 +137,7 @@ public final class FontAssets implements PackContributor {
             // the bundle would stop existing, and the pack that caused it
             // would look fine.
             into.error("overrides/font/default.json", "",
-                    "A pack in the bundle " + bundle.name() + " ships a default font that is not one RP Engine "
-                            + "can read, so it would replace the glyphs of every pack beside it. Fix or remove "
-                            + "it; icons, screens and HUDs are declared in their own folders.");
+                    Messages.get("console.huds.pack-in-the-bundle-ships", "bundle", bundle.name()));
             return;
         }
         into.add(DEFAULT_FONT, ("{\n  \"providers\": [\n" + String.join(",\n", providers)
@@ -297,10 +296,9 @@ public final class FontAssets implements PackContributor {
         }
         if (!hidden.isEmpty()) {
             into.warn(DEFAULT_FONT, "",
-                    "A pack in the bundle " + bundle.name() + " draws " + hidden.size() + " character(s) in the "
-                            + "default font that RP Engine uses itself (from U+"
-                            + Integer.toHexString(hidden.iterator().next()).toUpperCase(java.util.Locale.ROOT)
-                            + "), so RP Engine's are drawn there instead.");
+                    Messages.get("console.huds.pack-in-the-bundle-draws",
+                            "bundle", bundle.name(), "count", hidden.size(),
+                            "character", Integer.toHexString(hidden.iterator().next()).toUpperCase(java.util.Locale.ROOT)));
         }
         return true;
     }
@@ -438,9 +436,8 @@ public final class FontAssets implements PackContributor {
     private void hideInventoryLabel(Bundle bundle, Contribution into) {
         if (into.has(VANILLA_LANG)) {
             into.error("overrides/lang/en_us.json", "",
-                    "A pack in the bundle " + bundle.name() + " ships its own vanilla language file, so "
-                            + "the word Inventory cannot be blanked and will be drawn across every "
-                            + "custom screen. Add an empty container.inventory to it yourself.");
+                    Messages.get("console.huds.pack-in-the-bundle-ships-its",
+                            "bundle", bundle.name()));
             return;
         }
         into.add(VANILLA_LANG,
@@ -512,28 +509,29 @@ public final class FontAssets implements PackContributor {
                 .flatMap(bytes -> GifFrames.decode(bytes, icon.frames()));
         String origin = icon.id().namespace() + "/fonts";
         if (frames.isEmpty()) {
-            into.error(origin, icon.id().path(), "No readable GIF at " + source + ".");
+            into.error(origin, icon.id().path(), Messages.get("console.huds.no-readable-gif-at", "source", source));
             return false;
         }
         GifFrames gif = frames.get();
         if (gif.count() != icon.rows()) {
-            into.error(origin, icon.id().path(), source + " has " + gif.count() + " frames where "
-                    + icon.rows() + " were counted. Reload, and if it persists the file is changing under the build.");
+            into.error(origin, icon.id().path(), Messages.get("console.huds.has-frames-where-were-counted",
+                    "source", source, "count", gif.count(), "rows", icon.rows()));
             return false;
         }
         if (gif.width() > MAX_GLYPH_SIDE || gif.height() > MAX_GLYPH_SIDE) {
             // Scaled rather than refused: a GIF found online is very often a
             // few hundred pixels, and an icon is drawn at `height` whatever its
             // pixels are, so the only thing lost is detail nobody would see.
-            into.warn(origin, icon.id().path(), source + " is " + gif.width() + " by " + gif.height()
-                    + ". A font glyph can be at most " + MAX_GLYPH_SIDE + " on a side, so each frame was "
-                    + "scaled down to fit. Scale it yourself for control over how.");
+            into.warn(origin, icon.id().path(), Messages.get("console.huds.by-a-font-glyph-can",
+                    "source", source, "width", gif.width(), "height", gif.height(),
+                    "max-glyph-side", MAX_GLYPH_SIDE));
         }
         try {
             into.add(strip, gif.strip(MAX_GLYPH_SIDE));
             return true;
         } catch (java.io.IOException e) {
-            into.error(origin, icon.id().path(), "Could not write the frames of " + source + ". " + e.getMessage());
+            into.error(origin, icon.id().path(), Messages.get("console.huds.could-not-write-the-frames",
+                    "source", source, "error", e.getMessage()));
             return false;
         }
     }
@@ -552,7 +550,7 @@ public final class FontAssets implements PackContributor {
         if (into.has(texture)) {
             return false;
         }
-        into.error(id.namespace() + "/" + folder, id.path(), "No image at " + texture + ".");
+        into.error(id.namespace() + "/" + folder, id.path(), Messages.get("console.huds.no-image-at", "texture", texture));
         return true;
     }
 

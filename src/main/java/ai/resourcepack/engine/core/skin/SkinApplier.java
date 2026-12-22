@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.skin;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import org.bukkit.Bukkit;
@@ -64,8 +66,7 @@ public final class SkinApplier {
             ctor = propertyClass.getConstructor(String.class, String.class, String.class);
         } catch (ClassNotFoundException | NoSuchMethodException e) {
             plugin.getLogger().info(
-                "Skin sync is unavailable: this server is not Paper (or is too old), so a player's skin can't be "
-                    + "changed after they join. Everything else works as normal.");
+                Messages.get("console.skins.skin-sync-is-unavailable-this"));
         }
 
         this.getPlayerProfile = get;
@@ -91,7 +92,8 @@ public final class SkinApplier {
             setProperty.invoke(profile, property);
             setPlayerProfile.invoke(target, profile);
         } catch (ReflectiveOperationException e) {
-            plugin.getLogger().warning("Skin sync failed for " + target.getName() + ": " + e.getMessage());
+            plugin.getLogger().warning(Messages.get("console.skins.skin-sync-failed-for",
+                    "player", target.getName(), "error", e.getMessage()));
             return Result.fail("apply-failed");
         }
 

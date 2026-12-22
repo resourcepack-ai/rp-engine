@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.emote;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.api.EmoteResult.Reason;
 import ai.resourcepack.engine.api.EmoteResult;
@@ -2834,10 +2835,11 @@ public final class EmoteDirector implements Listener {
             Location endAt = travelled ? EmoteGround.grounded(session.expected) : null;
             boolean keepPosition = endAt != null;
             if (travelled) {
-                host.plugin().getLogger().info(String.format(java.util.Locale.ROOT,
-                    "Emote '%s' ended: following=%s stepped=%s -> %s",
-                    session.emote.name, session.following, session.expected != null,
-                    keepPosition ? "keeping end position" : "restoring origin"));
+                host.plugin().getLogger().info(keepPosition
+                        ? Messages.get("console.emotes.ended-in-place", "emote", session.emote.name,
+                                "following", session.following, "stepped", session.expected != null)
+                        : Messages.get("console.emotes.ended-at-origin", "emote", session.emote.name,
+                                "following", session.following, "stepped", session.expected != null));
             }
             // A stance passes NO origin, and that is not a shortcut. Where its
             // wearer stands is where they walked to under their own power, so
@@ -2949,7 +2951,8 @@ public final class EmoteDirector implements Listener {
                     // wherever the emote's last step put them - worth a line,
                     // since that is exactly what looks like this code failing.
                     host.plugin().getLogger().warning(
-                        "Emote ending teleport was refused for " + player.getName());
+                        Messages.get("console.emotes.emote-ending-teleport-was-refused",
+                                "player", player.getName()));
                 }
                 // And landed stopped. The client keeps its downward velocity
                 // across our teleports, so a flip finishes moving at whatever a
@@ -2960,7 +2963,8 @@ public final class EmoteDirector implements Listener {
                 player.setFallDistance(0f);
             } catch (RuntimeException e) {
                 host.plugin().getLogger().warning(
-                    "Couldn't put " + player.getName() + " back after an emote: " + e.getMessage());
+                    Messages.get("console.emotes.couldnt-put-back-after-an",
+                            "player", player.getName(), "error", e.getMessage()));
             }
         }
 
@@ -3080,11 +3084,7 @@ public final class EmoteDirector implements Listener {
         }
         if (team == null || !team.canSeeFriendlyInvisibles()) return;
         warnedGhost = true;
-        host.plugin().getLogger().warning("A player wearing a rig can still see a see-through copy of "
-            + "themselves, because they are on scoreboard team '" + team.getName() + "' and that team has "
-            + "canSeeFriendlyInvisibles switched on - which makes a client draw a friendly invisible as a "
-            + "ghost rather than as nothing. Whichever plugin creates that team wants "
-            + "setCanSeeFriendlyInvisibles(false); this plugin must not change somebody else's team.");
+        host.plugin().getLogger().warning(Messages.get("console.emotes.player-wearing-a-rig-can", "team", team.getName()));
     }
 
     /** And back. Showing somebody who was never hidden is a no-op. */
@@ -3378,12 +3378,12 @@ public final class EmoteDirector implements Listener {
         Map<String, List<Keyframe>> root = session.root;
         float[] pivot = emotes.rootPivot();
         if (root == null || pivot == null) {
-            stopFollowing(session, "no root pivot in the manifest");
+            stopFollowing(session, Messages.get("console.emotes.no-root-pivot-in-the"));
             return;
         }
         List<Keyframe> track = root.get("position");
         if (track == null || track.isEmpty()) {
-            stopFollowing(session, "root has no position track");
+            stopFollowing(session, Messages.get("console.emotes.root-has-no-position-track"));
             return;
         }
 
@@ -3391,7 +3391,7 @@ public final class EmoteDirector implements Listener {
         // are reading one curve rather than two that agree until they do not.
         float[] offset = Sampler.sample(root, "position", t, new float[] {0f, 0f, 0f});
         if (offset == null || offset.length != 3 || !finite(offset)) {
-            stopFollowing(session, "position sample was not a finite point");
+            stopFollowing(session, Messages.get("console.emotes.position-sample-was-not-a"));
             return;
         }
 
@@ -3401,7 +3401,7 @@ public final class EmoteDirector implements Listener {
         // walked you forward walked you backward — see rigToWorld.
         double[] world = rigToWorld(session.yaw, offset);
         if (world == null) {
-            stopFollowing(session, "rig-to-world conversion failed");
+            stopFollowing(session, Messages.get("console.emotes.rig-to-world-conversion-failed"));
             return;
         }
 
@@ -3410,10 +3410,9 @@ public final class EmoteDirector implements Listener {
 
         if (session.origin.distanceSquared(target) > MAX_ROOT_DISTANCE * MAX_ROOT_DISTANCE
                 || from.distanceSquared(target) > MAX_ROOT_STEP * MAX_ROOT_STEP) {
-            stopFollowing(session, String.format(java.util.Locale.ROOT,
-                "step refused at t=%.2f (from-origin %.2f, step %.2f)",
-                t, Math.sqrt(session.origin.distanceSquared(target)),
-                Math.sqrt(from.distanceSquared(target))));
+            stopFollowing(session, Messages.get("console.emotes.step-refused",
+                "time", twoPlaces(t), "from-origin", twoPlaces(Math.sqrt(session.origin.distanceSquared(target))),
+                "step", twoPlaces(Math.sqrt(from.distanceSquared(target)))));
             return;
         }
         if (!EmoteGround.safeDestination(target)) {
@@ -3429,9 +3428,9 @@ public final class EmoteDirector implements Listener {
             if (lifted.getY() > target.getY() && EmoteGround.safeDestination(lifted)) {
                 target = lifted;
             } else {
-                stopFollowing(session, String.format(java.util.Locale.ROOT,
-                    "blocked at t=%.2f (from-origin %.2f)",
-                    t, Math.sqrt(session.origin.distanceSquared(target))));
+                stopFollowing(session, Messages.get("console.emotes.blocked-at",
+                    "time", twoPlaces(t),
+                    "from-origin", twoPlaces(Math.sqrt(session.origin.distanceSquared(target)))));
                 return;
             }
         }
@@ -3884,11 +3883,18 @@ public final class EmoteDirector implements Listener {
         }
     }
 
+    private static String twoPlaces(double number) {
+        return String.format(java.util.Locale.ROOT, "%.2f", number);
+    }
+
     /** Gives up following for the rest of the emote, and says why once. */
     private void stopFollowing(Session session, String reason) {
         session.following = false;
         host.plugin().getLogger().info(
-            "Root motion stopped for '" + (session.emote != null ? session.emote.name : "?") + "': " + reason);
+            session.emote != null
+                    ? Messages.get("console.emotes.root-motion-stopped-for",
+                            "name", session.emote.name, "reason", reason)
+                    : Messages.get("console.emotes.root-motion-stopped-for-2", "reason", reason));
     }
 
     private static boolean finite(float[] values) {
@@ -4180,7 +4186,7 @@ public final class EmoteDirector implements Listener {
     private void quarantine(UUID id, Session session, RuntimeException failure) {
         if (quarantined.add(id)) {
             host.plugin().getLogger().log(java.util.logging.Level.WARNING,
-                "An emote session for " + id + " failed and was ended so the others keep playing.", failure);
+                Messages.get("console.emotes.emote-session-for-failed-and", "id", id), failure);
         }
         try {
             endTroupe(session, EmoteEndEvent.Cause.STOPPED);

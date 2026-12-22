@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.distribution;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 
@@ -114,13 +116,15 @@ public final class DistributionClient {
                 return null;
             }
             if (response.statusCode() >= 400) {
-                throw new DistributionException("The studio returned " + response.statusCode() + ".");
+                throw new DistributionException(Messages.get("console.publishing.studio-returned",
+                        "status", response.statusCode()));
             }
             return response.body();
         } catch (DistributionException e) {
             throw e;
         } catch (Exception e) {
-            throw new DistributionException("Couldn't reach the studio (" + e.getClass().getSimpleName() + ").");
+            throw new DistributionException(Messages.get("console.publishing.couldnt-reach-the-studio",
+                    "error", e.getClass().getSimpleName()));
         }
     }
 
@@ -155,7 +159,8 @@ public final class DistributionClient {
                     .GET()
                     .build(), HttpResponse.BodyHandlers.ofFile(to));
             if (response.statusCode() >= 400) {
-                throw new DistributionException("The pack host returned " + response.statusCode() + ".");
+                throw new DistributionException(Messages.get("console.publishing.pack-host-returned",
+                        "status", response.statusCode()));
             }
             if (sha1 != null && !sha1.isEmpty()) {
                 java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-1");
@@ -170,13 +175,14 @@ public final class DistributionClient {
                     hex.append(String.format("%02x", b));
                 }
                 if (!hex.toString().equalsIgnoreCase(sha1)) {
-                    throw new DistributionException("The published pack did not download whole.");
+                    throw new DistributionException(Messages.get("console.publishing.published-pack-did-not-download"));
                 }
             }
         } catch (DistributionException e) {
             throw e;
         } catch (Exception e) {
-            throw new DistributionException("Couldn't download the published pack (" + e.getClass().getSimpleName() + ").");
+            throw new DistributionException(Messages.get("console.publishing.couldnt-download-the-published-pack",
+                    "error", e.getClass().getSimpleName()));
         }
     }
 
@@ -192,7 +198,8 @@ public final class DistributionClient {
                 // are passed through rather than replaced with a status code.
                 String message = parsed != null && parsed.has("error")
                         ? parsed.get("error").getAsString()
-                        : "The studio returned " + response.statusCode() + ".";
+                        : Messages.get("console.publishing.studio-returned",
+                                "status", response.statusCode());
                 throw new DistributionException(message);
             }
             return parsed == null ? new JsonObject() : parsed;
@@ -202,7 +209,8 @@ public final class DistributionClient {
             // Network faults, timeouts and malformed JSON collapse into one
             // message: from a server owner's side they are all "it didn't
             // work", and the detail is in the log.
-            throw new DistributionException("Couldn't reach the studio (" + e.getClass().getSimpleName() + ").");
+            throw new DistributionException(Messages.get("console.publishing.couldnt-reach-the-studio",
+                    "error", e.getClass().getSimpleName()));
         }
     }
 

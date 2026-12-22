@@ -8,6 +8,8 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,7 +62,7 @@ public final class BossBarDefinitions {
             boolean bar = body.bool("bar").orElse(Boolean.TRUE);
             if (text.isBlank() && !bar) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "It has no text: and bar: false, so there is nothing to show."));
+                        Messages.get("console.boss-bars.it-has-no-text-and")));
                 continue;
             }
 
@@ -73,7 +75,7 @@ public final class BossBarDefinitions {
                 if (body.raw("color") != null || body.raw("colour") != null || body.raw("style") != null
                         || body.raw("progress") != null) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "bar: false draws no bar, so its color:, style: and progress: do nothing."));
+                            Messages.get("console.boss-bars.bar-false-draws-no-bar")));
                 }
                 colour = "WHITE";
                 style = "SOLID";
@@ -81,15 +83,15 @@ public final class BossBarDefinitions {
 
             String progress = body.string("progress").orElse("1");
             if (!progress.contains("{") && !progress.contains("%") && progress(progress).isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, where, "progress: " + progress
-                        + " is not a number from 0 to 1, a percentage like 75% or a fraction like 3/20. Using 1."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.boss-bars.progress-is-not-a-number", "progress", progress)));
                 progress = "1";
             }
 
             int update = body.integer("update").orElse(20);
             if (update < 1 || update > 1200) {
-                diagnostics.add(Diagnostic.warning(origin, where, "update: " + update
-                        + " is outside 1 to 1200 ticks. Using 20."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.boss-bars.update-is-outside-1-to", "update", update)));
                 update = 20;
             }
             bars.put(definition.id(), BossBarInfo.of(definition.id(), text, progress, colour, style, bar, update,
@@ -107,8 +109,8 @@ public final class BossBarDefinitions {
         if (COLOURS.contains(name)) {
             return name;
         }
-        diagnostics.add(Diagnostic.warning(origin, where, "color: " + written
-                + " is not pink, blue, red, green, yellow, purple or white. Using white."));
+        diagnostics.add(Diagnostic.warning(origin, where,
+                Messages.get("console.boss-bars.color-is-not-pink-blue", "value", written)));
         return "WHITE";
     }
 
@@ -140,8 +142,8 @@ public final class BossBarDefinitions {
             case "NOTCHED_20":
                 return "SEGMENTED_" + name.substring("NOTCHED_".length());
             default:
-                diagnostics.add(Diagnostic.warning(origin, where, "style: " + written
-                        + " is not solid, 6, 10, 12 or 20. Using solid."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.boss-bars.style-is-not-solid-6", "value", written)));
                 return "SOLID";
         }
     }

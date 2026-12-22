@@ -7,6 +7,8 @@ import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -157,7 +159,7 @@ public final class Spawners {
         Object mob = keys.containsKey("mob") ? keys.get("mob") : keys.containsKey("mobname")
                 ? keys.get("mobname") : keys.get("type");
         if (mob == null || mob.toString().isBlank()) {
-            diagnostics.add(Diagnostic.warning(origin, id, "A spawner needs mob: <id>."));
+            diagnostics.add(Diagnostic.warning(origin, id, Messages.get("console.spawners.spawner-needs-mob-id")));
             return Optional.empty();
         }
         spawner.mob = mob.toString().trim();
@@ -184,7 +186,7 @@ public final class Spawners {
         }
         if (spawner.world == null || Double.isNaN(spawner.x) || Double.isNaN(spawner.y) || Double.isNaN(spawner.z)) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "A spawner needs location: world,x,y,z (or location: {world, x, y, z})."));
+                    Messages.get("console.spawners.spawner-needs-location-world-x")));
             return Optional.empty();
         }
         spawner.cooldown = number(keys.get("cooldown"), 10, 0, 86400);
@@ -252,7 +254,7 @@ public final class Spawners {
             }
         }
         for (Diagnostic problem : problems) {
-            plugin.getLogger().warning("spawners.yml: " + problem.message());
+            plugin.getLogger().warning(Messages.get("console.spawners.spawners-yml", "message", problem.message()));
         }
         return out;
     }
@@ -280,7 +282,8 @@ public final class Spawners {
             plugin.getDataFolder().mkdirs();
             yaml.save(file);
         } catch (IOException e) {
-            plugin.getLogger().warning("Could not save spawners.yml: " + e.getMessage());
+            plugin.getLogger().warning(Messages.get("console.spawners.could-not-save-spawners-yml",
+                    "error", e.getMessage()));
         }
     }
 
@@ -333,10 +336,11 @@ public final class Spawners {
     public String set(String id, String key, String value) {
         Spawner spawner = all.get(id.toLowerCase(Locale.ROOT));
         if (spawner == null) {
-            return "No spawner " + id + ".";
+            return Messages.get("console.spawners.no-spawner", "id", id);
         }
         if (!spawner.saved) {
-            return id + " is a content pack's (" + spawner.origin + "); edit that file instead.";
+            return Messages.get("console.spawners.content-packs-edit-that-file",
+                    "id", id, "origin", spawner.origin);
         }
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("mob", spawner.mob);
@@ -352,14 +356,15 @@ public final class Spawners {
         values.put("level", spawner.level);
         String normal = key.toLowerCase(Locale.ROOT).replace("_", "-");
         if (!values.containsKey(normal) || normal.equals("location")) {
-            return "Settings: mob, cooldown, warmup, max-mobs, mobs-per-spawn, radius, activation-range, "
-                    + "leash-range, heal-on-leash, level.";
+            return Messages.get("console.spawners.settings-mob-cooldown-warmup-max");
         }
         values.put(normal, value);
         List<Diagnostic> problems = new ArrayList<>();
         Optional<Spawner> changed = read(spawner.id, values, true, "spawners.yml", problems);
         if (changed.isEmpty()) {
-            return problems.isEmpty() ? "That did not take." : problems.get(0).message();
+            return problems.isEmpty()
+                    ? Messages.get("console.spawners.that-did-not-take")
+                    : problems.get(0).message();
         }
         changed.get().mobs.addAll(spawner.mobs);
         changed.get().scanned = spawner.scanned;
@@ -403,7 +408,8 @@ public final class Spawners {
     private void startTimer(Spawner spawner) {
         Location at = spawner.location();
         if (at == null) {
-            plugin.getLogger().warning("Spawner " + spawner.id + ": no world called " + spawner.world + ".");
+            plugin.getLogger().warning(Messages.get("console.spawners.spawner-no-world-called",
+                    "id", spawner.id, "world", spawner.world));
             return;
         }
         timers.put(spawner.id, Tasks.atTimer(plugin, at, () -> tick(spawner, at), PERIOD, PERIOD));
@@ -451,7 +457,8 @@ public final class Spawners {
         Optional<ContentId> id = ContentId.parse(spawner.mob.toLowerCase(Locale.ROOT));
         if (id.isEmpty() || creatures.info(id.get()).isEmpty()) {
             if (spawner.nextSpawn >= 0) {
-                plugin.getLogger().warning("Spawner " + spawner.id + ": no custom mob " + spawner.mob + ".");
+                plugin.getLogger().warning(Messages.get("console.spawners.spawner-no-custom-mob",
+                        "id", spawner.id, "mob", spawner.mob));
             }
             spawner.nextSpawn = now + 20 * 60;
             return;

@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.vfx;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -177,13 +179,13 @@ public final class VfxRecipe {
                 }
                 String k = e.getKey().trim().toLowerCase(Locale.ROOT);
                 if (!PALETTE_KEY.matcher(k).matches() || data.isPresetPalette(k)) {
-                    out.problems.add("palette \"" + e.getKey() + "\" needs a lower-case name that isn't a preset's");
+                    out.problems.add(Messages.get("console.vfx.palette-needs-a-lower-case", "key", e.getKey()));
                     continue;
                 }
                 JsonObject p = e.getValue() != null && e.getValue().isJsonObject() ? e.getValue().getAsJsonObject() : new JsonObject();
                 String deep = hex(p.get("deep")), mid = hex(p.get("mid")), bright = hex(p.get("bright"));
                 if (deep == null || mid == null || bright == null) {
-                    out.problems.add("palette \"" + e.getKey() + "\" needs deep, mid and bright as #rrggbb");
+                    out.problems.add(Messages.get("console.vfx.palette-needs-deep-mid-and", "key", e.getKey()));
                     continue;
                 }
                 Palette pal = new Palette();
@@ -197,7 +199,7 @@ public final class VfxRecipe {
         JsonElement rawLayers = r.get("layers");
         JsonArray list = rawLayers != null && rawLayers.isJsonArray() ? rawLayers.getAsJsonArray() : new JsonArray();
         if (list.size() > lim.layers()) {
-            out.problems.add("only the first " + lim.layers() + " layers are kept");
+            out.problems.add(Messages.get("console.vfx.only-the-first-layers-are", "layers", lim.layers()));
         }
         for (int index = 0; index < Math.min(list.size(), lim.layers()); index++) {
             JsonElement rawLayer = list.get(index);
@@ -210,7 +212,7 @@ public final class VfxRecipe {
             }
         }
         if (out.layers.isEmpty()) {
-            out.problems.add("nothing in it can be drawn");
+            out.problems.add(Messages.get("console.vfx.nothing-in-it-can-be-drawn"));
         }
         out.sounds = sounds(r.get("sounds"), lim);
         if (defined(r, "loop")) {
@@ -219,7 +221,7 @@ public final class VfxRecipe {
             if (end - start >= 2) {
                 out.loop = new int[] {start, end};
             } else {
-                out.problems.add("a loop needs a start and an end at least two ticks apart; it was left out");
+                out.problems.add(Messages.get("console.vfx.loop-needs-a-start-and"));
             }
         }
         return out;
@@ -247,7 +249,7 @@ public final class VfxRecipe {
             Integer burst = defined(l, "burst") ? integer(l.get("burst"), 0, lim.motes(), 0) : null;
             Double rate = defined(l, "rate") ? num(l.get("rate"), 0, 8, 0) : null;
             if ((burst == null || burst == 0) && (rate == null || rate == 0)) {
-                problems.add("layer " + index + ": a motes layer needs burst or rate, or it starts nothing");
+                problems.add(Messages.get("console.vfx.layer-a-motes-layer-needs", "index", index));
                 return null;
             }
             layer.burst = burst != null && burst != 0 ? burst : null;
@@ -289,7 +291,10 @@ public final class VfxRecipe {
         }
         String sprite = string(l.get("sprite"));
         if (data.sprite(sprite).isEmpty()) {
-            problems.add("layer " + index + ": no sprite called \"" + (l.has("sprite") ? jsString(l.get("sprite")) : "undefined") + "\"");
+            problems.add(l.has("sprite")
+                    ? Messages.get("console.vfx.layer-no-sprite-called",
+                            "index", index, "sprite", jsString(l.get("sprite")))
+                    : Messages.get("console.vfx.layer-no-sprite-called-undefined", "index", index));
             return null;
         }
         layer.sprite = sprite;
@@ -332,7 +337,8 @@ public final class VfxRecipe {
         if (data.isPresetPalette(p) || palettes.containsKey(p)) {
             return p;
         }
-        problems.add("layer " + index + ": no palette called \"" + jsString(raw) + "\"; it is drawn in sun");
+        problems.add(Messages.get("console.vfx.layer-no-palette-called-it",
+                "index", index, "palette", jsString(raw)));
         return "sun";
     }
 

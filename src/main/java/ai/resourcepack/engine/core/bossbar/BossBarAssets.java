@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.bossbar;
 import ai.resourcepack.engine.api.BossBarInfo;
 import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.Images;
 import ai.resourcepack.engine.core.pack.PackContributor;
 
@@ -57,7 +58,8 @@ public final class BossBarAssets implements PackContributor {
             }
         } catch (IOException e) {
             into.error(textOnly.id().namespace() + "/bossbars", textOnly.id().path(),
-                    "Could not write the empty bar, so its bar is drawn. " + e.getMessage());
+                    Messages.get("console.boss-bars.could-not-write-the-empty",
+                            "error", e.getMessage()));
         }
     }
 }

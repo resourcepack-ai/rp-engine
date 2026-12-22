@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.api;
 
+import ai.resourcepack.engine.core.Messages;
 import org.bukkit.plugin.Plugin;
 
 import java.io.File;
@@ -163,8 +164,8 @@ public final class AddonContent {
                 // an absolute path, which replaces `into` entirely.
                 Path target = root.resolve(relative).normalize();
                 if (!target.startsWith(root) || target.equals(root)) {
-                    log.warning("Skipped " + entry.getName() + " in " + jar.getName()
-                            + ": it names a file outside " + into + ".");
+                    log.warning(Messages.get("console.content.addon-file-outside",
+                            "file", entry.getName(), "jar", jar.getName(), "folder", into));
                     continue;
                 }
                 if (same && Files.exists(target)) {
@@ -238,11 +239,9 @@ public final class AddonContent {
         writeManifest(manifest, after);
         Files.writeString(stamp, version + "\n", StandardCharsets.UTF_8);
         if (!kept.isEmpty()) {
-            log.warning("Kept " + kept.size() + (kept.size() == 1 ? " file" : " files") + " in " + into
-                    + " as " + (kept.size() == 1 ? "it is" : "they are") + " rather than updating to " + version
-                    + ", because " + (kept.size() == 1 ? "it has" : "they have")
-                    + " been changed since installed: " + String.join(", ", kept)
-                    + ". To take this version of one, delete it and restart the server.");
+            log.warning(Messages.get("console.content.addon-files-kept",
+                    "count", kept.size(), "folder", into, "version", version,
+                    "files", String.join(", ", kept)));
         }
         return written > 0 || removed > 0;
     }

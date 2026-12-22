@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.pack;
 
 import ai.resourcepack.engine.api.BuiltPack;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -155,9 +157,8 @@ public final class PackSquash {
         }
         Path executable = executable(settings.executable());
         if (executable == null) {
-            sayOnce("PackSquash is turned on (pack.packsquash) but there is no PackSquash at "
-                    + settings.executable() + ". Download it from https://packsquash.aylas.org/ and put it "
-                    + "there, then /rp reload. Packs are served unsquashed until then.");
+            sayOnce(Messages.get("console.packs.packsquash-is-turned-on-pack",
+                    "executable", settings.executable()));
             return packs;
         }
         byte[] options;
@@ -165,12 +166,13 @@ public final class PackSquash {
             if (!Files.isRegularFile(settings.options())) {
                 Files.createDirectories(settings.options().getParent());
                 Files.writeString(settings.options(), DEFAULT_OPTIONS, StandardCharsets.UTF_8);
-                logger.info("Wrote PackSquash's default options to " + settings.options() + ".");
+                logger.info(Messages.get("console.packs.wrote-packsquashs-default-options-to",
+                        "options", settings.options()));
             }
             options = Files.readAllBytes(settings.options());
         } catch (IOException e) {
-            sayOnce("Could not read PackSquash's options at " + settings.options() + ": " + e.getMessage()
-                    + ". Packs are served unsquashed.");
+            sayOnce(Messages.get("console.packs.could-not-read-packsquashs-options",
+                    "options", settings.options(), "error", e.getMessage()));
             return packs;
         }
         long deadline = System.currentTimeMillis() + Math.max(0, waitMillis);
@@ -199,21 +201,21 @@ public final class PackSquash {
         try {
             outcome = run.get(Math.max(0, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            logger.info("PackSquash is still working on '" + pack.bundle() + "', so it is served unsquashed for "
-                    + "now. The squashed pack is used from the next /rp reload or restart.");
+            logger.info(Messages.get("console.packs.packsquash-is-still-working-on", "bundle", pack.bundle()));
             return pack;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return pack;
         } catch (ExecutionException e) {
             running.remove(key);
-            logger.warning("PackSquash failed on '" + pack.bundle() + "': " + e.getCause()
-                    + ". It is served unsquashed.");
+            logger.warning(Messages.get("console.packs.packsquash-failed-on-it-is",
+                    "bundle", pack.bundle(), "cause", e.getCause()));
             return pack;
         }
         running.remove(key);
         if (outcome.zip() == null) {
-            sayOnce("PackSquash: '" + pack.bundle() + "' " + outcome.problem() + " It is served unsquashed.");
+            sayOnce(Messages.get("console.packs.packsquash-it-is-served-unsquashed",
+                    "bundle", pack.bundle(), "problem", outcome.problem()));
             return pack;
         }
         return squashed(pack, outcome.zip());
@@ -282,28 +284,28 @@ public final class PackSquash {
             } catch (InterruptedException e) {
                 process.destroyForcibly();
                 Thread.currentThread().interrupt();
-                return Outcome.failed("was not squashed: the server is stopping.");
+                return Outcome.failed(Messages.get("console.packs.was-not-squashed-the-server"));
             }
             if (exit != 0 || !Files.isRegularFile(output)) {
-                return Outcome.failed("could not be squashed (PackSquash exited with " + exit + "): "
-                        + lastProblem(lines));
+                return Outcome.failed(Messages.get("console.packs.could-not-be-squashed-packsquash",
+                        "exit", exit, "last-problem", lastProblem(lines)));
             }
             List<String> lost = lost(skipped);
             if (!lost.isEmpty()) {
-                return Outcome.failed("would have lost " + lost.size() + " file(s) PackSquash does not know, "
-                        + "starting with " + String.join(", ", lost.subList(0, Math.min(3, lost.size())))
-                        + ". Add a table for them with force_include = true to its options file.");
+                return Outcome.failed(Messages.get("console.packs.would-have-lost-file-s",
+                        "count", lost.size(),
+                        "files", String.join(", ", lost.subList(0, Math.min(3, lost.size())))));
             }
             long before = Files.size(pack.file());
             long after = Files.size(output);
             if (after >= before) {
-                return Outcome.failed("came out no smaller (" + before + " bytes before, " + after
-                        + " after), so the original is kept. Its options are probably lossless; see the "
-                        + "options file for what saves space.");
+                return Outcome.failed(Messages.get("console.packs.came-out-no-smaller-bytes",
+                        "before", before, "after", after));
             }
             Files.move(output, target, StandardCopyOption.REPLACE_EXISTING);
             removeOlder(folder, pack.bundle(), target);
-            logger.info("PackSquash: '" + pack.bundle() + "' " + kib(before) + " -> " + kib(after) + ".");
+            logger.info(Messages.get("console.packs.packsquash",
+                    "bundle", pack.bundle(), "before", kib(before), "after", kib(after)));
             return Outcome.ok(target);
         } finally {
             deleteTree(work);
@@ -382,7 +384,7 @@ public final class PackSquash {
                 return line;
             }
         }
-        return "no output";
+        return Messages.get("console.packs.no-output");
     }
 
     /** Unzips {@code zip} into {@code into}; returns the top-level folder names. */

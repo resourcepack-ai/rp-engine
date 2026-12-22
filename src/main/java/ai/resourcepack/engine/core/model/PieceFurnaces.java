@@ -6,6 +6,7 @@ import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.api.ModelInfo;
 import ai.resourcepack.engine.api.Sounds;
 import ai.resourcepack.engine.api.event.PieceCookEvent;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.sound.SoundAt;
 import ai.resourcepack.engine.core.vehicle.VehicleParticles;
 import org.bukkit.Bukkit;
@@ -260,7 +261,8 @@ public final class PieceFurnaces extends PieceMachines<ModelInfo.Furnace, PieceF
                     // A particle that takes colour or a block. A wrong pick
                     // should cost its smoke, never the furnace.
                     one.spec = one.spec.withEffects(effects.withoutParticles());
-                    plugin.getLogger().warning("Particle " + spec.type() + " cannot be used on a furnace.");
+                    plugin.getLogger().warning(Messages.get("console.models.particle-cannot-be-used-on",
+                            "type", spec.type()));
                 }
             }
         }

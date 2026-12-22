@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.liquid;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.LiquidInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.command.EngineCommand;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -62,7 +63,7 @@ public final class LiquidBuckets {
             // A bucket of something this server does not have. Said out loud
             // rather than silently doing nothing, because the pack is what is
             // wrong and the builder is the one who can fix it.
-            say(player, "There is no liquid called " + id.get() + " on this server.");
+            say(player, Messages.get("players.liquids.unknown-liquid", "id", id.get()));
             return true;
         }
 
@@ -103,10 +104,8 @@ public final class LiquidBuckets {
 
         if (liquid.get().color().isPresent() && biomes.biomeOf(id.get()).isEmpty()) {
             say(player, biomes.supported()
-                    ? "That liquid has a colour the server has not loaded yet. "
-                            + "It needs a restart; the pool works either way."
-                    : "That liquid's colour needs Minecraft 1.21.6 or newer; "
-                            + "the pool works, in vanilla water's colour.");
+                    ? Messages.get("players.liquids.colour-needs-a-restart")
+                    : Messages.get("players.liquids.colour-minecraft-too-old"));
         }
         if (player.getGameMode() != GameMode.CREATIVE) {
             stack.setAmount(stack.getAmount() - 1);

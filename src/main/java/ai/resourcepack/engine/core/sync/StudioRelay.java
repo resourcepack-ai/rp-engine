@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.sync;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import java.util.function.IntConsumer;
 import java.util.ArrayList;
@@ -140,7 +141,7 @@ public final class StudioRelay {
                 try {
                     push(code, payload);
                 } catch (RuntimeException e) {
-                    log.log(java.util.logging.Level.WARNING, "A Studio push failed", e);
+                    log.log(java.util.logging.Level.WARNING, Messages.get("console.sync.studio-push-failed"), e);
                     sync.failed(code, "exception");
                 }
             });
@@ -217,7 +218,7 @@ public final class StudioRelay {
             // snapshot is what the recipients of THIS push are shown.
             contentText.ifPresent(json -> {
                 MergeResult result = content.updateFromJson(json, log, trusted);
-                merged("Pushed content", result, () -> content.save(log));
+                merged(Messages.get("console.sync.pushed-content"), result, () -> content.save(log));
                 if (result.ok()) {
                     arrived[0] = content.snapshot();
                     dropped[0] += content.droppedCommands();
@@ -245,17 +246,17 @@ public final class StudioRelay {
             }
             if (pack != null) register.accept(pack);
             if (dropped[0] > 0) {
-                log.warning("Left " + dropped[0] + " console command(s) out of a Studio push by "
-                        + (owner == null ? "a player who is not online" : owner.getName())
-                        + (sync.announcesPresence() ? ": this server never runs a synced pack's commands."
-                                : ", who does not have " + CONSOLE_PERMISSION + "."));
+                log.warning(Messages.get("console.sync.left-console-command-s-out",
+                        "dropped", dropped[0],
+                        "owner", (owner == null ? Messages.get("console.sync.player-who-is-not-online") : owner.getName()),
+                        "reason", (sync.announcesPresence() ? Messages.get("console.sync.this-server-never-runs-a") : Messages.get("console.sync.who-does-not-have",
+                                "permission", CONSOLE_PERMISSION))));
                 if (owner != null) {
                     Player tell = owner;
                     Tasks.on(plugin, tell, () -> EngineCommand.say(tell, sync.announcesPresence()
-                            ? "Console commands in your pack (dialog console buttons, mob command skills) were left "
-                                    + "out: a pack synced to this server never runs commands as the server."
-                            : "Console commands in your pack (dialog console buttons, mob command skills) were left "
-                                    + "out: you need " + CONSOLE_PERMISSION + " on this server."));
+                            ? Messages.get("commands.sync.console-commands-in-your-pack")
+                            : Messages.get("commands.sync.console-commands-in-your-pack-dialog",
+                                    "permission", CONSOLE_PERMISSION)));
                 }
             }
             eachRecipient(code, player -> {
@@ -278,17 +279,17 @@ public final class StudioRelay {
     private boolean deliverTo(Player player, BuiltPack pack, Optional<String> bedrockUrl) {
         if (bedrock.isBedrock(player.getUniqueId())) {
             if (bedrockUrl.isEmpty()) {
-                EngineCommand.say(player, "Studio pushed a pack, but nothing in it has a Bedrock version yet.");
+                EngineCommand.say(player, Messages.get("commands.sync.studio-pushed-a-pack-but"));
                 return false;
             }
             // A Bedrock client only loads packs while joining, so this
             // reconnects them; see GeyserBridge.applyPack.
-            EngineCommand.say(player, "Studio pushed a pack. Reconnecting you to load it.");
+            EngineCommand.say(player, Messages.get("commands.sync.studio-pushed-a-pack-reconnecting"));
             return bedrock.applyPack(player, bedrockUrl.get());
         }
         if (pack == null) return false;
         deliver.accept(player, pack);
-        EngineCommand.say(player, "Studio pushed a pack.");
+        EngineCommand.say(player, Messages.get("commands.sync.studio-pushed-a-pack"));
         return true;
     }
 
@@ -308,7 +309,8 @@ public final class StudioRelay {
             // actually sends get through; see GiveCommands.
             Optional<String> refused = GiveCommands.refusal(command, player.getName());
             if (refused.isPresent()) {
-                log.warning("Refused a Studio give for " + player.getName() + " (" + refused.get() + "): " + command);
+                log.warning(Messages.get("console.sync.refused-a-studio-give-for",
+                        "player", player.getName(), "refused", refused.get(), "command", command));
                 sync.giveFailed(code, "not-allowed");
                 return;
             }
@@ -321,7 +323,7 @@ public final class StudioRelay {
                         "execute at " + player.getName() + " run " + resolved);
                 sync.given(code);
             } catch (RuntimeException e) {
-                log.warning("Studio give failed: " + e.getMessage());
+                log.warning(Messages.get("console.sync.studio-give-failed", "error", e.getMessage()));
                 sync.giveFailed(code, "exception");
             }
         });
@@ -415,7 +417,7 @@ public final class StudioRelay {
         try {
             return pending.join();
         } catch (CompletionException | CancellationException e) {
-            log.warning("A pushed manifest could not be fetched: " + e.getMessage());
+            log.warning(Messages.get("console.sync.pushed-manifest-could-not-be", "error", e.getMessage()));
             return Optional.empty();
         }
     }
@@ -525,9 +527,10 @@ public final class StudioRelay {
     private void merged(String what, MergeResult result, Runnable save) {
         if (result.ok()) {
             save.run();
-            log.info(what + ": " + result.count() + " from " + result.packId() + ".");
+            log.info(Messages.get("console.sync.from",
+                    "what", what, "count", result.count(), "pack-id", result.packId()));
         } else {
-            log.warning(what + " manifest: " + result.error());
+            log.warning(Messages.get("console.sync.manifest", "what", what, "error", result.error()));
         }
     }
 

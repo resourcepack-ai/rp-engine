@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.content;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,7 +72,7 @@ final class CraftEngineTemplates {
 
     private Object process(Object value, Map<String, Supplier<Object>> arguments, int depth) {
         if (depth > 64) {
-            throw new Failure("templates nest more than 64 deep, which is a template that uses itself");
+            throw new Failure(Messages.get("console.imports.craftengine.templates-nest-more-than-64"));
         }
         if (value instanceof Map<?, ?> map) {
             Map<String, Object> body = CraftEngineYaml.cast(map);
@@ -122,7 +124,7 @@ final class CraftEngineTemplates {
             String id = resolved.toString();
             String key = id.indexOf(':') >= 0 ? id : "minecraft:" + id;
             if (!templates.containsKey(key)) {
-                throw new Failure("uses the template " + key + ", which no loaded CraftEngine pack defines");
+                throw new Failure(Messages.get("console.imports.craftengine.uses-the-template-which-no", "key", key));
             }
             Object expanded = process(templates.get(key), arguments, depth + 1);
             if (expanded != null) results.add(expanded);
@@ -274,8 +276,8 @@ final class CraftEngineTemplates {
                 try {
                     result = new Arithmetic(String.valueOf(expression)).evaluate();
                 } catch (RuntimeException e) {
-                    throw new Failure("has an expression argument (" + expression
-                            + ") that is not plain arithmetic, which is all RP Engine evaluates");
+                    throw new Failure(Messages.get("console.imports.craftengine.has-an-expression-argument-that",
+                            "expression", expression));
                 }
                 switch (valueType) {
                     case "int":
@@ -293,7 +295,8 @@ final class CraftEngineTemplates {
                 }
             }
             default:
-                throw new Failure("uses the template argument type " + declared + ", which RP Engine does not know");
+                throw new Failure(Messages.get("console.imports.craftengine.uses-the-template-argument-type",
+                        "value", declared));
         }
     }
 
@@ -406,7 +409,8 @@ final class CraftEngineTemplates {
         } else if (fallback != null) {
             value = literal(unescape(fallback), arguments);
         } else {
-            throw new Failure("needs the template argument ${" + name + "}, and nothing gives it one");
+            throw new Failure(Messages.get("console.imports.craftengine.needs-the-template-argument-and",
+                    "name", name));
         }
         if (caseChange == 2 && value != null) return value.toString().toUpperCase(Locale.ROOT);
         if (caseChange == 1 && value != null) {

@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.pack;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.DirectoryStream;
@@ -153,33 +155,33 @@ public final class PlainPack {
         String name = zip.getFileName().toString();
         String namespace = namespaceFor(name);
         if (!ContentId.isValidNamespace(namespace)) {
-            diagnostics.add(Diagnostic.error(name, "Could not make a pack name out of this file's name. "
-                    + "Rename it to lowercase a-z, digits, and _ . - only."));
+            diagnostics.add(Diagnostic.error(name, Messages.get("console.packs.could-not-make-a-pack")));
             return false;
         }
         Path target = contentRoot.resolve(namespace);
         if (Files.exists(target)) {
-            diagnostics.add(Diagnostic.warning(name, namespace + "/ already exists, so this zip was not unpacked. "
-                    + "Delete that folder to replace it with the zip."));
+            diagnostics.add(Diagnostic.warning(name,
+                    Messages.get("console.packs.already-exists-so-this-zip", "namespace", namespace)));
             return false;
         }
         try {
             if (!extract(zip, target)) {
-                diagnostics.add(Diagnostic.warning(name, "Not a resource pack (no " + META
-                        + " and assets/ inside), so it was left alone."));
+                diagnostics.add(Diagnostic.warning(name,
+                        Messages.get("console.packs.not-a-resource-pack-no-and", "meta", META)));
                 return false;
             }
         } catch (IOException | RuntimeException e) {
             delete(target);
-            diagnostics.add(Diagnostic.error(name, "Could not be unpacked. " + describe(e)));
+            diagnostics.add(Diagnostic.error(name,
+                    Messages.get("console.packs.could-not-be-unpacked", "details", describe(e))));
             return false;
         }
         try {
             Files.createDirectories(unpackedRoot);
             Files.move(zip, unpackedRoot.resolve(name), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            diagnostics.add(Diagnostic.warning(name, "Unpacked into " + namespace + "/, but the zip could not be "
-                    + "moved to " + unpackedRoot.getFileName() + "/, so delete it yourself. " + describe(e)));
+            diagnostics.add(Diagnostic.warning(name, Messages.get("console.packs.unpacked-into-but-the-zip",
+                    "namespace", namespace, "file", unpackedRoot.getFileName(), "details", describe(e))));
         }
         return true;
     }

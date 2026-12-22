@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.edit;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -70,7 +72,7 @@ final class EditApply {
         removals(target, pull, applied);
 
         if (applied.touched() == 0) {
-            throw new EditException("The editor sent nothing this session may write.");
+            throw new EditException(Messages.get("commands.editor.editor-sent-nothing-this-session"));
         }
         return applied;
     }
@@ -87,7 +89,7 @@ final class EditApply {
             if ("vehicle".equals(target.request.kind)) {
                 return;
             }
-            throw new EditException("The editor sent no model back.");
+            throw new EditException(Messages.get("commands.editor.editor-sent-no-model-back"));
         }
         JsonObject model = json(raw, path);
 
@@ -118,9 +120,7 @@ final class EditApply {
         Optional<byte[]> project = BbWriter.write(target.project, model,
                 BbWriter.texturesInSlotOrder(model, byRef), target.namespace, name);
         if (project.isEmpty()) {
-            throw new EditException("This model could not be written back into "
-                    + name + ".bbmodel, so nothing was changed. Export it from Blockbench as "
-                    + "assets/models/" + name + ".json and try again.");
+            throw new EditException(Messages.get("commands.editor.this-model-could-not-be", "name", name));
         }
         write(target, path, project.get(), applied);
     }
@@ -133,8 +133,8 @@ final class EditApply {
         try {
             text = Files.readString(target.vehicleFile, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new EditException("Could not read " + target.vehicleFile.getFileName()
-                    + ": " + e.getMessage());
+            throw new EditException(Messages.get("commands.editor.could-not-read",
+                    "file", target.vehicleFile.getFileName(), "error", e.getMessage()));
         }
         String block = VehicleYaml.write(target.vehicleKey, target.vehicleModel, vehicle);
         String updated = YamlBlocks.replace(text, target.vehicleKey, block);
@@ -142,8 +142,8 @@ final class EditApply {
             // The entry has been renamed or moved since the session opened.
             // Refused rather than appended: adding it back would leave two
             // vehicles where the author meant one.
-            throw new EditException(target.vehicleKey + " is no longer in "
-                    + target.vehicleFile.getFileName() + ", so it was left alone.");
+            throw new EditException(Messages.get("commands.editor.no-longer-in-so-it",
+                    "vehicle-key", target.vehicleKey, "file", target.vehicleFile.getFileName()));
         }
         writeAbsolute(target.vehicleFile, updated.getBytes(StandardCharsets.UTF_8));
         applied.written.add(target.packDir.relativize(target.vehicleFile).toString().replace('\\', '/'));
@@ -163,7 +163,7 @@ final class EditApply {
                 continue;
             }
             if (!isTexture(path)) {
-                throw new EditException("The editor sent a file this session may not write: " + path);
+                throw new EditException(Messages.get("commands.editor.editor-sent-a-file-this", "path", path));
             }
             write(target, path, entry.getValue(), applied);
         }
@@ -217,7 +217,7 @@ final class EditApply {
             throws EditException {
         Path file = EditPaths.resolve(target.packDir, path);
         if (file == null) {
-            throw new EditException("The editor sent a path this plugin will not write: " + path);
+            throw new EditException(Messages.get("commands.editor.editor-sent-a-path-this", "path", path));
         }
         writeAbsolute(file, bytes);
         applied.written.add(path);
@@ -249,7 +249,8 @@ final class EditApply {
                 Files.move(scratch, file, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
-            throw new EditException("Could not write " + file.getFileName() + ": " + e.getMessage());
+            throw new EditException(Messages.get("commands.editor.could-not-write",
+                    "file", file.getFileName(), "error", e.getMessage()));
         } finally {
             try {
                 Files.deleteIfExists(scratch);
@@ -266,14 +267,14 @@ final class EditApply {
                 continue;
             }
             if (!EditPaths.safe(file.path)) {
-                throw new EditException("The editor sent a path this plugin will not write: " + file.path);
+                throw new EditException(Messages.get("commands.editor.editor-sent-a-path-this", "path", file.path));
             }
             try {
                 files.put(file.path, "base64".equals(file.encoding)
                         ? Base64.getDecoder().decode(file.content)
                         : file.content.getBytes(StandardCharsets.UTF_8));
             } catch (IllegalArgumentException e) {
-                throw new EditException("The editor sent " + file.path + " in a form this plugin cannot read.");
+                throw new EditException(Messages.get("commands.editor.editor-sent-in-a-form", "path", file.path));
             }
         }
         return files;
@@ -309,11 +310,11 @@ final class EditApply {
         try {
             JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
             if (!parsed.isJsonObject()) {
-                throw new EditException("The editor's " + path + " is not a model.");
+                throw new EditException(Messages.get("commands.editor.editors-is-not-a-model", "path", path));
             }
             return parsed.getAsJsonObject();
         } catch (JsonSyntaxException e) {
-            throw new EditException("The editor's " + path + " is not valid JSON.");
+            throw new EditException(Messages.get("commands.editor.editors-is-not-valid-json", "path", path));
         }
     }
 

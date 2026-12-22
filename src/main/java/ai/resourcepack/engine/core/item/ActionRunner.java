@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.item;
 
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemAction;
@@ -8,7 +10,6 @@ import ai.resourcepack.engine.api.Sounds;
 
 import ai.resourcepack.engine.core.version.Vanilla;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
@@ -134,8 +135,8 @@ public final class ActionRunner {
                     // console runs with every permission there is, so a name or
                     // a placeholder that can add words to its command is a
                     // player writing that command.
-                    Bukkit.getLogger().warning("[RPEngine] Skipped a console action for " + player.getName()
-                            + ": a value put into \"" + step.argument() + "\" had a space or a control character in it.");
+                    Bukkit.getLogger().warning(Messages.get("console.items.skipped-a-console-action-for",
+                            "player", player.getName(), "argument", step.argument()));
                     break;
                 }
                 Regions.console(org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(ActionRunner.class), command);
@@ -185,9 +186,9 @@ public final class ActionRunner {
             return;
         }
         if (!open.canShow(player, id.get())) {
-            player.sendMessage(ChatColor.GRAY + (open.supported()
-                    ? "That dialog is not one you can open here."
-                    : "Dialogs need Minecraft 1.21.6 or newer."));
+            Chat.send(player, open.supported()
+                    ? Messages.get("players.items.dialog-not-allowed")
+                    : Messages.get("players.items.dialogs-minecraft-too-old"));
             return;
         }
         Map<String, String> values = new java.util.LinkedHashMap<>();
@@ -198,8 +199,8 @@ public final class ActionRunner {
             }
         }
         switch (open.showFrom(player, id.get(), values, stack)) {
-            case STACKED -> player.sendMessage(ChatColor.GRAY + "Hold just one to open it.");
-            case NOT_HELD -> player.sendMessage(ChatColor.GRAY + "Hold it in your hand to open it.");
+            case STACKED -> Chat.send(player, Messages.get("players.items.hold-just-one"));
+            case NOT_HELD -> Chat.send(player, Messages.get("players.items.hold-it-in-hand"));
             default -> {
             }
         }

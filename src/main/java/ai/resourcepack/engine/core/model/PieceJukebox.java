@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.model;
 
 import ai.resourcepack.dialogruntime.ItemBytes;
 import ai.resourcepack.engine.api.ModelInfo;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -92,7 +94,8 @@ final class PieceJukebox {
         } catch (IOException | RuntimeException e) {
             // Not taken from the hand if it was not stored: a disc that is in
             // neither place is a disc deleted.
-            logger.warning("Could not put a disc in " + hitbox.getUniqueId() + ": " + e.getMessage());
+            logger.warning(Messages.get("console.models.could-not-put-a-disc",
+                    "piece", hitbox.getUniqueId(), "error", e.getMessage()));
             return true;
         }
         if (player.getGameMode() != GameMode.CREATIVE) {
@@ -132,8 +135,8 @@ final class PieceJukebox {
         } catch (IOException e) {
             // Left where it is: refusing to eject is recoverable, a disc
             // dropped as nothing is not.
-            logger.severe("The disc in " + hitbox.getUniqueId() + " could not be read and was left in it: "
-                    + e.getMessage());
+            logger.severe(Messages.get("console.models.disc-in-could-not-be",
+                    "piece", hitbox.getUniqueId(), "error", e.getMessage()));
             return;
         }
         hitbox.getPersistentDataContainer().remove(discKey);

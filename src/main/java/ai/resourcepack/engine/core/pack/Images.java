@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.pack;
 
+import ai.resourcepack.engine.core.Messages;
+
 import javax.imageio.ImageIO;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
@@ -39,7 +41,8 @@ public final class Images {
     /** [image] as [format] onto [out]. */
     public static void write(RenderedImage image, String format, OutputStream out) throws IOException {
         try (ImageOutputStream ios = new MemoryCacheImageOutputStream(out)) {
-            if (!ImageIO.write(image, format, ios)) throw new IOException("This Java has no " + format + " writer");
+            if (!ImageIO.write(image, format, ios)) throw new IOException(Messages.get("console.packs.this-java-has-no-writer",
+                    "format", format));
         }
     }
 

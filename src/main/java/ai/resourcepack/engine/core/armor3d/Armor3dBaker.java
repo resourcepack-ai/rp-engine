@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.armor3d;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.Images;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -393,14 +394,14 @@ public final class Armor3dBaker {
                 image = null;
             }
             if (image == null) {
-                throw new IllegalArgumentException("one of its images could not be read");
+                throw new IllegalArgumentException(Messages.get("console.armor.one-of-its-images-could"));
             }
             images.add(image);
             width = Math.max(width, image.getWidth());
             height += image.getHeight();
         }
         if (height == 0) {
-            throw new IllegalArgumentException("it has no images");
+            throw new IllegalArgumentException(Messages.get("console.armor.it-has-no-images"));
         }
         byte[] rgba = new byte[width * height * 4];
         int[] top = new int[images.size()];
@@ -477,7 +478,7 @@ public final class Armor3dBaker {
             quads.add(new Armor3dShaderEncoder.Quad(quad.bone(), quad.corners(), uvs));
         }
         if (parts.isEmpty() && quads.isEmpty()) {
-            throw new IllegalArgumentException("it has nothing below the neck, which is all the shaders draw");
+            throw new IllegalArgumentException(Messages.get("console.armor.it-has-nothing-below-the"));
         }
         return Armor3dShaderEncoder.encode(namespace, "armor3d/" + key, parts, quads, width, height, rgba);
     }

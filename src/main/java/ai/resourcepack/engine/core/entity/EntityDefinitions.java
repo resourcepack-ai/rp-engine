@@ -10,6 +10,8 @@ import ai.resourcepack.engine.api.EntityInfo;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.MobState;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -70,14 +72,13 @@ public final class EntityDefinitions {
         Optional<String> declared = body.string("type");
         if (declared.isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "No type. A custom entity is a real mob wearing a model, so it needs a mob "
-                            + "to be - try type: ZOMBIE."));
+                    Messages.get("console.mobs.no-type-a-custom-entity")));
             return Optional.empty();
         }
         String type = declared.get().trim().toUpperCase(Locale.ROOT);
         if (!isSpawnableMob(type)) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    declared.get() + " is not a mob this can spawn."));
+                    Messages.get("console.mobs.not-a-mob-this-can", "value", declared.get())));
             return Optional.empty();
         }
 
@@ -86,14 +87,13 @@ public final class EntityDefinitions {
         String model = body.string("model").orElse(null);
         if (model != null && ContentId.parse(model).isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, where,
-                    "model: " + model + " is not a namespace:id."));
+                    Messages.get("console.mobs.model-is-not-a-namespace", "model", model)));
             return Optional.empty();
         }
         if (model != null && items != null && !items.contains(ContentId.parse(model).get())) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "model: " + model + " is no item and no model, so it spawns as a plain "
-                            + type.toLowerCase(Locale.ROOT) + ". Save the Blockbench file as "
-                            + "assets/models/<name>.bbmodel in that pack and name it as <pack>:<name>."));
+                    Messages.get("console.mobs.model-is-no-item-and",
+                            "model", model, "type", type.toLowerCase(Locale.ROOT))));
         }
 
         double health = 0;
@@ -103,11 +103,13 @@ public final class EntityDefinitions {
                 health = Double.parseDouble(declaredHealth.get().trim());
             } catch (NumberFormatException e) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "health: " + declaredHealth.get() + " is not a number. Using the mob's own."));
+                        Messages.get("console.mobs.health-is-not-a-number",
+                                "value", declaredHealth.get())));
             }
             if (health < 0 || health > 1024) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "health: " + declaredHealth.get() + " is outside 0 to 1024. Using the mob's own."));
+                        Messages.get("console.mobs.health-is-outside-0-to",
+                                "value", declaredHealth.get())));
                 health = 0;
             }
         }
@@ -122,7 +124,8 @@ public final class EntityDefinitions {
             }
             if (!Float.isFinite(scale) || scale < 0.1f || scale > 16f) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "scale: " + declaredScale.get() + " is outside 0.1 to 16. Using 1."));
+                        Messages.get("console.mobs.scale-is-outside-0-1",
+                                "value", declaredScale.get())));
                 scale = 1f;
             }
         }
@@ -156,7 +159,7 @@ public final class EntityDefinitions {
                 .spawning(spawning(body, origin, where, diagnostics));
         if (model == null && !body.node("animations").map(DefinitionNode::isEmpty).orElse(true)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "animations: are set but there is no model: to play them on."));
+                    Messages.get("console.mobs.animations-are-set-but-there")));
         }
         return Optional.of(built.build());
     }
@@ -173,7 +176,7 @@ public final class EntityDefinitions {
         if (declared.isEmpty()) {
             if (body.has("animations")) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "animations: is not a map of state to animation name. Try animations: {idle: idle, walk: walk}."));
+                        Messages.get("console.mobs.animations-is-not-a-map")));
             }
             return Map.of();
         }
@@ -182,7 +185,8 @@ public final class EntityDefinitions {
             Optional<MobState> state = MobState.parse(key);
             if (state.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "animations: " + key + " is not a state. The states are " + stateNames() + "."));
+                        Messages.get("console.mobs.animations-is-not-a-state",
+                                "key", key, "states", stateNames())));
                 continue;
             }
             declared.get().string(key).filter(name -> !name.isBlank())
@@ -198,7 +202,7 @@ public final class EntityDefinitions {
         if (declared.isEmpty()) {
             if (body.has("sounds")) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "sounds: is not a map. Try sounds: {ambient: mypack:grunt, hurt: mypack:ouch}."));
+                        Messages.get("console.mobs.sounds-is-not-a-map")));
             }
             return Map.of();
         }
@@ -207,7 +211,8 @@ public final class EntityDefinitions {
             String slot = key.trim().toLowerCase(Locale.ROOT);
             if (!EntityInfo.SOUND_KEYS.contains(slot)) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "sounds: " + key + " is not one of " + String.join(", ", EntityInfo.SOUND_KEYS) + "."));
+                        Messages.get("console.mobs.sounds-is-not-one-of",
+                                "key", key, "sound-keys", String.join(", ", EntityInfo.SOUND_KEYS))));
                 continue;
             }
             declared.get().string(key).filter(sound -> !sound.isBlank())
@@ -232,7 +237,7 @@ public final class EntityDefinitions {
         }
         if (!(raw instanceof List)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "drops: is not a list. Try drops: [minecraft:leather 1to3 0.5]."));
+                    Messages.get("console.mobs.drops-is-not-a-list")));
             return List.of();
         }
         List<EntityDrop> out = new ArrayList<>();
@@ -272,19 +277,19 @@ public final class EntityDefinitions {
         Optional<DefinitionNode> declared = body.node("boss-bar");
         if (declared.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "boss-bar: is not true, false or a map. Try boss-bar: {color: RED, range: 32}."));
+                    Messages.get("console.mobs.boss-bar-is-not-true")));
             return null;
         }
         DefinitionNode bar = declared.get();
         String color = bar.string("color").orElse(null);
         if (color != null && !EntityInfo.BossBar.COLORS.contains(color.trim().toUpperCase(Locale.ROOT))) {
-            diagnostics.add(Diagnostic.warning(origin, where, "boss-bar.color: " + color
-                    + " is not one of " + String.join(", ", EntityInfo.BossBar.COLORS) + ". Using PURPLE."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.boss-bar-color-is-not",
+                    "color", color, "colors", String.join(", ", EntityInfo.BossBar.COLORS))));
         }
         String style = bar.string("style").orElse(null);
         if (style != null && !EntityInfo.BossBar.STYLES.contains(style.trim().toUpperCase(Locale.ROOT))) {
-            diagnostics.add(Diagnostic.warning(origin, where, "boss-bar.style: " + style
-                    + " is not one of " + String.join(", ", EntityInfo.BossBar.STYLES) + ". Using SOLID."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.boss-bar-style-is-not",
+                    "style", style, "styles", String.join(", ", EntityInfo.BossBar.STYLES))));
         }
         return EntityInfo.BossBar.of(color, style,
                 number(bar, "range", 32, 1, 256, origin, where + ".boss-bar", diagnostics));
@@ -309,8 +314,8 @@ public final class EntityDefinitions {
                 : body.string("ranged").orElse("arrow");
         String bare = projectile.trim().toLowerCase(Locale.ROOT).replace("minecraft:", "");
         if (!EntityInfo.Ranged.PROJECTILES.contains(bare)) {
-            diagnostics.add(Diagnostic.warning(origin, where, "ranged.projectile: " + projectile
-                    + " is not one of " + String.join(", ", EntityInfo.Ranged.PROJECTILES) + ". Using arrow."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.mobs.ranged-projectile-is-not-one",
+                    "projectile", projectile, "projectiles", String.join(", ", EntityInfo.Ranged.PROJECTILES))));
         }
         return EntityInfo.Ranged.of(bare,
                 number(shot, "damage", 0, 0, 2048, origin, where + ".ranged", diagnostics),
@@ -334,7 +339,7 @@ public final class EntityDefinitions {
         Optional<DefinitionNode> declared = body.node("spawning");
         if (declared.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "spawning: is not a map. Try spawning: {biomes: [desert], chance: 0.1, time: night}."));
+                    Messages.get("console.mobs.spawning-is-not-a-map")));
             return null;
         }
         DefinitionNode rules = declared.get();
@@ -342,20 +347,20 @@ public final class EntityDefinitions {
         for (String replaced : rules.strings("replaces")) {
             String name = replaced.trim().toUpperCase(Locale.ROOT).replace("MINECRAFT:", "");
             if (!isSpawnableMob(name)) {
-                diagnostics.add(Diagnostic.warning(origin, where, "spawning.replaces: " + replaced
-                        + " is not a mob, so no natural spawn of it is ever replaced."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.spawning-replaces-is-not-a", "replaced", replaced)));
             }
         }
         for (String biome : rules.strings("biomes")) {
             if (biome.startsWith("#")) {
-                diagnostics.add(Diagnostic.warning(origin, where, "spawning.biomes: " + biome
-                        + " is a biome tag, which this does not read. Name the biomes, or use * as in *forest*."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.mobs.spawning-biomes-is-a-biome", "biome", biome)));
             }
         }
         String time = rules.string("time").orElse("any");
         if (!EntityInfo.Spawning.TIMES.contains(time.trim().toLowerCase(Locale.ROOT))) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "spawning.time: " + time + " is not day, night or any. Using any."));
+                    Messages.get("console.mobs.spawning-time-is-not-day", "time", time)));
         }
         int minLight = (int) Math.round(number(rules, "min-light", 0, 0, 15, origin, at, diagnostics));
         int maxLight = (int) Math.round(number(rules, "max-light", 15, 0, 15, origin, at, diagnostics));
@@ -376,13 +381,15 @@ public final class EntityDefinitions {
         Optional<Double> value = body.decimal(key);
         if (value.isEmpty() || !Double.isFinite(value.get())) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + body.raw(key) + " is not a number. Using " + plain(otherwise) + "."));
+                    Messages.get("console.mobs.not-a-number-using",
+                            "key", key, "value", body.raw(key), "plain", plain(otherwise))));
             return otherwise;
         }
         if (value.get() < low || value.get() > high) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + plain(value.get()) + " is outside " + plain(low) + " to " + plain(high)
-                            + ". Using " + plain(Math.max(low, Math.min(high, value.get()))) + "."));
+                    Messages.get("console.mobs.outside-to-using",
+                            "key", key, "value", plain(value.get()), "low", plain(low), "high", plain(high),
+                            "used", plain(Math.max(low, Math.min(high, value.get()))))));
             return Math.max(low, Math.min(high, value.get()));
         }
         return value.get();

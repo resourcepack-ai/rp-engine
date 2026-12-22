@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.skill;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -37,7 +39,8 @@ final class Targeters {
     static List<Object> resolve(SkillRuntime runtime, SkillContext context, SkillLine.Ref ref) {
         SkillRegistry.Targeter targeter = runtime.registry.findTargeter(ref.name);
         if (targeter == null) {
-            runtime.warnOnce("targeter:" + ref.name, "No targeter @" + ref.name + "; that line aims at nothing.");
+            runtime.warnOnce("targeter:" + ref.name,
+                    Messages.get("console.skills.no-targeter-that-line-aims", "name", ref.name));
             return List.of();
         }
         SkillCastImpl cast = new SkillCastImpl(runtime, context, ref.args, null);
@@ -45,7 +48,7 @@ final class Targeters {
         try {
             found = new ArrayList<>(targeter.find(cast));
         } catch (RuntimeException e) {
-            runtime.warnOnce("tthrew:" + ref.name, "Targeter @" + ref + " failed: " + e);
+            runtime.warnOnce("tthrew:" + ref.name, Messages.get("console.skills.targeter-failed", "ref", ref, "error", e));
             return List.of();
         }
         return options(runtime, context, cast, found);

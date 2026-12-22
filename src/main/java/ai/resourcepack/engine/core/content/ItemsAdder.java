@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -335,7 +337,8 @@ final class ItemsAdder {
                         break;
                     default:
                         diagnostics.add(Diagnostic.warning(origin, name,
-                                group + " recipes have no equivalent here and were skipped."));
+                                Messages.get("console.imports.itemsadder.recipes-have-no-equivalent-here",
+                                        "group", group)));
                 }
             }
         }
@@ -381,15 +384,15 @@ final class ItemsAdder {
         result(recipe, namespace, out);
         List<String> skipped = new ArrayList<>();
         if (recipe.node("ingredient").flatMap(ingredient -> ingredient.integer("consume")).orElse(1) > 1) {
-            skipped.add("ingredient.consume (a brewing stand uses one)");
+            skipped.add(Messages.get("console.imports.itemsadder.ingredient-consume-a-brewing-stand"));
         }
         for (String key : List.of("brew_time", "fuel_cost", "on_complete")) {
             if (recipe.has(key)) skipped.add(key);
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, name,
-                    String.join(", ", skipped) + " have no RP Engine equivalent and were skipped: it brews as "
-                            + "vanilla brewing does. The recipe still works."));
+                    Messages.get("console.imports.itemsadder.have-no-rp-engine-equivalent",
+                            "skipped", String.join(", ", skipped))));
         }
         return out;
     }
@@ -579,9 +582,8 @@ final class ItemsAdder {
                 break;
             default:
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "placed_model.type " + type + " draws the block with an entity (a spawner's, or fire's), "
-                                + "which RP Engine blocks do not; it came across as a full block. A placed model "
-                                + "draws any shape."));
+                        Messages.get("console.imports.itemsadder.placed-model-type-draws-the",
+                                "type", type)));
         }
         directional(specific, out);
         variants(specific, art, out);
@@ -608,15 +610,16 @@ final class ItemsAdder {
         }
         if (!specific.strings("break_tools_blacklist").isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "break_tools_blacklist has no RP Engine equivalent: a block asks for the kind of tool that "
-                            + "gets the drop, and nothing else."));
+                    Messages.get("console.imports.itemsadder.break-tools-blacklist-has-no")));
         }
         specific.node("sound").flatMap(sound -> sound.node("place")).flatMap(place -> place.string("name"))
                 .ifPresent(sound -> out.put("sound", sound));
         if (Boolean.FALSE.equals(specific.bool("drop_when_mined").orElse(Boolean.TRUE))) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "drop_when_mined: false has no RP Engine equivalent; mined with the right tool, it drops "
-                            + (drops.containsKey(id) ? drops.get(id) : "itself") + "."));
+                    drops.containsKey(id)
+                            ? Messages.get("console.imports.itemsadder.drop-when-mined-false-has",
+                                    "item", drops.get(id))
+                            : Messages.get("console.imports.itemsadder.drop-when-mined-false-has-no")));
         }
         drop(id, drops, out);
 
@@ -625,8 +628,8 @@ final class ItemsAdder {
         for (String plugin : List.of("enchants", "attribute_modifiers", "durability", "permission")) {
             if (item.raw(plugin) != null) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        plugin + " is on a block's item, and the item an RP Engine block is placed from carries "
-                                + "only its name and lore, so it was skipped."));
+                        Messages.get("console.imports.itemsadder.on-a-blocks-item-and",
+                                "plugin", plugin)));
             }
         }
         return out;
@@ -793,7 +796,8 @@ final class ItemsAdder {
         for (String group : loots.keys()) {
             if (!group.equals("blocks")) {
                 diagnostics.add(Diagnostic.warning(origin, "loots." + group,
-                        "ItemsAdder " + group + " loot has no RP Engine equivalent and was skipped."));
+                        Messages.get("console.imports.itemsadder.itemsadder-loot-has-no-rp",
+                                "group", group)));
             }
         }
         DefinitionNode blocks = loots.node("blocks").orElse(DefinitionNode.empty());
@@ -805,7 +809,8 @@ final class ItemsAdder {
             String block = colon < 0 ? type : type.substring(colon + 1);
             if (block.isEmpty() || (colon >= 0 && !type.substring(0, colon).equals(namespace))) {
                 diagnostics.add(Diagnostic.warning(origin, "loots.blocks." + name,
-                        "is for " + type + ", which is not a block of this pack, so it was skipped."));
+                        Messages.get("console.imports.itemsadder.for-which-is-not-a",
+                                "type", type)));
                 continue;
             }
             DefinitionNode items = loot.node("items").orElse(DefinitionNode.empty());
@@ -816,21 +821,24 @@ final class ItemsAdder {
             if (item == null || item.startsWith("minecraft:")
                     || (!item.contains(":") && item.equals(item.toUpperCase(Locale.ROOT)))) {
                 diagnostics.add(Diagnostic.warning(origin, "loots.blocks." + name,
-                        "drops " + (item == null ? "nothing it names" : item) + ", and an RP Engine block's drop is "
-                                + "one of the pack's own items, so " + block + " drops itself."));
+                        item == null
+                                ? Messages.get("console.imports.itemsadder.drops-nothing-it-names-and",
+                                        "block", block)
+                                : Messages.get("console.imports.itemsadder.drops-and-an-rp-engine",
+                                        "item", item, "block", block)));
                 continue;
             }
             if (first.decimal("chance").orElse(100d) < 100d) {
                 diagnostics.add(Diagnostic.warning(origin, "loots.blocks." + name,
-                        "drops " + item + " by chance, and an RP Engine block always gives back one thing, so "
-                                + block + " drops itself."));
+                        Messages.get("console.imports.itemsadder.drops-by-chance-and-an",
+                                "item", item, "block", block)));
                 continue;
             }
             if (entries.size() > 1 || first.integer("max_amount").orElse(1) > 1
                     || first.integer("min_amount").orElse(1) > 1) {
                 diagnostics.add(Diagnostic.warning(origin, "loots.blocks." + name,
-                        "drops more than one " + item + " or more than one item. RP Engine gives back one, so "
-                                + block + " drops a single " + item + "."));
+                        Messages.get("console.imports.itemsadder.drops-more-than-one-or",
+                                "item", item, "block", block)));
             }
             out.put(block, item.contains(":") ? item : namespace + ":" + item);
         }
@@ -884,8 +892,8 @@ final class ItemsAdder {
             for (String behaviour : behaviours.keys()) {
                 if (!List.of("liquid_bucket", "furniture", "hat").contains(behaviour)) {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "the " + behaviour + " behaviour has no equivalent here and was skipped. "
-                                    + "The item itself still loads."));
+                            Messages.get("console.imports.itemsadder.behaviour-has-no-equivalent-here",
+                                    "behaviour", behaviour)));
                 }
             }
         });
@@ -896,8 +904,8 @@ final class ItemsAdder {
         for (String plugin : List.of("drop", "events_needed_player_stats")) {
             if (item.raw(plugin) != null) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        plugin + " is ItemsAdder's own behaviour rather than a property of the item, "
-                                + "so it was skipped."));
+                        Messages.get("console.imports.itemsadder.itemsadders-own-behaviour-rather-than",
+                                "plugin", plugin)));
             }
         }
         return out;
@@ -963,8 +971,8 @@ final class ItemsAdder {
         for (String slot : modifiers.get().keys()) {
             if (!slot.equals("mainhand")) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "attribute_modifiers." + slot + " was skipped; only mainhand has an "
-                                + "equivalent here."));
+                        Messages.get("console.imports.itemsadder.attribute-modifiers-was-skipped-only",
+                                "slot", slot)));
                 continue;
             }
             DefinitionNode values = modifiers.get().node(slot).orElse(DefinitionNode.empty());
@@ -1021,9 +1029,10 @@ final class ItemsAdder {
             String slot = declared == null ? materialSlot(material) : armourSlot(declared);
             if (slot == null || !List.of("head", "chest", "legs", "feet").contains(slot)) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "is equipped in " + (declared == null ? "the slot of its material" : declared)
-                                + ", which is not head, chest, legs or feet, the slots RP Engine armour is worn in, "
-                                + "so it was skipped."));
+                        declared == null
+                                ? Messages.get("console.imports.itemsadder.equipped-in-the-slot-of")
+                                : Messages.get("console.imports.itemsadder.equipped-in-which-is-not",
+                                        "value", declared)));
                 return;
             }
             Optional<String> set = equipment.get().string("id");
@@ -1061,9 +1070,7 @@ final class ItemsAdder {
             out.put("armor", slot);
             out.put("armor-texture", "minecraft:leather");
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "is colour-only armour (specific_properties.armor.color), which ItemsAdder tints out of leather. "
-                            + "RP Engine cannot tint a layer, so it is worn as plain leather; draw a layer and name it "
-                            + "with custom_armor to keep the look."));
+                    Messages.get("console.imports.itemsadder.colour-only-armour-specific-properties")));
         }
     }
 
@@ -1075,38 +1082,38 @@ final class ItemsAdder {
         DefinitionNode rendering = armours.get(name);
         String layer = slot.equals("legs") ? "layer_2" : "layer_1";
         String folder = slot.equals("legs") ? "humanoid_leggings" : "humanoid";
-        String fallback = " Put the art at assets/textures/entity/equipment/" + folder + "/" + id + ".png instead.";
+        String fallback = Messages.get("console.imports.itemsadder.put-the-art-at-assets",
+                "folder", folder, "id", id);
         if (rendering == null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "is drawn from the armour " + set + ", which no equipments: or armors_rendering: section in "
-                            + "this pack declares, so it has no layer art." + fallback));
+                    Messages.get("console.imports.itemsadder.drawn-from-the-armour-which",
+                            "set", set, "used", fallback)));
             return;
         }
         Optional<String> art = rendering.string(layer);
         if (art.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "is worn in " + slot + ", which draws " + layer + ", and the armour " + name + " has none."
-                            + fallback));
+                    Messages.get("console.imports.itemsadder.worn-in-which-draws-and",
+                            "slot", slot, "layer", layer, "name", name, "used", fallback)));
             return;
         }
         if (rendering.node("animation").isPresent()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "wears the animated armour " + name + ". Its " + layer + " is a strip of frames, which a worn "
-                            + "layer cannot play, so it was not carried across." + fallback
-                            + " A single frame of it is what to put there."));
+                    Messages.get("console.imports.itemsadder.wears-the-animated-armour-its",
+                            "name", name, "layer", layer, "used", fallback)));
             return;
         }
         String path = art.get().trim();
         out.put("armor-art", artIn.of(path.endsWith(".png") ? path.substring(0, path.length() - 4) : path));
         if (rendering.bool("use_color").orElse(Boolean.FALSE)) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the armour " + name + " is tinted with its color (use_color), which RP Engine cannot do to a "
-                            + "layer; it is worn as drawn."));
+                    Messages.get("console.imports.itemsadder.armour-is-tinted-with-its",
+                            "name", name)));
         }
         if (rendering.raw("emissive_1") != null || rendering.raw("emissive_2") != null) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the armour " + name + "'s emissive layers needed ItemsAdder's shaders and were skipped; "
-                            + "it is worn without the glow."));
+                    Messages.get("console.imports.itemsadder.armour-s-emissive-layers-needed",
+                            "name", name)));
         }
     }
 
@@ -1184,6 +1191,7 @@ final class ItemsAdder {
     private static void refuse(DefinitionNode document, String key, String origin,
                                List<Diagnostic> diagnostics, String why) {
         document.node(key).ifPresent(section -> diagnostics.add(Diagnostic.warning(origin, key,
-                section.keys().size() + " ItemsAdder " + key + " were skipped: " + why + ".")));
+                Messages.get("console.imports.itemsadder.itemsadder-were-skipped",
+                        "count", section.keys().size(), "key", key, "error", why))));
     }
 }

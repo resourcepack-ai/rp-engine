@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.item;
 
 import ai.resourcepack.engine.api.DefinitionNode;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -91,7 +93,7 @@ final class UseStates {
                 }
             }
         } else if (raw != null) {
-            problems.add("pull: is a list, one entry per state, the first shown the moment drawing starts.");
+            problems.add(Messages.get("console.items.pull-is-a-list-one"));
         }
         Look charged = look(body.raw("charged"), modelled, "charged", problems);
         Look firework = look(body.raw("charged-firework"), modelled, "charged-firework", problems);
@@ -115,26 +117,26 @@ final class UseStates {
             if (node.has("at")) {
                 at = node.decimal("at").orElse(null);
                 if (at == null || at < 0 || at.isNaN() || at.isInfinite()) {
-                    problems.add(key + ": at: " + node.raw("at") + " is not a number of 0 or more. "
-                            + "The state was left out.");
+                    problems.add(Messages.get("console.items.at-is-not-a-number",
+                            "key", key, "value", node.raw("at")));
                     return null;
                 }
                 if (!key.equals("pull")) {
-                    problems.add(key + ": at: means nothing here, only on a pull state. It was ignored.");
+                    problems.add(Messages.get("console.items.at-means-nothing-here-only", "key", key));
                     at = null;
                 }
             }
             String model = node.has("model") ? ItemDefinitions.model(node) : null;
             String texture = node.string("texture").map(UseStates::texture).orElse(null);
             if ((model == null) == (texture == null)) {
-                problems.add(key + ": each state is a model: or a texture:, exactly one. The state was left out.");
+                problems.add(Messages.get("console.items.each-state-is-a-model", "key", key));
                 return null;
             }
             return new Look(at, model, texture);
         }
         String name = String.valueOf(raw).trim();
         if (name.isEmpty() || raw instanceof List) {
-            problems.add(key + ": " + raw + " is not a model or a texture. The state was left out.");
+            problems.add(Messages.get("console.items.not-a-model-or-a", "key", key, "value", raw));
             return null;
         }
         return modelled ? new Look(null, name, null) : new Look(null, null, texture(name));

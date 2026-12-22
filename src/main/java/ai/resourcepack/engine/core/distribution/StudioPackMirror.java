@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.distribution;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.PlainPack;
 
 import com.google.gson.Gson;
@@ -111,7 +112,7 @@ public final class StudioPackMirror {
         deleteTree(staging);
         if (!PlainPack.extract(zip, staging)) {
             deleteTree(staging);
-            throw new IOException("the published pack is not a resource pack");
+            throw new IOException(Messages.get("console.publishing.published-pack-is-not-a"));
         }
 
         Path backup = null;

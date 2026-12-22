@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.ItemStats;
 import ai.resourcepack.engine.api.Items;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.version.Compatibility;
 import ai.resourcepack.engine.core.version.Vanilla;
 import org.bukkit.Material;
@@ -112,7 +113,7 @@ public final class ItemsImpl implements Items {
     }
 
     private volatile Armor3dDresser armor3d =
-            (meta, item, set, slot) -> "armor3d: " + set + " was ignored, 3D armour is not available on this server";
+            (meta, item, set, slot) -> Messages.get("console.items.armor3d-was-ignored", "set", set);
 
     /** Wires up {@code armor3d:}, once the 3D armour sets exist. */
     public void armor3d(Armor3dDresser dresser) {
@@ -214,9 +215,8 @@ public final class ItemsImpl implements Items {
             if (worn != null) {
                 return Optional.of(worn);
             }
-            tellOnce(item, "parser|" + tooltip.id(), "tooltip: " + tooltip.id()
-                    + " could not be put on it, so it shows its own name and lore (the server said: "
-                    + problem[0] + ")");
+            tellOnce(item, "parser|" + tooltip.id(), Messages.get("console.items.tooltip-could-not-be-put",
+                    "id", tooltip.id(), "problem", problem[0]));
             ItemMeta plain = stack.getItemMeta();
             if (plain != null) {
                 nameAndLore(plain, item);
@@ -340,11 +340,12 @@ public final class ItemsImpl implements Items {
             if (own.containsKey(name)) {
                 lines.add(name + " = " + own.get(name));
             } else if (defined.containsKey(name)) {
-                lines.add(name + " = " + defined.get(name) + " (the item's)");
+                lines.add(Messages.get("console.items.items", "name", name, "value", defined.get(name)));
             } else if (tooltip.values().containsKey(name)) {
-                lines.add(name + " = " + tooltip.values().get(name) + " (the Tooltip's)");
+                lines.add(Messages.get("console.items.tooltips",
+                        "name", name, "value", tooltip.values().get(name)));
             } else {
-                lines.add(name + " (not set)");
+                lines.add(Messages.get("console.items.not-set", "name", name));
             }
         }
         return lines;
@@ -385,16 +386,14 @@ public final class ItemsImpl implements Items {
             return null;
         }
         if (tooltipStacks == null) {
-            tellOnce(item, "version", "tooltip: " + wanted + " needs Minecraft "
-                    + ai.resourcepack.engine.api.Feature.ITEM_TOOLTIPS.since()
-                    + " and this server is older, so the item shows its own name and lore");
+            tellOnce(item, "version", Messages.get("console.items.tooltip-needs-minecraft-and-this",
+                    "wanted", wanted, "since", ai.resourcepack.engine.api.Feature.ITEM_TOOLTIPS.since()));
             return null;
         }
         ItemTooltip found = tooltips.apply(wanted);
         if (found == null) {
-            tellOnce(item, "missing|" + wanted, "tooltip: no Studio pack this server holds (pushed, published or "
-                    + "in content/) has a Tooltip called " + wanted.path()
-                    + ", so the item shows its own name and lore");
+            tellOnce(item, "missing|" + wanted,
+                    Messages.get("console.items.tooltip-no-studio-pack-this", "path", wanted.path()));
         }
         return found;
     }
@@ -440,7 +439,7 @@ public final class ItemsImpl implements Items {
             NamespacedKey key = NamespacedKey.fromString(entry.getKey().toLowerCase(Locale.ROOT));
             Enchantment enchantment = key == null ? null : Registry.ENCHANTMENT.get(key);
             if (enchantment == null) {
-                warn(item, "no enchantment called " + entry.getKey());
+                warn(item, Messages.get("console.items.no-enchantment-called", "key", entry.getKey()));
                 continue;
             }
             // Ignoring the level restrictions on purpose: a pack asking for
@@ -454,12 +453,14 @@ public final class ItemsImpl implements Items {
             // written for either side of that resolves on both.
             Attribute attribute = Vanilla.attribute(modifier.attribute()).orElse(null);
             if (attribute == null) {
-                warn(item, "no attribute called " + modifier.attribute());
+                warn(item, Messages.get("console.items.no-attribute-called",
+                        "attribute", modifier.attribute()));
                 continue;
             }
             AttributeModifier.Operation operation = operation(modifier.operation());
             if (operation == null) {
-                warn(item, modifier.operation() + " is not add, multiply_base or multiply");
+                warn(item, Messages.get("console.items.not-add-multiply-base-or",
+                        "operation", modifier.operation()));
                 continue;
             }
             // The key names the item and the attribute, so two modifiers on
@@ -473,7 +474,7 @@ public final class ItemsImpl implements Items {
                             + "." + ((org.bukkit.Keyed) attribute).getKey().getKey());
             if (!components.modifier(meta, attribute, id, modifier.amount(), operation,
                     modifier.slot())) {
-                warn(item, modifier.slot() + " is not a slot");
+                warn(item, Messages.get("console.items.not-a-slot", "slot", modifier.slot()));
             }
         }
 
@@ -486,7 +487,8 @@ public final class ItemsImpl implements Items {
             if (meta instanceof Damageable) {
                 components.maxDamage(meta, max, warner);
             } else {
-                warn(item, "durability on " + item.material() + ", which cannot be damaged");
+                warn(item, Messages.get("console.items.durability-on-which-cannot-be",
+                        "material", item.material()));
             }
         });
 
@@ -495,7 +497,7 @@ public final class ItemsImpl implements Items {
         for (String flag : stats.flags()) {
             org.bukkit.inventory.ItemFlag resolved = itemFlag(flag);
             if (resolved == null) {
-                warn(item, "no item flag called " + flag + " on this server");
+                warn(item, Messages.get("console.items.no-item-flag-called-on", "flag", flag));
                 continue;
             }
             meta.addItemFlags(resolved);
@@ -623,8 +625,8 @@ public final class ItemsImpl implements Items {
 
     private ItemComponents.Warner warnerFor(ItemInfo item) {
         return (option, needs) -> plugin.getLogger().warning(
-                item.id() + ": " + option + " needs Minecraft " + needs.since()
-                        + " and this server is older. " + needs.without());
+                Messages.get("console.items.needs-minecraft-and-this-server",
+                        "id", item.id(), "option", option, "since", needs.since(), "without", ai.resourcepack.engine.core.version.Compatibility.without(needs)));
     }
 
     private void warn(ItemInfo item, String problem) {

@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.serve;
 
 import ai.resourcepack.engine.api.BuiltPack;
+import ai.resourcepack.engine.core.Messages;
+
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
@@ -95,12 +97,11 @@ public final class SamePortServer {
         try {
             listeners = serverChannels();
         } catch (Throwable e) {
-            logger.warning("Could not serve packs on the game port: this server's network listener was not found ("
-                    + e + ").");
+            logger.warning(Messages.get("console.hosting.could-not-serve-packs-on", "error", e));
             return false;
         }
         if (listeners.isEmpty()) {
-            logger.warning("Could not serve packs on the game port: the server is not listening yet.");
+            logger.warning(Messages.get("console.hosting.could-not-serve-packs-on-the"));
             return false;
         }
         for (ChannelFuture future : listeners) {

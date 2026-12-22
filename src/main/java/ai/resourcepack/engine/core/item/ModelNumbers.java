@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.item;
 
 import ai.resourcepack.engine.api.ContentId;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 
 import java.io.File;
@@ -162,11 +164,7 @@ public final class ModelNumbers {
                     Saved.class);
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException(
-                    "Could not read " + file.getName() + ", which holds the numbers your "
-                            + "existing custom items are identified by. Refusing to allocate "
-                            + "new ones over it, because that would change what every item "
-                            + "already in your world is. Restore the file or move it aside "
-                            + "deliberately.", e);
+                    Messages.get("console.items.numbers-not-read", "file", file.getName()), e);
         }
         if (saved == null || saved.numbers == null) {
             return;
@@ -195,7 +193,7 @@ public final class ModelNumbers {
         try {
             File parent = file.getParentFile();
             if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                logger.warning("Couldn't create " + parent + " to persist model numbers");
+                logger.warning(Messages.get("console.items.couldnt-create-to-persist-model", "parent", parent));
                 return;
             }
             Saved saved = new Saved();
@@ -207,7 +205,8 @@ public final class ModelNumbers {
             Files.write(file.toPath(), gson.toJson(saved).getBytes(StandardCharsets.UTF_8));
             dirty = false;
         } catch (IOException e) {
-            logger.warning("Couldn't persist model-numbers.json: " + e.getMessage());
+            logger.warning(Messages.get("console.items.couldnt-persist-model-numbers-json",
+                    "error", e.getMessage()));
         }
     }
 }

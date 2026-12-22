@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.bedrock;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.sync.StudioPush;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -149,7 +150,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
         this.authoredKey = new NamespacedKey(plugin, "model");
         this.scaleKey = new NamespacedKey(plugin, "rig-scale");
         if (!packsDir.isDirectory() && !packsDir.mkdirs()) {
-            plugin.getLogger().warning("Couldn't create " + packsDir + " - Bedrock pack pushes won't persist");
+            plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-create-bedrock-pack-pushes",
+                    "packs-dir", packsDir));
         }
         harvestIdentifiers();
         this.mobs = new BedrockMobs(plugin, contentByXuid::get, slotsByXuid::get);
@@ -159,7 +161,7 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
         GeyserApi.api().eventBus().subscribe(registrar, GeyserDefineEntitiesEvent.class, this::onDefineEntities);
         GeyserApi.api().eventBus().subscribe(registrar, GeyserDefineCustomItemsEvent.class, this::onDefineCustomItems);
         startViewTask();
-        plugin.getLogger().info("Geyser detected - Bedrock pack pushes enabled");
+        plugin.getLogger().info(Messages.get("console.bedrock.geyser-detected-bedrock-pack-pushes"));
     }
 
     public void shutdown() {
@@ -233,8 +235,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                 String viewer = event.connection().xuid();
                 if (viewer != null) contentByXuid.put(viewer, content);
             } catch (Exception e) {
-                plugin.getLogger().warning("Couldn't serve the server's Bedrock pack to "
-                    + event.connection().bedrockUsername() + ": " + e.getMessage());
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-serve-the-servers-bedrock",
+                        "player", event.connection().bedrockUsername(), "error", e.getMessage()));
             }
         }
         String xuid = event.connection().xuid();
@@ -247,7 +249,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
             if (staged != null) servedDigest.put(xuid, staged);
             else servedDigest.remove(xuid);
         } catch (Exception e) {
-            plugin.getLogger().warning("Couldn't serve Bedrock pack to " + event.connection().bedrockUsername() + ": " + e.getMessage());
+            plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-serve-bedrock-pack-to",
+                    "player", event.connection().bedrockUsername(), "error", e.getMessage()));
         }
     }
 
@@ -350,7 +353,7 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
         // once, in the log, rather than discovered.
         if (itemsDefined && content != null && previous != null
                 && !registrationIds(content).equals(registrationIds(previous))) {
-            plugin.getLogger().info("Bedrock: the item list changed; restart the server for Bedrock players to see the new items.");
+            plugin.getLogger().info(Messages.get("console.bedrock.bedrock-the-item-list-changed"));
         }
     }
 
@@ -386,10 +389,12 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                 event.register(javaItem, builder.build());
                 count++;
             } catch (Exception | LinkageError e) {
-                plugin.getLogger().warning("Couldn't register Bedrock item " + item.bedrockId() + ": " + e);
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-register-bedrock-item",
+                        "bedrock-id", item.bedrockId(), "error", e));
             }
         }
-        if (count > 0) plugin.getLogger().info("Registered " + count + " content items with Geyser");
+        if (count > 0) plugin.getLogger().info(Messages.get("console.bedrock.registered-content-items-with-geyser",
+                "count", count));
     }
 
     private static org.geysermc.geyser.api.item.custom.v2.component.java.JavaEquippable.EquipmentSlot equipmentSlot(String slot) {
@@ -427,7 +432,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                     written = file;
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("Couldn't download Bedrock pack: " + e.getMessage());
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-download-bedrock-pack",
+                        "error", e.getMessage()));
             }
             File packFile = written;
             boolean held = alreadyHeld;
@@ -459,13 +465,14 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                         // config, and it survives proxies and SRV records.
                         transferred = connection.transfer(connection.joinAddress(), connection.joinPort());
                     } catch (Exception e) {
-                        plugin.getLogger().warning("Bedrock transfer failed: " + e.getMessage());
+                        plugin.getLogger().warning(Messages.get("console.bedrock.bedrock-transfer-failed",
+                                "error", e.getMessage()));
                     }
                 }
                 if (!transferred && target.isOnline()) {
                     // Transfer unavailable. The pack is staged either way, so
                     // a manual rejoin still applies it.
-                    target.kickPlayer("Your resource pack updated - rejoin to load it!");
+                    target.kickPlayer(Messages.get("players.bedrock.pack-updated"));
                     transferred = true;
                 }
                 done.accept(transferred);
@@ -481,7 +488,7 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
         // Held to the same rules as the Java pack it is the twin of: a pushed
         // URL is https (or a studio on this machine), and no bigger than a pack.
         if (!StudioPush.acceptableUrl(url)) {
-            throw new IllegalArgumentException("not an https URL");
+            throw new IllegalArgumentException(Messages.get("console.bedrock.not-an-https-url"));
         }
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(10_000);
@@ -517,7 +524,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                 }
             }
         } catch (Exception e) {
-            plugin.getLogger().warning("Couldn't read slot manifest from " + pack.getName() + ": " + e.getMessage());
+            plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-read-slot-manifest-from",
+                    "pack", pack.getName(), "error", e.getMessage()));
             return;
         }
         slotsByXuid.put(xuid, slots);
@@ -545,10 +553,12 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                         .build());
                 count++;
             } catch (Exception | LinkageError e) {
-                plugin.getLogger().warning("Couldn't register Bedrock item slot " + slot + ": " + e);
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-register-bedrock-item-slot",
+                        "slot", slot, "error", e));
             }
         }
-        if (count > 0) plugin.getLogger().info("Registered " + count + " model item slots with Geyser");
+        if (count > 0) plugin.getLogger().info(Messages.get("console.bedrock.registered-model-item-slots-with",
+                "count", count));
         defineArmourPool(event);
     }
 
@@ -585,10 +595,12 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                         .build());
                 count++;
             } catch (Exception | LinkageError e) {
-                plugin.getLogger().warning("Couldn't register Bedrock armour slot " + n + ": " + e);
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-register-bedrock-armour-slot",
+                        "slot", n, "error", e));
             }
         }
-        if (count > 0) plugin.getLogger().info("Registered " + count + " 3D armour slots with Geyser");
+        if (count > 0) plugin.getLogger().info(Messages.get("console.bedrock.registered-3d-armour-slots-with",
+                "count", count));
     }
 
     private void onDefineEntities(GeyserDefineEntitiesEvent event) {
@@ -598,7 +610,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                 event.register(CustomEntityDefinition.of("rpai:model_" + slot));
                 count++;
             } catch (Exception e) {
-                plugin.getLogger().warning("Couldn't register Bedrock entity slot " + slot + ": " + e.getMessage());
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-register-bedrock-entity-slot",
+                        "slot", slot, "error", e.getMessage()));
             }
         }
         // A second pool for the content folder's own placeable models, whose
@@ -610,11 +623,13 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                 event.register(CustomEntityDefinition.of(BedrockContent.modelIdentifier(slot)));
                 count++;
             } catch (Exception e) {
-                plugin.getLogger().warning("Couldn't register Bedrock content model slot " + slot + ": " + e.getMessage());
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-register-bedrock-content-model",
+                        "slot", slot, "error", e.getMessage()));
             }
         }
         count += mobs.define(event);
-        if (count > 0) plugin.getLogger().info("Registered " + count + " model entity slots with Geyser");
+        if (count > 0) plugin.getLogger().info(Messages.get("console.bedrock.registered-model-entity-slots-with",
+                "count", count));
     }
 
     // --- In-world rendering --------------------------------------------------
@@ -739,7 +754,7 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
             packet.setUniqueEntityId(geyserId);
             session.sendUpstreamPacket(packet);
         } catch (Exception | LinkageError e) {
-            plugin.getLogger().warning("Couldn't remove Bedrock entity: " + e);
+            plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-remove-bedrock-entity", "error", e));
         }
     }
 
@@ -769,7 +784,7 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
                 packet.getRuntimeEntityIds().add(geyserId.longValue());
                 session.sendUpstreamPacket(packet);
             } catch (Exception | LinkageError e) {
-                plugin.getLogger().warning("Couldn't animate Bedrock entity: " + e);
+                plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-animate-bedrock-entity", "error", e));
             }
         });
     }
@@ -858,7 +873,8 @@ public final class GeyserBridge implements ai.resourcepack.engine.core.distribut
             session.sendUpstreamPacket(packet);
             entities.put(hitbox.getUniqueId(), geyserId);
         } catch (Exception | LinkageError e) {
-            plugin.getLogger().warning("Couldn't spawn Bedrock entity " + identifier + ": " + e);
+            plugin.getLogger().warning(Messages.get("console.bedrock.couldnt-spawn-bedrock-entity",
+                    "identifier", identifier, "error", e));
         }
     }
 

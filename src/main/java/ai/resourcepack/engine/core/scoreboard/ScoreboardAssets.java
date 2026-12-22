@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.scoreboard;
 import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.Images;
 import ai.resourcepack.engine.core.pack.PackContributor.Contribution;
 
@@ -65,7 +66,8 @@ public final class ScoreboardAssets {
                 }
             } catch (IOException e) {
                 into.error(id.namespace() + "/scoreboards", id.path(),
-                        "Could not write its background. " + e.getMessage());
+                        Messages.get("console.scoreboards.could-not-write-its-background",
+                                "error", e.getMessage()));
             }
         }
         return providers;
@@ -87,8 +89,8 @@ public final class ScoreboardAssets {
             }
         }
         if (image == null) {
-            into.error(id.namespace() + "/scoreboards", id.path(), "No image at " + path
-                    + ", so its background is drawn from its colours instead.");
+            into.error(id.namespace() + "/scoreboards", id.path(),
+                    Messages.get("console.scoreboards.no-image-at-so-its", "path", path));
         }
         return image;
     }

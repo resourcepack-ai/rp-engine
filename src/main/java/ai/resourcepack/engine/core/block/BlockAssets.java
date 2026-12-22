@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.BlockInfo;
 import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.item.Geometry;
 import ai.resourcepack.engine.core.item.BbModel;
 import ai.resourcepack.engine.core.item.ModelSources;
@@ -221,11 +222,12 @@ public final class BlockAssets implements PackContributor {
         Optional<ModelSources.Found> exported = source(into, namespace, name, ".json");
         if (exported.isEmpty()) {
             into.error(namespace + "/blocks", block.id().path(),
-                    "No model at " + (ModelSources.isLocation(name)
-                            ? ModelSources.describe(namespace, name, ".json")
-                            : "assets/models/" + name + ".bbmodel or .json") + ". "
-                            + "The block is placeable and renders as a plain "
-                            + block.base().name().toLowerCase(Locale.ROOT) + ".");
+                    ModelSources.isLocation(name)
+                            ? Messages.get("console.blocks.no-model-at-the-block",
+                                    "where", ModelSources.describe(namespace, name, ".json"),
+                                    "base", block.base().name().toLowerCase(Locale.ROOT))
+                            : Messages.get("console.blocks.no-model-at-assets-models",
+                                    "name", name, "base", block.base().name().toLowerCase(Locale.ROOT)));
             into.add(target, plainModel(block.base()));
             return;
         }

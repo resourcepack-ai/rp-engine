@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.vehicle;
 import ai.resourcepack.engine.api.Feature;
 import ai.resourcepack.engine.api.VehicleInfo;
 import ai.resourcepack.engine.api.VehicleMedium;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.version.Compatibility;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -198,11 +199,10 @@ public interface VehicleControls extends Listener {
                 }
             }
             if (missing.isEmpty()) {
-                log.info("Vehicles read this server's movement keys: W/S drive, A/D steer.");
+                log.info(Messages.get("console.vehicles.vehicles-read-this-servers-movement"));
             } else {
-                log.warning("This server's player input has no " + String.join(", ", missing)
-                        + " on " + type.getName() + ", so vehicles fall back for those. "
-                        + "Steering follows your look when A and D cannot be read.");
+                log.warning(Messages.get("console.vehicles.this-servers-player-input-has",
+                        "missing", String.join(", ", missing), "type", type.getName()));
             }
             keys = found;
             return found;
@@ -272,8 +272,8 @@ public interface VehicleControls extends Listener {
             Method[] resolved = keys;
             boolean steers = resolved == null || (resolved[LEFT] != null && resolved[RIGHT] != null);
             return steers
-                    ? "W and S to drive, A and D to steer, space to brake, jump or climb"
-                    : "W and S to drive, space to brake, jump or climb, look to steer";
+                    ? Messages.get("players.vehicles.controls-keys")
+                    : Messages.get("players.vehicles.controls-keys-and-look");
         }
     }
 
@@ -313,7 +313,7 @@ public interface VehicleControls extends Listener {
 
         @Override
         public String describe() {
-            return "right-click to speed up, left-click to slow down, look to steer";
+            return Messages.get("players.vehicles.controls-mouse");
         }
 
         /**

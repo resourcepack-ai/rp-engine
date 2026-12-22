@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.vehicle;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.EmoteResult;
@@ -1144,7 +1145,7 @@ public final class VehicleRuntime implements Listener {
             item.setAmount(item.getAmount() - 1);
         }
         player.swingMainHand();
-        overhead(player, "Parked " + nameOf(info) + " - right-click a seat to get in.");
+        overhead(player, Messages.get("players.vehicles.parked", "name", nameOf(info)));
     }
 
     /**
@@ -1210,7 +1211,7 @@ public final class VehicleRuntime implements Listener {
                 index = ride.firstFreeSeat();
                 if (index < 0) {
                     event.setCancelled(true);
-                    Chat.send(event.getPlayer(), nameOf(ride.info) + " is full.");
+                    Chat.send(event.getPlayer(), Messages.get("players.vehicles.full", "name", nameOf(ride.info)));
                     return;
                 }
             }
@@ -1344,7 +1345,7 @@ public final class VehicleRuntime implements Listener {
         // listener should have to make: the pack said who may ride this.
         Optional<String> needed = ride.info.permission();
         if (needed.isPresent() && !player.hasPermission(needed.get())) {
-            overhead(player, "You cannot ride that.");
+            overhead(player, Messages.get("players.vehicles.not-allowed"));
             return false;
         }
         ModelSeatEvent asked = new ModelSeatEvent(player, at, null, handle(ride.chassisId));
@@ -1406,7 +1407,8 @@ public final class VehicleRuntime implements Listener {
             // not.
             overhead(player, seat.isDriver()
                     ? controls.describe()
-                    : "Riding in " + seatName(ride.info, seat).toLowerCase(Locale.ROOT));
+                    : Messages.get("players.vehicles.riding-in",
+                            "seat-name", seatName(ride.info, seat).toLowerCase(Locale.ROOT)));
         }
         return true;
     }
@@ -1436,7 +1438,7 @@ public final class VehicleRuntime implements Listener {
             return seat.name().get();
         }
         if (seat.isDriver()) {
-            return "the driver seat";
+            return Messages.get("players.vehicles.driver-seat");
         }
         int number = 0;
         for (VehicleSeat other : info.seats()) {
@@ -1447,7 +1449,7 @@ public final class VehicleRuntime implements Listener {
                 break;
             }
         }
-        return "passenger seat " + number;
+        return Messages.get("players.vehicles.passenger-seat", "number", number);
     }
 
     /**
@@ -1473,8 +1475,7 @@ public final class VehicleRuntime implements Listener {
             }
         }
         if (found == null || !Event.class.isAssignableFrom(found)) {
-            log.warning("This server has no EntityDismountEvent, so getting out of a vehicle is "
-                    + "noticed when you log out rather than the moment you step off.");
+            log.warning(Messages.get("console.vehicles.this-server-has-no-entitydismountevent"));
             return;
         }
         // FIRST: refuse the dismount of a held occupant of a moving vehicle,
@@ -1632,13 +1633,14 @@ public final class VehicleRuntime implements Listener {
                 // server. Logged at the level a server owner sees, because a
                 // vehicle that silently stopped moving is the exact failure
                 // this whole class is written to make visible.
-                log.warning("Vehicle " + ride.info.id() + " failed a tick: " + e);
+                log.warning(Messages.get("console.vehicles.vehicle-failed-a-tick",
+                        "id", ride.info.id(), "error", e));
             }
         }
         try {
             impacts();
         } catch (RuntimeException e) {
-            log.warning("Vehicle collisions failed a tick: " + e);
+            log.warning(Messages.get("console.vehicles.vehicle-collisions-failed-a-tick", "error", e));
         }
         for (Ride ride : live.values()) {
             settleOne(ride);
@@ -1651,13 +1653,14 @@ public final class VehicleRuntime implements Listener {
         try {
             ride.tick();
         } catch (RuntimeException e) {
-            log.warning("Vehicle " + ride.info.id() + " failed a tick: " + e);
+            log.warning(Messages.get("console.vehicles.vehicle-failed-a-tick",
+                    "id", ride.info.id(), "error", e));
         }
         if (collide && live.size() >= 2) {
             try {
                 impactsOf(ride);
             } catch (RuntimeException e) {
-                log.warning("Vehicle collisions failed a tick: " + e);
+                log.warning(Messages.get("console.vehicles.vehicle-collisions-failed-a-tick", "error", e));
             }
         }
         settleOne(ride);
@@ -1676,7 +1679,8 @@ public final class VehicleRuntime implements Listener {
                     ride.state.pitch() + ride.posturePitch, ride.state.roll() + ride.postureRoll,
                     (ride.info.worn() && ride.occupied()) || !ride.detachedParts().isEmpty(), carry);
         } catch (RuntimeException e) {
-            log.warning("Vehicle " + ride.info.id() + " failed to settle: " + e);
+            log.warning(Messages.get("console.vehicles.vehicle-failed-to-settle",
+                    "id", ride.info.id(), "error", e));
         }
     }
 
@@ -1856,11 +1860,8 @@ public final class VehicleRuntime implements Listener {
         if (!warnedRefusals.add(player.getUniqueId() + "/@stance/" + result.reason())) {
             return;
         }
-        log.warning("Vehicle: " + player.getName() + " is riding as an ordinary player rather than "
-                + "in their rig (" + result.reason() + "). A seat puts somebody in their emote rig "
-                + "by default, which needs the pack to carry a baked rig for THAT player - sync the "
-                + "pack again while they are online, or set vehicles.seat-rig: false in config.yml "
-                + "if you would rather riders stayed themselves.");
+        log.warning(Messages.get("console.vehicles.vehicle-is-riding-as-an",
+                "player", player.getName(), "reason", result.reason()));
     }
 
     private void warnIfFrozen() {
@@ -1868,9 +1869,7 @@ public final class VehicleRuntime implements Listener {
             return;
         }
         warnedFrozen = true;
-        log.warning("A vehicle was told to move and did not. If this server sets "
-                + "armor-stands-tick: false in paper-world-defaults.yml, that is why - "
-                + "the chassis is a stand, and every vehicle will sit still.");
+        log.warning(Messages.get("console.vehicles.vehicle-was-told-to-move"));
     }
 
     /** Called when the plugin unloads. Takes every derived entity with it. */
@@ -3787,31 +3786,31 @@ public final class VehicleRuntime implements Listener {
             String why;
             switch (result.reason()) {
                 case NO_RIG_FOR_PLAYER:
-                    why = "this pack carries no rig for them - sync it again while they are online.";
+                    why = Messages.get("console.vehicles.this-pack-carries-no-rig");
                     break;
                 case NO_RIGS_IN_PACK:
                 case INCOMPLETE_EMOTE_DATA:
                 case NO_EMOTES:
                     why = bakesRigs
-                            ? "this pack arrived without its emote rigs - sync it again."
-                            : "this Minecraft is older than 1.21.4, where no emote rigs are baked"
-                                    + " from the content folder; only a rig pushed from Studio would do.";
+                            ? Messages.get("console.vehicles.this-pack-arrived-without-its")
+                            : Messages.get("console.vehicles.this-minecraft-is-older-than");
                     break;
                 case UNKNOWN_EMOTE:
-                    why = "this pack no longer has an emote called '" + wanted + "'.";
+                    why = Messages.get("console.vehicles.this-pack-no-longer-has", "wanted", wanted);
                     break;
                 case ALREADY_EMOTING:
-                    why = "they are in an emote of their own, which wins.";
+                    why = Messages.get("console.vehicles.they-are-in-an-emote");
                     break;
                 case IN_SPECTATOR:
-                    why = "they are in spectator.";
+                    why = Messages.get("console.vehicles.they-are-in-spectator");
                     break;
                 default:
-                    why = "it was refused: " + result.reason().name().toLowerCase(Locale.ROOT) + ".";
+                    why = Messages.get("console.vehicles.it-was-refused",
+                            "reason", result.reason().name().toLowerCase(Locale.ROOT));
                     break;
             }
-            log.warning("Vehicle " + info.id() + ": " + player.getName()
-                    + " is riding as themselves because " + why);
+            log.warning(Messages.get("console.vehicles.vehicle-is-riding-as-themselves",
+                    "id", info.id(), "player", player.getName(), "error", why));
         }
 
         /** Gives an occupant their own body back as they get out. */
@@ -4016,7 +4015,7 @@ public final class VehicleRuntime implements Listener {
             // permanent line in their chat log. Beaching a hull and refloating
             // it half a dozen times while placing a dock is six lines of chat
             // for something the boat itself is already showing you.
-            overhead(driver, nameOf(info) + " is out of the water - steer back in");
+            overhead(driver, Messages.get("players.vehicles.out-of-the-water", "name", nameOf(info)));
         }
 
         /**
@@ -5096,7 +5095,7 @@ public final class VehicleRuntime implements Listener {
             }
             showedSpeed = ground >= VehiclePhysics.MOVING_THRESHOLD;
             String colour = state.sliding() ? "&e" : "&7";
-            overhead(driver, colour + Math.round(ground * KMH) + " &8km/h");
+            overhead(driver, Messages.get("players.vehicles.speed", "speed", colour + Math.round(ground * KMH)));
         }
 
         private void place(Entity chassis) {

@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,15 +62,13 @@ final class NexoOraxenRecipe {
         String type = typeOf(recipeFile);
         if (type == null) {
             diagnostics.add(Diagnostic.warning(origin,
-                    "This Nexo/Oraxen recipe file is not named, or in a folder named, shaped, shapeless, furnace, "
-                            + "blasting, smoking, campfire, stonecutting, smithing, brewing or anvil, so it was "
-                            + "skipped."));
+                    Messages.get("console.imports.nexo-oraxen.this-nexo-oraxen-recipe-file")));
             return out;
         }
         if (UNSUPPORTED.contains(type)) {
             diagnostics.add(Diagnostic.warning(origin,
-                    document.keys().size() + " " + type + " recipes were skipped: RP Engine has no " + type
-                            + " recipes."));
+                    Messages.get("console.imports.nexo-oraxen.recipes-were-skipped-rp-engine",
+                            "count", document.keys().size(), "type", type)));
             return out;
         }
         for (String id : document.keys()) {
@@ -81,7 +81,7 @@ final class NexoOraxenRecipe {
             Optional<String> result = ingredient(recipe.node("result").orElse(DefinitionNode.empty()), namespace);
             if (result.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "Its result is not a minecraft_type, nexo_item, or oraxen_item, so the recipe was skipped."));
+                        Messages.get("console.imports.nexo-oraxen.its-result-is-not-a")));
                 continue;
             }
             Map<String, Object> translated = new LinkedHashMap<>();
@@ -104,8 +104,8 @@ final class NexoOraxenRecipe {
                     keys.put(key, item.get());
                     if (value.integer("amount").orElse(1) > 1) {
                         diagnostics.add(Diagnostic.warning(origin, id,
-                                "ingredient " + key + " asks for a stack of " + value.integer("amount").get()
-                                        + " in its slot. RP Engine takes one per slot."));
+                                Messages.get("console.imports.nexo-oraxen.ingredient-asks-for-a-stack",
+                                        "key", key, "amount", value.integer("amount").get())));
                     }
                 }
                 List<Object> pattern = new ArrayList<>();
@@ -148,8 +148,8 @@ final class NexoOraxenRecipe {
             }
             if (!unreadable.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "ingredient " + String.join(", ", unreadable) + " is not a minecraft_type, nexo_item or "
-                                + "oraxen_item, so the recipe was skipped rather than made without it."));
+                        Messages.get("console.imports.nexo-oraxen.ingredient-is-not-a-minecraft",
+                                "unreadable", String.join(", ", unreadable))));
                 continue;
             }
             out.put(id, translated);
@@ -209,7 +209,8 @@ final class NexoOraxenRecipe {
             int baseAmount = recipe.node(nexo ? "input" : "base").flatMap(value -> value.integer("amount")).orElse(1);
             if (baseAmount > 1) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "asks for " + baseAmount + " of its first input. An RP Engine anvil recipe uses one."));
+                        Messages.get("console.imports.nexo-oraxen.asks-for-of-its-first",
+                                "base-amount", baseAmount)));
             }
             // Oraxen charges nothing unless told to; Nexo charges a level.
             out.put("cost", nexo ? recipe.integer("cost").orElse(1) : recipe.integer("experience_cost").orElse(0));
@@ -224,9 +225,8 @@ final class NexoOraxenRecipe {
         }
         if (!unreadable.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    String.join(", ", unreadable) + (unreadable.size() == 1 ? " is" : " are") + " missing, or not "
-                            + "a minecraft_type, nexo_item or oraxen_item, so the recipe was skipped rather than "
-                            + "made without it."));
+                    Messages.get("console.imports.nexo-oraxen.missing-or-not-a-minecraft",
+                            "unreadable", String.join(", ", unreadable), "count", unreadable.size())));
             return null;
         }
         return out;

@@ -2,8 +2,10 @@ package ai.resourcepack.engine.core.model;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.event.PieceBrewEvent;
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
@@ -66,7 +68,7 @@ public final class PieceBrewers extends PieceMachines<ContentId, PieceBrewers.On
     @Override
     boolean open(Player player, Anchor anchor, ContentId spec, ContentId piece, String title) {
         if (rules() == null) {
-            player.sendMessage(ChatColor.RED + "This server cannot run a brewing stand here.");
+            Chat.send(player, Messages.get("players.models.brewing-not-supported"));
             return false;
         }
         return super.open(player, anchor, spec, piece, title);

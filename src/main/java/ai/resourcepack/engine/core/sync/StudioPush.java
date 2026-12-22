@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.sync;
 
 import ai.resourcepack.engine.api.BuiltPack;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -260,7 +262,7 @@ public final class StudioPush {
         while ((read = in.read(buffer)) > 0) {
             size += read;
             if (size > max) {
-                throw new IOException("more than " + max + " bytes");
+                throw new IOException(Messages.get("console.sync.more-than-bytes", "max", max));
             }
             out.write(buffer, 0, read);
         }

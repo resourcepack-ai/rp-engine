@@ -1,6 +1,8 @@
 package ai.resourcepack.engine.core.armor3d;
 
 import ai.resourcepack.engine.api.Diagnostic;
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -112,12 +114,12 @@ public final class Armor3dBlockbench {
         try {
             JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
             if (!parsed.isJsonObject()) {
-                diagnostics.add(Diagnostic.error(origin, where, "The model is not a Blockbench project."));
+                diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.armor.model-is-not-a-blockbench")));
                 return Optional.empty();
             }
             project = parsed.getAsJsonObject();
         } catch (RuntimeException e) {
-            diagnostics.add(Diagnostic.error(origin, where, "The model could not be read as a Blockbench project."));
+            diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.armor.model-could-not-be-read")));
             return Optional.empty();
         }
 
@@ -137,16 +139,15 @@ public final class Armor3dBlockbench {
             Optional<byte[]> png = decode(rawTextures.get(i));
             if (png.isEmpty()) {
                 String name = rawTextures.get(i).isJsonObject() ? string(rawTextures.get(i).getAsJsonObject(), "name") : null;
-                diagnostics.add(Diagnostic.error(origin, where, "Texture " + (name == null ? "#" + i : name)
-                        + " is not embedded in the model. In Blockbench, right-click it and choose to keep it "
-                        + "inside the project, then save again."));
+                diagnostics.add(Diagnostic.error(origin, where, name == null
+                        ? Messages.get("console.armor.texture-is-not-embedded-in", "i", i)
+                        : Messages.get("console.armor.texture-is-not-embedded-in-the", "name", name)));
                 return Optional.empty();
             }
             textures.add(png.get());
         }
         if (textures.isEmpty()) {
-            diagnostics.add(Diagnostic.error(origin, where, "The model has no texture, so the armour would be "
-                    + "drawn as the missing-texture check."));
+            diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.armor.model-has-no-texture-so")));
             return Optional.empty();
         }
 
@@ -255,19 +256,16 @@ public final class Armor3dBlockbench {
         }
 
         for (String name : unknown) {
-            diagnostics.add(Diagnostic.warning(origin, where, "The group " + name + " is not one of the bones "
-                    + Armor3dBaker.BONES.keySet() + " and is not inside one. A typo? A group rides a bone only by"
-                    + " having that name or sitting inside it."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.armor.group-is-not-one-of",
+                    "name", name, "options", Armor3dBaker.BONES.keySet())));
         }
         if (loose > 0) {
-            diagnostics.add(Diagnostic.warning(origin, where, loose + (loose == 1 ? " cube is" : " cubes are")
-                    + " not inside any bone group, so nothing wears " + (loose == 1 ? "it" : "them")
-                    + ". Put each in head, body, right_arm and so on."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.armor.cube-is-not-inside-any", "count", loose)));
         }
         if (skippedFaces > 0) {
-            diagnostics.add(Diagnostic.warning(origin, where, skippedFaces + (skippedFaces == 1 ? " mesh face has"
-                    : " mesh faces have") + " more than four corners, so " + (skippedFaces == 1 ? "it was" : "they were")
-                    + " left out. Split them into triangles or quads in Blockbench."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.armor.mesh-face-has-more-than", "count", skippedFaces)));
         }
         return Optional.of(new Source(List.copyOf(cubes), List.copyOf(textures), List.copyOf(quads)));
     }

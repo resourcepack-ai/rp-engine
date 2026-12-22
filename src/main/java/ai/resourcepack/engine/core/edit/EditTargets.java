@@ -8,6 +8,7 @@ import ai.resourcepack.engine.api.VehicleInfo;
 import ai.resourcepack.engine.api.VehicleMedium;
 import ai.resourcepack.engine.api.VehicleSeat;
 import ai.resourcepack.engine.api.VehicleState;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.item.BbModel;
 
 import com.google.gson.JsonElement;
@@ -74,8 +75,8 @@ final class EditTargets {
 
         String relative = textureFile(packDir, item.texture());
         if (relative == null) {
-            throw new EditException("No texture at assets/textures/" + item.texture()
-                    + ".png. That is what " + item.id() + " is drawn with.");
+            throw new EditException(Messages.get("commands.editor.no-texture-at-assets-textures",
+                    "texture", item.texture(), "id", item.id()));
         }
 
         EditWire.Open request = base("texture", item.id(), client, version);
@@ -102,8 +103,7 @@ final class EditTargets {
             // the texture editor rather than here. Kept as a refusal anyway:
             // this is a public entry point in its own right, and a null target
             // further down would be a much worse way to find out.
-            throw new EditException(item.id() + " has no model: line, so there is no 3D "
-                    + "model to open — only its texture.");
+            throw new EditException(Messages.get("commands.editor.has-no-model-line-so", "id", item.id()));
         }
         return target;
     }
@@ -125,8 +125,8 @@ final class EditTargets {
 
         Path file = vehicleFile(packDir, vehicle.id().path());
         if (file == null) {
-            throw new EditException("Could not find " + vehicle.id().path()
-                    + " in any file under " + packDir.getFileName() + "/vehicles/.");
+            throw new EditException(Messages.get("commands.editor.could-not-find-in-any",
+                    "path", vehicle.id().path(), "file", packDir.getFileName()));
         }
 
         EditTarget geometry = model == null ? null : geometry(packDir, model, request);
@@ -153,9 +153,9 @@ final class EditTargets {
             // A resource location out of a CraftEngine resource pack folder, or
             // a model written inline: neither is a file of this pack's that
             // the editor could write back to.
-            throw new EditException(item.id() + " wears " + (name.startsWith("{") ? "a model written inline"
-                    : name) + ", which is not a model file under this pack's assets/models/, so it "
-                    + "cannot be edited here.");
+            throw new EditException(name.startsWith("{")
+                    ? Messages.get("commands.editor.wears-a-model-written-inline", "id", item.id())
+                    : Messages.get("commands.editor.wears-which-is-not-a", "id", item.id(), "name", name));
         }
         String namespace = item.id().namespace();
         Map<String, String> refPaths = new LinkedHashMap<>();
@@ -164,9 +164,8 @@ final class EditTargets {
         if (projectPath != null) {
             byte[] project = read(packDir.resolve(projectPath));
             BbModel.Converted converted = BbModel.convert(project, namespace, name)
-                    .orElseThrow(() -> new EditException(projectPath
-                            + " has no cube geometry in it. A mesh cannot become a Minecraft "
-                            + "model; convert it to cubes in Blockbench first."));
+                    .orElseThrow(() -> new EditException(Messages.get("commands.editor.has-no-cube-geometry-in",
+                            "project-path", projectPath)));
 
             EditWire.Model model = new EditWire.Model();
             model.path = projectPath;
@@ -194,8 +193,8 @@ final class EditTargets {
 
         String jsonPath = source(packDir, "models/" + name + ".json");
         if (jsonPath == null) {
-            throw new EditException("No model at assets/models/" + name + ".bbmodel or "
-                    + "assets/models/" + name + ".json, which is what " + item.id() + " wears.");
+            throw new EditException(Messages.get("commands.editor.no-model-at-assets-models",
+                    "name", name, "id", item.id()));
         }
         JsonObject json = parse(read(packDir.resolve(jsonPath)), jsonPath);
 
@@ -427,8 +426,7 @@ final class EditTargets {
     private static Path packDir(Path contentRoot, ContentId id) throws EditException {
         Path packDir = contentRoot.resolve(id.namespace());
         if (!Files.isDirectory(packDir)) {
-            throw new EditException(id.namespace() + " is not a folder in your content directory. "
-                    + "Only content you wrote by hand can be edited this way.");
+            throw new EditException(Messages.get("commands.editor.not-a-folder-in-your", "namespace", id.namespace()));
         }
         return packDir;
     }
@@ -446,7 +444,8 @@ final class EditTargets {
         try {
             return Files.readAllBytes(path);
         } catch (IOException e) {
-            throw new EditException("Could not read " + path.getFileName() + ": " + e.getMessage());
+            throw new EditException(Messages.get("commands.editor.could-not-read",
+                    "file", path.getFileName(), "error", e.getMessage()));
         }
     }
 
@@ -458,11 +457,11 @@ final class EditTargets {
         try {
             JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
             if (!parsed.isJsonObject()) {
-                throw new EditException(path + " is not a model file.");
+                throw new EditException(Messages.get("commands.editor.not-a-model-file", "path", path));
             }
             return parsed.getAsJsonObject();
         } catch (JsonSyntaxException e) {
-            throw new EditException(path + " is not valid JSON.");
+            throw new EditException(Messages.get("commands.editor.not-valid-json", "path", path));
         }
     }
 }

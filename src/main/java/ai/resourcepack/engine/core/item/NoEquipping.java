@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.item;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Feature;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.inventory.meta.ItemMeta;
 
 /**
@@ -27,6 +29,6 @@ final class NoEquipping implements Equipping {
     public void showsModelOnHead(ItemMeta meta, ItemComponents.Warner warner) {
         // Before the component, a helmet is drawn as the helmet it is, and
         // there is nothing on the stack to say otherwise.
-        warner.unsupported("model on the head", Feature.EQUIPPABLE_ITEMS);
+        warner.unsupported(Messages.get("console.items.model-on-the-head"), Feature.EQUIPPABLE_ITEMS);
     }
 }

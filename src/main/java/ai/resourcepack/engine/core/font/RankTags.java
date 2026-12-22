@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.font;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.Images;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
@@ -925,28 +926,28 @@ public final class RankTags {
     public static Optional<Spec> parse(DefinitionNode tag, String origin, String where, List<Diagnostic> diagnostics) {
         String text = normalizeText(tag.string("text").orElse(""));
         if (text.codePoints().noneMatch(RankTags::covers) || text.isBlank()) {
-            diagnostics.add(Diagnostic.error(origin, where, "tag: needs text: — the words on the tag, like OWNER."));
+            diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.rank-tags.tag-needs-text-the-words")));
             return Optional.empty();
         }
         String raw = tag.string("text").orElse("").trim();
         if (raw.length() > MAX_TEXT) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "tag.text is " + raw.length() + " characters; a tag holds at most " + MAX_TEXT + ", so it reads \"" + text + "\"."));
+                    Messages.get("console.rank-tags.tag-text-is-characters-a",
+                            "count", raw.length(), "max-text", MAX_TEXT, "text", text)));
         }
         if (text.codePoints().anyMatch(cp -> cp != ' ' && !covers(cp))) {
-            diagnostics.add(Diagnostic.warning(origin, where, "tag.text: the block capitals have no "
-                    + uncovered(text) + ", which " + (uncovered(text).length() == 1 ? "is" : "are") + " left out."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.rank-tags.tag-text-the-block-capitals",
+                    "uncovered", uncovered(text), "count", uncovered(text).length())));
         }
         tag.string("font").map(f -> f.trim().toLowerCase(Locale.ROOT)).filter(f -> !f.equals("block")).ifPresent(f ->
-                diagnostics.add(Diagnostic.warning(origin, where, "tag.font: " + f + " is a ResourcePack AI Studio font "
-                        + "(the game's own or an uploaded one), which this engine cannot draw. Using block.")));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.rank-tags.tag-font-is-a-resourcepack", "font", f))));
         Spec d = Spec.defaults(text);
         String shape = choice(tag, "shape", SHAPES, d.shape(), origin, where, diagnostics);
         String face;
         Optional<String> rawFace = tag.string("face").map(f -> f.trim().toLowerCase(Locale.ROOT));
         if (rawFace.isPresent() && rawFace.get().equals("texture")) {
-            diagnostics.add(Diagnostic.warning(origin, where, "tag.face: texture is made of the game's block textures, "
-                    + "which this engine does not have. Using flat."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.rank-tags.tag-face-texture-is-made")));
             face = "flat";
         } else {
             face = choice(tag, "face", FACES, d.face(), origin, where, diagnostics);
@@ -968,8 +969,8 @@ public final class RankTags {
                 icon = rawIcon.get();
                 iconStyle = choice(tag, "icon-style", ICON_STYLES, "cell", origin, where, diagnostics);
             } else {
-                diagnostics.add(Diagnostic.warning(origin, where, "tag.icon: " + rawIcon.get()
-                        + " is not one of the tag icons (the UI icon set's names, like crown, star or shield). Leaving it off."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.rank-tags.tag-icon-is-not-one", "value", rawIcon.get())));
             }
         }
         Integer pad = tag.integer("padding").isPresent()
@@ -1014,8 +1015,8 @@ public final class RankTags {
         if (options.contains(raw.get())) {
             return raw.get();
         }
-        diagnostics.add(Diagnostic.warning(origin, where, "tag." + key + ": " + raw.get() + " is not one of "
-                + String.join(", ", options) + ". Using " + fallback + "."));
+        diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.rank-tags.tag-is-not-one-of",
+                "key", key, "value", raw.get(), "options", String.join(", ", options), "used", fallback)));
         return fallback;
     }
 
@@ -1027,8 +1028,8 @@ public final class RankTags {
         }
         Optional<Integer> parsed = colour(raw.get());
         if (parsed.isEmpty()) {
-            diagnostics.add(Diagnostic.warning(origin, where, "tag." + key + ": " + raw.get()
-                    + " is not a colour. Write it as \"#e53935\" or a name like red or gold."));
+            diagnostics.add(Diagnostic.warning(origin, where,
+                    Messages.get("console.rank-tags.tag-is-not-a-colour", "key", key, "value", raw.get())));
         }
         return parsed;
     }
@@ -1043,7 +1044,8 @@ public final class RankTags {
         if (v < min || v > max) {
             int clamped = Math.max(min, Math.min(max, v));
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "tag." + key + ": " + v + " is outside " + min + " to " + max + ". Using " + clamped + "."));
+                    Messages.get("console.rank-tags.tag-is-outside-to-using",
+                            "key", key, "value", v, "min", min, "max", max, "used", clamped)));
             return clamped;
         }
         return v;

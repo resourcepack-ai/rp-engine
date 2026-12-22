@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.sync;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -69,7 +71,7 @@ public final class GiveCommands {
         if (command == null || command.isBlank()) return Optional.of("empty");
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
-            if (c < 0x20 || c == 0x7f) return Optional.of("control character");
+            if (c < 0x20 || c == 0x7f) return Optional.of(Messages.get("console.sync.control-character"));
         }
         String body = command.startsWith("/") ? command.substring(1) : command;
         String[] words = body.split(" ");
@@ -78,7 +80,7 @@ public final class GiveCommands {
         switch (root) {
             case "give":
             case "tellraw":
-                if (words.length < 3) return Optional.of("too short");
+                if (words.length < 3) return Optional.of(Messages.get("console.sync.too-short"));
                 return target(words[1], player);
             case "item":
                 // item replace entity <target> <slot> with <item>
@@ -86,12 +88,12 @@ public final class GiveCommands {
                         || !words[1].equalsIgnoreCase("replace")
                         || !words[2].equalsIgnoreCase("entity")
                         || !words[5].equalsIgnoreCase("with")) {
-                    return Optional.of("not an item replace on a player");
+                    return Optional.of(Messages.get("console.sync.not-an-item-replace-on"));
                 }
                 return target(words[3], player);
             case "execute": {
                 var matcher = EXECUTE_SUMMON.matcher(body);
-                if (!matcher.matches()) return Optional.of("execute is only allowed to place a shader object");
+                if (!matcher.matches()) return Optional.of(Messages.get("console.sync.execute-is-only-allowed-to"));
                 Optional<String> who = target(matcher.group(1), player);
                 if (who.isPresent()) return who;
                 return summon(matcher.group(2));
@@ -100,16 +102,16 @@ public final class GiveCommands {
                 return summon(body);
             default:
                 if (RP_ROOTS.contains(root)) return engine(words, player);
-                return Optional.of("command '" + words[0] + "' is not one Studio sends");
+                return Optional.of(Messages.get("console.sync.command-is-not-one-studio", "word", words[0]));
         }
     }
 
     private static Optional<String> engine(String[] words, String player) {
-        if (words.length < 2) return Optional.of("no subcommand");
+        if (words.length < 2) return Optional.of(Messages.get("console.sync.no-subcommand"));
         String sub = words[1].toLowerCase(Locale.ROOT);
         if (RP_SUBCOMMANDS.contains(sub)) {
-            if (words.length != 4) return Optional.of("wrong shape for rp " + sub);
-            if (!CONTENT_ID.matcher(words[2]).matches()) return Optional.of("bad content id");
+            if (words.length != 4) return Optional.of(Messages.get("console.sync.wrong-shape-for-rp", "sub", sub));
+            if (!CONTENT_ID.matcher(words[2]).matches()) return Optional.of(Messages.get("console.sync.bad-content-id"));
             return target(words[3], player);
         }
         if (sub.equals("emote")) {
@@ -117,33 +119,33 @@ public final class GiveCommands {
             // player, by its id. Never a cast (the console form refuses one),
             // and the id is one word, so nothing after it can name anybody.
             boolean flag = words.length == 5 && words[4].equalsIgnoreCase("--showYourself");
-            if (words.length != 4 && !flag) return Optional.of("wrong shape for rp emote");
-            if (!EMOTE_ID.matcher(words[3]).matches()) return Optional.of("bad emote id");
+            if (words.length != 4 && !flag) return Optional.of(Messages.get("console.sync.wrong-shape-for-rp-emote"));
+            if (!EMOTE_ID.matcher(words[3]).matches()) return Optional.of(Messages.get("console.sync.bad-emote-id"));
             return target(words[2], player);
         }
         if (sub.equals("armor")) {
-            if (words.length != 5 || !words[2].equalsIgnoreCase("wear")) return Optional.of("only rp armor wear is allowed");
-            if (!CONTENT_ID.matcher(words[3]).matches()) return Optional.of("bad content id");
+            if (words.length != 5 || !words[2].equalsIgnoreCase("wear")) return Optional.of(Messages.get("console.sync.only-rp-armor-wear-is"));
+            if (!CONTENT_ID.matcher(words[3]).matches()) return Optional.of(Messages.get("console.sync.bad-content-id"));
             return target(words[4], player);
         }
-        return Optional.of("rp " + words[1] + " is not one Studio sends");
+        return Optional.of(Messages.get("console.sync.rp-is-not-one-studio", "word", words[1]));
     }
 
     private static Optional<String> summon(String command) {
         String[] words = command.split(" ", 6);
-        if (words.length < 5) return Optional.of("summon too short");
+        if (words.length < 5) return Optional.of(Messages.get("console.sync.summon-too-short"));
         if (!SUMMONABLE.contains(words[1].toLowerCase(Locale.ROOT))) {
-            return Optional.of("summon of '" + words[1] + "' is not allowed");
+            return Optional.of(Messages.get("console.sync.summon-of-is-not-allowed", "word", words[1]));
         }
         // A display's NBT never needs riders; a rider is how a summon would
         // smuggle in an entity this list would not have allowed.
-        if (command.toLowerCase(Locale.ROOT).contains("passengers")) return Optional.of("summon with passengers");
+        if (command.toLowerCase(Locale.ROOT).contains("passengers")) return Optional.of(Messages.get("console.sync.summon-with-passengers"));
         return Optional.empty();
     }
 
     private static Optional<String> target(String word, String player) {
         if (word.equals("@p")) return Optional.empty();
         if (player != null && word.equalsIgnoreCase(player)) return Optional.empty();
-        return Optional.of("target '" + word + "' is not the addressed player");
+        return Optional.of(Messages.get("console.sync.target-is-not-the-addressed", "word", word));
     }
 }

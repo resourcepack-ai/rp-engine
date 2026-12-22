@@ -9,6 +9,8 @@ import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.MusicInfo;
 import ai.resourcepack.engine.api.SoundInfo;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -68,7 +70,8 @@ public final class MusicDefinitions {
                         ? ContentId.parse(name.trim())
                         : ContentId.of(definition.id().namespace(), name.trim());
                 if (id.isEmpty()) {
-                    diagnostics.add(Diagnostic.warning(origin, where, "tracks: " + name + " is not a sound id."));
+                    diagnostics.add(Diagnostic.warning(origin, where,
+                            Messages.get("console.music.tracks-is-not-a-sound", "name", name)));
                     continue;
                 }
                 SoundInfo sound = known.get(id.get());
@@ -77,17 +80,17 @@ public final class MusicDefinitions {
                     // pack's own sound can be known to be missing now.
                     if (!id.get().namespace().equals("studio")) {
                         diagnostics.add(Diagnostic.warning(origin, where,
-                                "No sound called " + id.get() + ". Declare it in sounds/, or it is skipped."));
+                                Messages.get("console.music.no-sound-called-declare-it",
+                                        "id", id.get())));
                     }
                 } else if (sound.length() <= 0) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            id.get() + " has no length, so the music stops after it. Give the sound a length:, "
-                                    + "or check its file is Ogg Vorbis."));
+                            Messages.get("console.music.has-no-length-so-the", "id", id.get())));
                 }
                 tracks.add(id.get());
             }
             if (tracks.isEmpty()) {
-                diagnostics.add(Diagnostic.error(origin, where, "tracks: names no sounds, so there is nothing to play."));
+                diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.music.tracks-names-no-sounds-so")));
                 continue;
             }
 
@@ -119,7 +122,7 @@ public final class MusicDefinitions {
             int[] to = corner(area.strings("to"));
             if (world.isEmpty() || from == null || to == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "An area needs world:, from: [x, y, z] and to: [x, y, z]. That one is skipped."));
+                        Messages.get("console.music.area-needs-world-from-x")));
                 continue;
             }
             areas.add(MusicPlace.Box.of(world.get(), from, to));
@@ -127,7 +130,7 @@ public final class MusicDefinitions {
         MusicPlace place = new MusicPlace(Set.copyOf(worlds), Set.copyOf(regions), List.copyOf(areas));
         if (place.nowhere()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "where: names no worlds, regions or areas, so it only plays when started by command."));
+                    Messages.get("console.music.where-names-no-worlds-regions")));
         }
         return place;
     }

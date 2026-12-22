@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
 import org.bukkit.command.CommandSender;
 
 /**
@@ -30,6 +31,7 @@ final class Reply {
     /** Adopts what the config said. Called on enable and on every reload. */
     static void style(ChatStyle configured) {
         style = configured == null ? ChatStyle.defaults() : configured;
+        Messages.style(style);
     }
 
     /** The palette, for the few places that colour a line themselves. */
@@ -39,12 +41,17 @@ final class Reply {
 
     /** One line, prefixed, in the body colour. */
     static void to(CommandSender who, String line) {
-        Chat.send(who, style.prefix() + line);
+        // A message an owner emptied in messages.yml says nothing, prefix included.
+        if (!line.isEmpty()) {
+            Chat.send(who, style.prefix() + line);
+        }
     }
 
     /** One line that reports a failure. */
     static void error(CommandSender who, String line) {
-        Chat.send(who, style.prefix() + style.error() + line);
+        if (!line.isEmpty()) {
+            Chat.send(who, style.prefix() + style.error() + line);
+        }
     }
 
     /** Something worth picking out of a sentence — a name, a count, a code. */
@@ -89,10 +96,5 @@ final class Reply {
             return Math.round(bytes / 1024.0) + " KB";
         }
         return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
-    }
-
-    /** "1 item", "2 items". Its absence is the sort of thing that reads as unfinished. */
-    static String plural(int count, String noun) {
-        return count + " " + noun + (count == 1 ? "" : "s");
     }
 }

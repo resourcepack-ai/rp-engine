@@ -7,6 +7,7 @@ import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.ScoreboardInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.font.GlyphAllocator;
 
 import java.util.ArrayList;
@@ -76,12 +77,13 @@ public final class ScoreboardDefinitions {
             List<ScoreboardLayout.Align> aligns = new ArrayList<>();
             readLines(body.raw("lines"), lines, aligns, origin, where, diagnostics);
             if (lines.isEmpty()) {
-                diagnostics.add(Diagnostic.error(origin, where, "lines: has nothing in it, so there is no scoreboard to show."));
+                diagnostics.add(Diagnostic.error(origin, where,
+                        Messages.get("console.scoreboards.lines-has-nothing-in-it")));
                 continue;
             }
             if (lines.size() > MAX_LINES) {
-                diagnostics.add(Diagnostic.warning(origin, where, "lines: has " + lines.size()
-                        + ", and the game draws " + MAX_LINES + ". The rest are left off."));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.scoreboards.lines-has-and-the-game",
+                        "count", lines.size(), "max-lines", MAX_LINES)));
                 lines = new ArrayList<>(lines.subList(0, MAX_LINES));
                 aligns = new ArrayList<>(aligns.subList(0, MAX_LINES));
             }
@@ -89,15 +91,14 @@ public final class ScoreboardDefinitions {
             ScoreboardPanel panel = panel(body, lines.size(), origin, where, diagnostics);
             Integer codepoint = codepoints.get(definition.id());
             if (panel != null && codepoint == null) {
-                diagnostics.add(Diagnostic.error(origin, where, "There is no room left in the Private Use Area "
-                        + "for its background, across icons, screens, HUDs and scoreboards together. It is shown without one."));
+                diagnostics.add(Diagnostic.error(origin, where, Messages.get("console.scoreboards.there-is-no-room-left")));
                 panel = null;
             }
 
             int update = body.integer("update").orElse(20);
             if (update < 1 || update > 1200) {
-                diagnostics.add(Diagnostic.warning(origin, where, "update: " + update
-                        + " is outside 1 to 1200 ticks. Using 20."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.scoreboards.update-is-outside-1-to", "update", update)));
                 update = 20;
             }
             ScoreboardInfo info = ScoreboardInfo.of(definition.id(), body.string("title").orElse(""), lines,
@@ -121,7 +122,7 @@ public final class ScoreboardDefinitions {
                 lines.add(node.string("text").orElse(""));
                 aligns.add(align(node.string("align").orElse("left"), origin, where, diagnostics));
             } else if (entry instanceof List) {
-                diagnostics.add(Diagnostic.warning(origin, where, "A line is text, or text: and align:. A list was skipped."));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.scoreboards.line-is-text-or-text")));
             } else {
                 lines.add(entry == null ? "" : entry.toString());
                 aligns.add(ScoreboardLayout.Align.LEFT);
@@ -140,8 +141,8 @@ public final class ScoreboardDefinitions {
             case "right":
                 return ScoreboardLayout.Align.RIGHT;
             default:
-                diagnostics.add(Diagnostic.warning(origin, where, "align: " + written
-                        + " is not left, center or right. Using left."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.scoreboards.align-is-not-left-center", "value", written)));
                 return ScoreboardLayout.Align.LEFT;
         }
     }
@@ -195,8 +196,9 @@ public final class ScoreboardDefinitions {
 
         ScoreboardPanel panel = builder.build();
         if (panel.height() > 256) {
-            diagnostics.add(Diagnostic.error(origin, where, "Its background would be " + panel.height()
-                    + " pixels tall, and a font glyph can be 256 at most. Use less padding. It is shown without one."));
+            diagnostics.add(Diagnostic.error(origin, where,
+                    Messages.get("console.scoreboards.its-background-would-be-pixels",
+                    "height", panel.height())));
             return null;
         }
         return panel;
@@ -234,8 +236,8 @@ public final class ScoreboardDefinitions {
         }
         double value = written.get();
         if (!Double.isFinite(value) || value < 0 || value > 100) {
-            diagnostics.add(Diagnostic.warning(origin, where, key + ": " + written.get()
-                    + " is not a percentage from 0 to 100. Using " + fallback + "."));
+            diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.scoreboards.not-a-percentage-from-0",
+                    "key", key, "value", written.get(), "used", fallback)));
             return fallback;
         }
         return (int) Math.round(value);
@@ -258,8 +260,8 @@ public final class ScoreboardDefinitions {
         } catch (NumberFormatException e) {
             // Falls through to the warning.
         }
-        diagnostics.add(Diagnostic.warning(origin, where, key + ": " + written
-                + " is not a colour like #10121a. Using black."));
+        diagnostics.add(Diagnostic.warning(origin, where,
+                Messages.get("console.scoreboards.not-a-colour-like-10121a", "key", key, "value", written)));
         return (int) Math.round(opacity * 2.55) << 24;
     }
 

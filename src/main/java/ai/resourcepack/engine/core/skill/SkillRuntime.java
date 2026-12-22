@@ -12,6 +12,7 @@ import ai.resourcepack.engine.api.SkillTargeter;
 import ai.resourcepack.engine.api.Sounds;
 import ai.resourcepack.engine.api.Vfx;
 import ai.resourcepack.engine.api.event.MobSkillEvent;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.entity.MobHooks;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -443,7 +444,8 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
         boolean onKiller = text.startsWith("~");
         SkillParser.Parsed parsed = SkillParser.condition(onKiller ? text.substring(1) : text, onKiller);
         if (!parsed.ok() || parsed.line.conditions.isEmpty()) {
-            warnOnce("tablecond:" + text, "A drop table condition does not parse (" + text + "): " + parsed.error);
+            warnOnce("tablecond:" + text, Messages.get("console.skills.drop-table-condition-does-not",
+                    "text", text, "error", parsed.error));
             return false;
         }
         SkillLine.Cond cond = parsed.line.conditions.get(0);
@@ -497,8 +499,7 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
                 death ? body.getLocation() : null, damage);
         int[] depth = nesting.get();
         if (depth[0] >= MAX_NESTING) {
-            warnOnce("nesting", "A mob skill set off skills " + MAX_NESTING + " deep (two mobs hurting each "
-                    + "other from ~onDamaged?). Stopped there; it happens again without this warning.");
+            warnOnce("nesting", Messages.get("console.skills.mob-skill-set-off-skills", "max-nesting", MAX_NESTING));
             return;
         }
         depth[0]++;
@@ -569,8 +570,8 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
                 continue;
             }
             if (++context.run.executed > MAX_LINES_PER_TICK) {
-                warnOnce("budget:" + line.source, "A mob skill ran " + MAX_LINES_PER_TICK + " lines without "
-                        + "a delay (" + line.source + "); the rest of that run was dropped. Is a skill calling itself?");
+                warnOnce("budget:" + line.source, Messages.get("console.skills.mob-skill-ran-lines-without",
+                        "max-lines-per-tick", MAX_LINES_PER_TICK, "source", line.source));
                 return;
             }
             runLine(context, line);
@@ -632,21 +633,22 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
         }
         SkillRegistry.Mechanic mechanic = registry.findMechanic(line.mechanic);
         if (mechanic == null) {
-            warnOnce("mechanic:" + line.mechanic, "No mechanic " + line.mechanic + " (" + line.source
-                    + "); that line does nothing until a plugin registers it.");
+            warnOnce("mechanic:" + line.mechanic, Messages.get("console.skills.no-mechanic-that-line-does",
+                    "mechanic", line.mechanic, "source", line.source));
             return;
         }
         List<Object> targets = targets(context, line, mechanic.selfByDefault());
         if (debug) {
-            plugin.getLogger().info("[skills] " + context.mob.path() + " ~" + context.triggerName + ": "
-                    + line.text + " -> " + describe(targets));
+            plugin.getLogger().info(Messages.get("console.skills.skills",
+                    "path", context.mob.path(), "trigger-name", context.triggerName, "text", line.text,
+                    "details", describe(targets)));
         }
         try {
             mechanic.run(context, line, targets);
         } catch (RuntimeException e) {
-            warnOnce("threw:" + line.source + line.mechanic, "Mob skill " + line.text + " (" + line.source
-                    + ") failed: " + e);
-            plugin.getLogger().log(Level.FINE, "Mob skill failed", e);
+            warnOnce("threw:" + line.source + line.mechanic, Messages.get("console.skills.mob-skill-failed",
+                    "text", line.text, "source", line.source, "error", e));
+            plugin.getLogger().log(Level.FINE, Messages.get("console.skills.mob-skill-failed-2"), e);
         }
     }
 
@@ -683,13 +685,15 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
     boolean test(SkillContext context, SkillLine.Cond cond, Object subject) {
         SkillRegistry.Condition condition = registry.findCondition(cond.ref.name);
         if (condition == null) {
-            warnOnce("condition:" + cond.ref.name, "No condition " + cond.ref.name + "; it never passes.");
+            warnOnce("condition:" + cond.ref.name,
+                    Messages.get("console.skills.no-condition-it-never-passes", "name", cond.ref.name));
             return false;
         }
         try {
             return condition.test(new SkillCastImpl(this, context, cond.ref.args, subject));
         } catch (RuntimeException e) {
-            warnOnce("cthrew:" + cond.ref.name, "Mob skill condition " + cond + " failed: " + e);
+            warnOnce("cthrew:" + cond.ref.name,
+                    Messages.get("console.skills.mob-skill-condition-failed", "cond", cond, "error", e));
             return false;
         }
     }
@@ -700,8 +704,8 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
         if (state.running >= MAX_RUNNING) {
             if (!state.warnedBudget) {
                 state.warnedBudget = true;
-                plugin.getLogger().warning("A custom mob has " + MAX_RUNNING + " skills waiting at once; "
-                        + "new ones are dropped until some finish.");
+                plugin.getLogger().warning(Messages.get("console.skills.custom-mob-has-skills-waiting",
+                        "max-running", MAX_RUNNING));
             }
             return;
         }
@@ -758,14 +762,14 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
     boolean cast(SkillContext parent, String name, List<Object> targets) {
         Optional<SkillDefinitions.Metaskill> found = metaskill(name, parent.mob);
         if (found.isEmpty()) {
-            warnOnce("skill:" + name, "No metaskill " + name + " for " + parent.mob
-                    + ". Metaskills go in a content pack's skills/ folder.");
+            warnOnce("skill:" + name, Messages.get("console.skills.no-metaskill-for-metaskills-go",
+                    "name", name, "mob", parent.mob));
             return false;
         }
         SkillDefinitions.Metaskill skill = found.get();
         if (parent.depth >= MAX_DEPTH) {
-            warnOnce("depth:" + skill.id, "Metaskill " + skill.id + " was called " + MAX_DEPTH
-                    + " deep; stopped there. Does it call itself without a delay?");
+            warnOnce("depth:" + skill.id, Messages.get("console.skills.metaskill-was-called-deep-stopped",
+                    "id", skill.id, "max-depth", MAX_DEPTH));
             return false;
         }
         String key = "skill:" + skill.id;
@@ -865,7 +869,8 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
             for (String piece : SkillParser.inline(text)) {
                 SkillParser.Parsed parsed = SkillParser.parse(piece);
                 if (!parsed.ok()) {
-                    warnOnce("inline:" + piece, "Skipped " + piece + " in " + source + ": " + parsed.error);
+                    warnOnce("inline:" + piece, Messages.get("console.skills.skipped-in",
+                            "piece", piece, "source", source, "error", parsed.error));
                     continue;
                 }
                 parsed.line.source = source;
@@ -1124,7 +1129,7 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
 
     /** Counts for the startup report: how many mechanics, targeters and conditions there are. */
     public String vocabulary() {
-        return registry.mechanics() + " mechanic names";
+        return Messages.get("console.skills.mechanic-names", "mechanics", registry.mechanics());
     }
 
     /** Ids of every mob that has skills, for tests and the report. */

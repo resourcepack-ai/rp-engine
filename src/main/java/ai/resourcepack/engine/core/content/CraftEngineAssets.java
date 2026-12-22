@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -67,9 +69,8 @@ final class CraftEngineAssets {
         }
         for (Map.Entry<String, Integer> file : pinned.entrySet()) {
             diagnostics.add(Diagnostic.warning(file.getKey(),
-                    file.getValue() + " image" + (file.getValue() == 1 ? " pins its character" : "s pin their characters")
-                            + " with char:. RP Engine gives each icon its character by id, so write :namespace:id: "
-                            + "(or Icons.format) rather than the character itself."));
+                    Messages.get("console.imports.craftengine.image-pins-its-character-with",
+                            "count", file.getValue())));
         }
         for (CraftEngine.Entry entry : pack.entries) {
             switch (entry.section) {
@@ -101,8 +102,7 @@ final class CraftEngineAssets {
         String font = string(entry.body.get("font"));
         if (font != null && !location(font).equals("minecraft:default")) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "is in the font " + font + ". An RP Engine icon goes into the default font, so it shows "
-                            + "anywhere text does rather than only where that font is asked for."));
+                    Messages.get("console.imports.craftengine.in-the-font-an-rp", "font", font)));
         }
 
         Object ref = get(entry.body, "ref");
@@ -126,9 +126,9 @@ final class CraftEngineAssets {
             }
         }
         diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                "is a " + image.rows() + " by " + image.columns() + " grid, so it became " + made + " icons, "
-                        + cell(entry.path(), 0, 0) + " onwards: " + entry.path() + "_<row>_<column>, counted from 0 "
-                        + "as CraftEngine's <image:" + entry.id + ":row:column> counts them."));
+                Messages.get("console.imports.craftengine.by-grid-so-it-became",
+                        "rows", image.rows(), "columns", image.columns(), "made", made,
+                        "first", cell(entry.path(), 0, 0), "path", entry.path(), "id", entry.id)));
     }
 
     static String cell(String path, int row, int column) {
@@ -154,8 +154,8 @@ final class CraftEngineAssets {
                                 List<CraftEngine.Output> out, Set<String> taken, List<Diagnostic> diagnostics) {
         if (!taken.add(path)) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "would be the icon " + path + ", which this pack already uses for something else, so it was "
-                            + "skipped."));
+                    Messages.get("console.imports.craftengine.would-be-the-icon-which",
+                            "path", path)));
             return false;
         }
         out.add(new CraftEngine.Output(ContentKind.FONT, path, icon, entry.origin));
@@ -166,7 +166,8 @@ final class CraftEngineAssets {
     static Image resolve(CraftEngine.Library library, CraftEngine.Entry entry, List<Diagnostic> diagnostics) {
         String file = string(entry.body.get("file"));
         if (file == null) {
-            diagnostics.add(Diagnostic.warning(entry.origin, entry.id, "names no file, so it was skipped."));
+            diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
+                    Messages.get("console.imports.craftengine.names-no-file-so-it")));
             return null;
         }
         String texture = location(file.replace('\\', '/'));
@@ -205,16 +206,16 @@ final class CraftEngineAssets {
             Integer pixels = pngHeight(library, texture);
             if (pixels == null) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "names no height and its PNG (" + texture + ") is not in a loaded pack's resourcepack "
-                                + "folder to measure, so it was skipped."));
+                        Messages.get("console.imports.craftengine.names-no-height-and-its",
+                                "texture", texture)));
                 return null;
             }
             height = Math.max(1, pixels / rows);
         }
         if (height < 1 || height > 256) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "has height " + height + ". An icon is 1 to 256 pixels tall; a negative one is CraftEngine's "
-                            + "way of drawing space, which RP Engine does itself. It was skipped."));
+                    Messages.get("console.imports.craftengine.has-height-an-icon-is",
+                            "height", height)));
             return null;
         }
         Double declaredAscent = number(get(entry.body, "ascent", "y_position"));
@@ -247,13 +248,14 @@ final class CraftEngineAssets {
         CraftEngine.Entry image = target == null ? null : library.images.get(target);
         if (image == null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "refers to the image " + ref + ", which no loaded CraftEngine pack defines, so it was skipped."));
+                    Messages.get("console.imports.craftengine.refers-to-the-image-which",
+                            "ref", ref)));
             return;
         }
         Image resolved = resolve(library, image, new ArrayList<>());
         if (resolved == null || row >= resolved.rows() || column >= resolved.columns()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "refers to a cell " + ref + " does not have, so it was skipped."));
+                    Messages.get("console.imports.craftengine.refers-to-a-cell-does", "ref", ref)));
             return;
         }
         Map<String, Object> icon = icon(resolved, row, column);
@@ -312,7 +314,7 @@ final class CraftEngineAssets {
         String declared = string(entry.body.get("image"));
         if (declared == null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "names no image, which is the only part of an emoji RP Engine can draw, so it was skipped."));
+                    Messages.get("console.imports.craftengine.names-no-image-which-is")));
             return;
         }
         String[] parts = declared.trim().split(":");
@@ -323,8 +325,8 @@ final class CraftEngineAssets {
         Image resolved = image == null ? null : resolve(library, image, new ArrayList<>());
         if (resolved == null || row >= resolved.rows() || column >= resolved.columns()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "draws " + declared + ", which is not an image (or a cell of one) a loaded pack defines, so it "
-                            + "was skipped."));
+                    Messages.get("console.imports.craftengine.draws-which-is-not-an",
+                            "value", declared)));
             return;
         }
         // The icon the image itself became, which is already typed as :id:.
@@ -338,7 +340,8 @@ final class CraftEngineAssets {
             boolean colons = word.length() > 2 && word.startsWith(":") && word.endsWith(":");
             String name = colons ? word.substring(1, word.length() - 1).toLowerCase(Locale.ROOT) : null;
             if (name == null || !ContentId.isValidPath(name) || name.contains(":")) {
-                skipped.add(keyword + " (an RP Engine icon is typed :name:)");
+                skipped.add(Messages.get("console.imports.craftengine.rp-engine-icon-is-typed",
+                        "keyword", keyword));
                 continue;
             }
             if (sameFolder && name.equals(drawn)) {
@@ -346,7 +349,8 @@ final class CraftEngineAssets {
                 continue;
             }
             if (taken.contains(name)) {
-                skipped.add(keyword + " (" + name + " is already another id in this pack)");
+                skipped.add(Messages.get("console.imports.craftengine.already-another-id-in-this",
+                        "keyword", keyword, "name", name));
                 continue;
             }
             taken.add(name);
@@ -354,17 +358,20 @@ final class CraftEngineAssets {
             typed.add(":" + name + ":");
         }
         if (string(entry.body.get("permission")) != null) {
-            skipped.add("the permission " + entry.body.get("permission")
-                    + " (an icon is typed by anybody with rpengine.chat.icons)");
+            skipped.add(Messages.get("console.imports.craftengine.permission-an-icon-is-typed",
+                    "permission", entry.body.get("permission")));
         }
         if (get(entry.body, "content", "format") != null || get(entry.body, "content_overrides") != null) {
-            skipped.add("its chat format (an icon is drawn as itself)");
+            skipped.add(Messages.get("console.imports.craftengine.its-chat-format-an-icon"));
         }
         if (!skipped.isEmpty() || typed.isEmpty()) {
+            String left = skipped.isEmpty() ? ""
+                    : Messages.get("console.imports.craftengine.icon-skipped", "skipped", String.join("; ", skipped));
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    (typed.isEmpty() ? "has no keyword RP Engine can type"
-                            : "is typed as " + String.join(", ", typed) + " with chat.icons on")
-                            + (skipped.isEmpty() ? "." : "; skipped: " + String.join("; ", skipped) + ".")));
+                    typed.isEmpty()
+                            ? Messages.get("console.imports.craftengine.icon-has-no-keyword", "skipped", left)
+                            : Messages.get("console.imports.craftengine.icon-is-typed-as",
+                                    "typed", String.join(", ", typed), "skipped", left)));
         }
     }
 
@@ -389,10 +396,8 @@ final class CraftEngineAssets {
                 // result inherits from. Ours has no inheriting, so it crafts a
                 // fresh result; worth having rather than dropping the recipe.
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "is a " + declared + " recipe. It comes across as an ordinary "
-                                + declared.substring(0, declared.indexOf('_')) + " recipe: the result is made "
-                                + "fresh rather than carrying the source ingredient's data, and the source has to "
-                                + "be unworn and unenchanted to match."));
+                        Messages.get("console.imports.craftengine.recipe-it-comes-across-as",
+                                "value", declared, "becomes", declared.substring(0, declared.indexOf('_')))));
                 type = declared.startsWith("shaped") ? "shaped" : "shapeless";
                 break;
             case "shaped":
@@ -414,9 +419,10 @@ final class CraftEngineAssets {
                 break;
             default:
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        (declared.isEmpty() ? "names no type" : "is a " + declared + " recipe")
-                                + (UNSUPPORTED.contains(declared) ? ", which dyes an item and has no RP Engine "
-                                + "equivalent" : "") + ", so it was skipped."));
+                        Messages.get("console.imports.craftengine.so-it-was-skipped-2",
+                                "kind", (declared.isEmpty() ? Messages.get("console.imports.craftengine.names-no-type") : Messages.get("console.imports.craftengine.recipe",
+                                        "value", declared)),
+                                "why", (UNSUPPORTED.contains(declared) ? Messages.get("console.imports.craftengine.which-dyes-an-item-and") : ""))));
                 return;
         }
         Map<String, Object> recipe = new LinkedHashMap<>();
@@ -428,8 +434,8 @@ final class CraftEngineAssets {
         String resultReference = resultId == null ? null : library.reference(resultId, "minecraft");
         if (resultReference == null) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "makes " + resultId + ", which is not an item a loaded pack or the game has, so the recipe was "
-                            + "skipped."));
+                    Messages.get("console.imports.craftengine.makes-which-is-not-an",
+                            "result-id", resultId)));
             return;
         }
         recipe.put("result", resultReference);
@@ -475,10 +481,8 @@ final class CraftEngineAssets {
         }
         if (!unreadable.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "the ingredient" + (unreadable.size() == 1 ? " " : "s ") + String.join(", ", unreadable)
-                            + (unreadable.size() == 1 ? " is" : " are") + " not one item of a loaded pack or the "
-                            + "game (a tag, a choice of several, or another plugin's item), so the recipe was "
-                            + "skipped rather than made without it."));
+                    Messages.get("console.imports.craftengine.ingredient-is-not-one-item",
+                            "count", unreadable.size(), "unreadable", String.join(", ", unreadable))));
             return;
         }
         List<String> skipped = new ArrayList<>();
@@ -488,8 +492,8 @@ final class CraftEngineAssets {
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    String.join(", ", skipped) + " have no RP Engine equivalent and were skipped. The recipe still "
-                            + "works."));
+                    Messages.get("console.imports.craftengine.have-no-rp-engine-equivalent",
+                            "skipped", String.join(", ", skipped))));
         }
         out.add(new CraftEngine.Output(ContentKind.RECIPE, entry.path(), recipe, entry.origin));
     }
@@ -533,8 +537,8 @@ final class CraftEngineAssets {
                 missing.add("result");
             } else if (reference == null) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        "makes " + resultId + ", which is not an item a loaded pack or the game has, so the recipe "
-                                + "was skipped."));
+                        Messages.get("console.imports.craftengine.makes-which-is-not-an",
+                                "result-id", resultId)));
                 return;
             } else {
                 recipe.put("result", reference);
@@ -547,17 +551,16 @@ final class CraftEngineAssets {
 
         if (!missing.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "has no " + String.join(", ", missing) + ". An RP Engine " + (smithing ? "smithing" : "brewing")
-                            + " recipe needs " + (smithing ? "a template, a base and an addition" : "a container, an "
-                            + "ingredient and a result") + ", so it was skipped."));
+                    Messages.get("console.imports.craftengine.has-no-an-rp-engine",
+                            "missing", String.join(", ", missing),
+                            "station", (smithing ? Messages.get("console.imports.craftengine.smithing") : Messages.get("console.imports.craftengine.brewing")),
+                            "needs", (smithing ? Messages.get("console.imports.craftengine.template-a-base-and-an") : Messages.get("console.imports.craftengine.container-an-ingredient-and-a")))));
             return;
         }
         if (!unreadable.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "the ingredient" + (unreadable.size() == 1 ? " " : "s ") + String.join(", ", unreadable)
-                            + (unreadable.size() == 1 ? " is" : " are") + " not one item of a loaded pack or the "
-                            + "game (a tag, a choice of several, or another plugin's item), so the recipe was "
-                            + "skipped rather than made without it."));
+                    Messages.get("console.imports.craftengine.ingredient-is-not-one-item",
+                            "count", unreadable.size(), "unreadable", String.join(", ", unreadable))));
             return;
         }
         List<String> skipped = new ArrayList<>();
@@ -567,8 +570,8 @@ final class CraftEngineAssets {
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    String.join(", ", skipped) + " have no RP Engine equivalent and were skipped. The recipe still "
-                            + "works."));
+                    Messages.get("console.imports.craftengine.have-no-rp-engine-equivalent",
+                            "skipped", String.join(", ", skipped))));
         }
         out.add(new CraftEngine.Output(ContentKind.RECIPE, entry.path(), recipe, entry.origin));
     }
@@ -613,13 +616,13 @@ final class CraftEngineAssets {
                               List<Diagnostic> diagnostics) {
         if (entry.namespace().equals("minecraft") || truthy(entry.body.get("replace"))) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "replaces a vanilla sound. RP Engine sounds are new events in the pack's own namespace; ship "
-                            + "a vanilla replacement as resourcepack/assets/minecraft/sounds.json instead."));
+                    Messages.get("console.imports.craftengine.replaces-a-vanilla-sound-rp")));
             return;
         }
         List<Object> variants = list(get(entry.body, "sound", "sounds"));
         if (variants.isEmpty()) {
-            diagnostics.add(Diagnostic.warning(entry.origin, entry.id, "names no sound file, so it was skipped."));
+            diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
+                    Messages.get("console.imports.craftengine.names-no-sound-file-so")));
             return;
         }
         Object first = variants.get(0);
@@ -627,12 +630,13 @@ final class CraftEngineAssets {
         String name = detail == null ? string(first) : string(detail.get("name"));
         if (detail != null && "event".equalsIgnoreCase(string(detail.get("type")))) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "plays another sound event, " + name + ", rather than a file, which an RP Engine sound cannot, "
-                            + "so it was skipped."));
+                    Messages.get("console.imports.craftengine.plays-another-sound-event-rather",
+                            "name", name)));
             return;
         }
         if (name == null) {
-            diagnostics.add(Diagnostic.warning(entry.origin, entry.id, "names no sound file, so it was skipped."));
+            diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
+                    Messages.get("console.imports.craftengine.names-no-sound-file-so")));
             return;
         }
         String file = name.trim();
@@ -658,8 +662,8 @@ final class CraftEngineAssets {
         out.add(new CraftEngine.Output(ContentKind.SOUND, entry.path(), sound, entry.origin));
         if (variants.size() > 1) {
             diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                    "picks one of " + variants.size() + " files at random. An RP Engine sound plays one file, so "
-                            + "only " + name + " came across."));
+                    Messages.get("console.imports.craftengine.picks-one-of-files-at",
+                            "count", variants.size(), "name", name)));
         }
         if (detail != null) {
             List<String> skipped = new ArrayList<>();
@@ -668,8 +672,8 @@ final class CraftEngineAssets {
             }
             if (!skipped.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(entry.origin, entry.id,
-                        String.join(", ", skipped) + " have no RP Engine equivalent and were skipped. The sound "
-                                + "itself still plays."));
+                        Messages.get("console.imports.craftengine.have-no-rp-engine-equivalent-and",
+                                "skipped", String.join(", ", skipped))));
             }
         }
     }

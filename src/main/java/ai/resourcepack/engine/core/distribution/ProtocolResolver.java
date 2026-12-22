@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.distribution;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.version.Compatibility;
 
 import org.bukkit.Bukkit;
@@ -64,8 +65,8 @@ public final class ProtocolResolver {
                 // which is what a server without Via genuinely is. Logged
                 // because it means cross-version players silently get the
                 // wrong answer, and that is worth finding in a log.
-                logger.warning("ViaVersion is installed but its API couldn't be read (" + e
-                        + "). Cross-version players will be treated as " + this.serverVersion + ".");
+                logger.warning(Messages.get("console.publishing.viaversion-is-installed-but-its",
+                        "error", e, "server-version", this.serverVersion));
                 api = null;
                 method = null;
             }

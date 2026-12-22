@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.command;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Server;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.Plugin;
@@ -74,11 +76,10 @@ public final class CommandWithdrawal {
                 plugin.getLogger().fine("No syncCommands on this server; completions may lag.");
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
-            plugin.getLogger().warning("Could not withdraw /" + command.getName()
-                    + "; it will answer with its usage line instead: " + e.getMessage());
+            plugin.getLogger().warning(Messages.get("console.general.could-not-withdraw-it-will",
+                    "command", command.getName(), "error", e.getMessage()));
             command.setExecutor((sender, cmd, label, args) -> {
-                sender.sendMessage(EngineCommand.prefix()
-                        + "This server has turned that command off. Use /rp emote.");
+                EngineCommand.say(sender, Messages.get("commands.general.this-server-has-turned-that"));
                 return true;
             });
         }

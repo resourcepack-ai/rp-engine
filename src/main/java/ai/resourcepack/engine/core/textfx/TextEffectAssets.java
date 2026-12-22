@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.textfx;
 import ai.resourcepack.engine.api.Bundle;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.LoadReport;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.PackContributor;
 
 import java.nio.charset.StandardCharsets;
@@ -76,10 +77,8 @@ public final class TextEffectAssets implements PackContributor {
                         .allMatch(bytes -> new String(bytes, StandardCharsets.UTF_8).contains("// rpai-merge:"));
                 if (!merges) {
                     into.warn(bundle.name(), "text-effects", !overlays
-                            ? "This bundle already has its own text shader, and this Minecraft reads no overlays "
-                                    + "(1.20.2+), so its own shader is kept and Text Effects do not draw on this version."
-                            : "This bundle already has its own text shader, so Text Effects "
-                                    + "for this server's version go in an overlay above it, and that shader stops drawing.");
+                            ? Messages.get("console.text-effects.this-bundle-already-has-its")
+                            : Messages.get("console.text-effects.this-bundle-already-has-its-own"));
                 }
                 base = false;
                 root = group.directory() + "/";

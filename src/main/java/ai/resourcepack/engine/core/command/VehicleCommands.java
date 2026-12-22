@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.VehicleInfo;
 import ai.resourcepack.engine.api.VehicleMedium;
 import ai.resourcepack.engine.api.VehicleSeat;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.vehicle.VehicleRuntime;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
@@ -35,15 +36,15 @@ public final class VehicleCommands implements Area {
 
     @Override
     public String title() {
-        return "Vehicles";
+        return Messages.get("help.titles.vehicles");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("vehicles", "list the vehicles, and who fits in them"),
-                Help.of("vehicle", "<id>", "park one where you stand"),
-                Help.of("vehicle", "remove", "take away the one nearest you"));
+                Help.of("vehicles", Messages.get("help.vehicles.list-the-vehicles-and-who")),
+                Help.of("vehicle", "<id>", Messages.get("help.vehicles.park-one-where-you-stand")),
+                Help.of("vehicle", "remove", Messages.get("help.vehicles.take-away-the-one-nearest")));
     }
 
     @Override
@@ -78,11 +79,10 @@ public final class VehicleCommands implements Area {
     private boolean list(CommandSender sender) {
         List<ContentId> ids = new ArrayList<>(vehicles.ids());
         if (ids.isEmpty()) {
-            Reply.to(sender, "No vehicles. A vehicle is a folder called vehicles/ in your content "
-                    + "folder - see FORMAT.md.");
+            Reply.to(sender, Messages.get("commands.vehicles.no-vehicles-a-vehicle-is"));
             return true;
         }
-        Reply.to(sender, ids.size() + (ids.size() == 1 ? " vehicle:" : " vehicles:"));
+        Reply.to(sender, Messages.get("commands.vehicles.vehicle", "count", ids.size()));
         for (ContentId id : ids) {
             Optional<VehicleInfo> info = vehicles.info(id);
             if (info.isEmpty()) {
@@ -102,29 +102,29 @@ public final class VehicleCommands implements Area {
                 }
             }
             String flight = vehicle.medium() == VehicleMedium.AIR && vehicle.flight().needsTakeoffRun()
-                    ? ", takes off at " + vehicle.flight().takeoffSpeed()
+                    ? Messages.get("commands.vehicles.takes-off-at",
+                            "takeoff-speed", vehicle.flight().takeoffSpeed())
                     : "";
-            Reply.to(sender, "  " + id + " - " + vehicle.medium().key()
-                    + ", " + vehicle.speed() + " blocks/s, driver"
-                    + (passengers == 0 ? " only" : " and " + passengers
-                    + (passengers == 1 ? " passenger" : " passengers"))
-                    + flight
-                    + (hidden == 0 ? "" : ", " + hidden
-                    + (hidden == 1 ? " hidden seat" : " hidden seats")));
+            Reply.to(sender, Messages.get("commands.vehicles.blocks-s-driver",
+                    "id", id, "key", vehicle.medium().key(), "speed", vehicle.speed(),
+                    "passengers", (passengers == 0 ? Messages.get("commands.vehicles.only") : Messages.get("commands.vehicles.and-passenger",
+                            "count", passengers)),
+                    "flight", flight,
+                    "hidden-seats", (hidden == 0 ? "" : Messages.get("commands.vehicles.hidden-seat", "count", hidden))));
         }
-        Reply.to(sender, "Park one with /rp vehicle <id>.");
+        Reply.to(sender, Messages.get("commands.vehicles.park-one-with-rp-vehicle"));
         return true;
     }
 
     private boolean spawn(CommandSender sender, String[] args) {
         Location at = Places.standingAt(sender);
         if (at == null || args.length < 2) {
-            Reply.to(sender, "/rp vehicle <id>, as a player.");
+            Reply.to(sender, Messages.get("commands.vehicles.rp-vehicle-id-as-a"));
             return true;
         }
         Optional<Entity> spawned = ContentId.parse(args[1]).flatMap(id -> vehicles.spawn(at, id));
         if (spawned.isEmpty()) {
-            Reply.to(sender, "No vehicle called " + args[1] + ".");
+            Reply.to(sender, Messages.get("commands.vehicles.no-vehicle-called", "name", args[1]));
             return true;
         }
         // Adopted straight away rather than waiting for the next chunk load,
@@ -135,9 +135,9 @@ public final class VehicleCommands implements Area {
         ContentId id = ContentId.parse(args[1]).orElse(null);
         VehicleInfo info = id == null ? null : vehicles.info(id).orElse(null);
         Reply.to(sender, info == null
-                ? "Parked " + args[1] + "."
-                : "Parked " + args[1] + ". Right-click a seat to get in - "
-                        + seatSummary(info) + ".");
+                ? Messages.get("commands.vehicles.parked", "name", args[1])
+                : Messages.get("commands.vehicles.parked-right-click-a-seat",
+                        "name", args[1], "seat-summary", seatSummary(info)));
         return true;
     }
 
@@ -150,21 +150,20 @@ public final class VehicleCommands implements Area {
             }
         }
         if (passengers == 0) {
-            return "it seats the driver only";
+            return Messages.get("commands.vehicles.it-seats-the-driver-only");
         }
-        return "it seats a driver and " + passengers
-                + (passengers == 1 ? " passenger" : " passengers");
+        return Messages.get("commands.vehicles.it-seats-a-driver-and", "count", passengers);
     }
 
     private boolean remove(CommandSender sender) {
         Location at = Places.standingAt(sender);
         if (at == null) {
-            Reply.to(sender, "/rp vehicle remove, as a player.");
+            Reply.to(sender, Messages.get("commands.vehicles.rp-vehicle-remove-as-a"));
             return true;
         }
         List<Entity> found = vehicles.near(at, REACH);
         if (found.isEmpty()) {
-            Reply.to(sender, "No vehicle within " + (int) REACH + " blocks of you.");
+            Reply.to(sender, Messages.get("commands.vehicles.no-vehicle-within-blocks-of", "distance", (int) REACH));
             return true;
         }
         Entity nearest = found.get(0);
@@ -178,7 +177,7 @@ public final class VehicleCommands implements Area {
         }
         String name = vehicles.idOf(nearest).map(ContentId::toString).orElse("it");
         vehicles.remove(nearest);
-        Reply.to(sender, "Removed " + name + ".");
+        Reply.to(sender, Messages.get("commands.vehicles.removed", "name", name));
         return true;
     }
 

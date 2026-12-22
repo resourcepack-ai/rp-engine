@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.command;
 
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.armor3d.Armor3dCatalogue;
 import ai.resourcepack.engine.core.armor3d.Armor3dSet;
 import ai.resourcepack.engine.core.armor3d.Wardrobe;
@@ -41,16 +42,16 @@ public final class Armor3dCommands implements Area {
 
     @Override
     public String title() {
-        return "3D armour";
+        return Messages.get("help.titles.3d-armour");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("armor", "list the 3D armour sets"),
-                Help.of("armor", "wear <set> [player]", "put a whole set on"),
-                Help.of("armor", "give <set> [player]", "hand over its pieces"),
-                Help.of("armor", "self", "see your own, in F5"));
+                Help.of("armor", Messages.get("help.armor.list-the-3d-armour-sets")),
+                Help.of("armor", "wear <set> [player]", Messages.get("help.armor.put-a-whole-set-on")),
+                Help.of("armor", "give <set> [player]", Messages.get("help.armor.hand-over-its-pieces")),
+                Help.of("armor", "self", Messages.get("help.armor.see-your-own-in-f5")));
     }
 
     @Override
@@ -98,11 +99,11 @@ public final class Armor3dCommands implements Area {
     private boolean list(CommandSender sender) {
         Map<String, Armor3dSet> known = sets.all();
         if (known.isEmpty()) {
-            Reply.note(sender, "No 3D armour yet. Sync a Studio pack that has some, "
-                    + "or add a set to a content folder's armor3d/.");
+            Reply.note(sender, Messages.get("commands.armor.no-3d-armour-yet-sync"));
             return true;
         }
-        Reply.heading(sender, "3D armour", Reply.plural(known.size(), "set"));
+        Reply.heading(sender, Messages.get("commands.armor.3d-armour"),
+                Messages.get("commands.armor.set", "count", known.size()));
         for (Armor3dSet set : known.values()) {
             Reply.row(sender, Armor3dCatalogue.label(set), set.name());
         }
@@ -112,21 +113,27 @@ public final class Armor3dCommands implements Area {
     /** {@code wear} puts the set on; {@code give} puts it in the inventory. */
     private boolean hand(CommandSender sender, boolean wear, String[] args) {
         if (args.length < 3) {
-            Reply.error(sender, "Which set? /rp armor " + (wear ? "wear" : "give") + " <set> [player]");
+            Reply.error(sender, wear
+                    ? Messages.get("commands.armor.which-set-rp-armor-wear")
+                    : Messages.get("commands.armor.which-set-rp-armor-give"));
             return true;
         }
         Armor3dSet set = sets.find(args[2]);
         if (set == null) {
-            Reply.error(sender, "No 3D armour called " + Reply.accent(args[2]) + ". /rp armor lists them.");
+            Reply.error(sender, Messages.get("commands.armor.no-3d-armour-called-rp", "name", args[2]));
             return true;
         }
         Player player = Targets.of(sender, args.length >= 4 ? args[3] : null);
         if (player == null) {
-            Reply.error(sender, args.length >= 4 ? "Nobody called " + args[3] + " is online." : "Name a player.");
+            Reply.error(sender, args.length >= 4
+                    ? Messages.get("commands.armor.nobody-called-is-online", "player", args[3])
+                    : Messages.get("commands.armor.name-a-player"));
             return true;
         }
         if (!Targets.permitted(sender, "armor", player)) {
-            Targets.refuse(sender, "armor", wear ? "dress" : "give armour to");
+            Targets.refuse(sender, "armor", wear
+                    ? Messages.get("commands.armor.dress")
+                    : Messages.get("commands.armor.give-armour-to"));
             return true;
         }
         // The same path the API's Armor.wear runs: what they had on goes back
@@ -137,37 +144,38 @@ public final class Armor3dCommands implements Area {
             wardrobe.give(player, set);
         }
         if (wear) {
-            Reply.to(player, "You're wearing " + Reply.accent(set.name()) + ".");
+            Reply.to(player, Messages.get("commands.armor.youre-wearing", "set", set.name()));
             // A body piece with neither displays nor a shader asset is drawn
             // by nobody: the set turned both off.
             boolean bodyHidden = set.pieces().values().stream()
                     .filter(piece -> piece.piece() != Armor3dSet.Piece.HELMET)
                     .anyMatch(piece -> piece.parts().isEmpty() && piece.asset() == null);
             if (bodyHidden) {
-                Reply.note(player, "Nobody sees more of this set than the helmet: its armor3d file has "
-                        + "displays: false and shaders: false. Remove both lines to show the whole set.");
+                Reply.note(player, Messages.get("commands.armor.nobody-sees-more-of-this"));
             } else if (!worn.showsSelf(player) && !worn.drawsItself(player, set)) {
-                Reply.note(player, "Everyone else sees the whole set; you see the helmet. "
-                        + "/rp armor self shows you the rest, in F5.");
+                Reply.note(player, Messages.get("commands.armor.everyone-else-sees-the-whole"));
             }
         } else {
-            Reply.to(player, "Here's " + Reply.accent(set.name()) + ".");
+            Reply.to(player, Messages.get("commands.armor.heres", "set", set.name()));
         }
         if (sender != player) {
-            Reply.to(sender, (wear ? "Dressed " : "Gave ") + player.getName() + " in " + set.name() + ".");
+            Reply.to(sender, wear
+                    ? Messages.get("commands.armor.dressed-in",
+                            "player", player.getName(), "set", set.name())
+                    : Messages.get("commands.armor.gave-in", "player", player.getName(), "set", set.name()));
         }
         return true;
     }
 
     private boolean self(CommandSender sender) {
         if (!(sender instanceof Player)) {
-            Reply.error(sender, "Only a player has a self to see.");
+            Reply.error(sender, Messages.get("commands.armor.only-a-player-has-a"));
             return true;
         }
         boolean now = worn.toggleSelf((Player) sender);
         Reply.to(sender, now
-                ? "You'll see your own 3D armour now, in F5 and in first person. /rp armor self hides it again."
-                : "Your own 3D armour is hidden from you again. Everyone else still sees it.");
+                ? Messages.get("commands.armor.youll-see-your-own-3d")
+                : Messages.get("commands.armor.your-own-3d-armour-is"));
         return true;
     }
 }

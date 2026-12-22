@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -196,8 +198,8 @@ final class NexoOraxen {
                     continue;
                 }
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        mechanic + " is a Nexo/Oraxen mechanic rather than an RP Engine item property, so it was skipped. "
-                                + "The item itself still loads."));
+                        Messages.get("console.imports.nexo-oraxen.nexo-oraxen-mechanic-rather-than",
+                                "mechanic", mechanic)));
             }
             // Eaten things run their commands on the meal, in both plugins.
             boolean edible = out.containsKey("food") || mechanics.node("food").isPresent()
@@ -247,13 +249,12 @@ final class NexoOraxen {
                 if (!parent.equals("item/generated") && !parent.equals("item/handheld")
                         && !parent.equals("item/handheld_rod")) {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "Pack.parent_model " + parent + " is a model Nexo/Oraxen generate from its textures. "
-                                    + "RP Engine draws a flat sprite from the first texture instead; export the model "
-                                    + "to assets/models/ and set Pack.model to keep its shape."));
+                            Messages.get("console.imports.nexo-oraxen.pack-parent-model-is-a",
+                                    "parent", parent)));
                 } else if (layers.size() > 1) {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "only the first of its " + layers.size() + " texture layers is drawn. A flat item here "
-                                    + "has one picture; merge the layers into one PNG."));
+                            Messages.get("console.imports.nexo-oraxen.only-the-first-of-its",
+                                    "count", layers.size())));
                 }
             }
         }
@@ -333,8 +334,7 @@ final class NexoOraxen {
                         out.put("glow", true);
                     } else {
                         diagnostics.add(Diagnostic.warning(origin, id,
-                                "enchantment_glint_override: false hides the glint of an enchanted item, which "
-                                        + "RP Engine has no setting for, so it was skipped."));
+                                Messages.get("console.imports.nexo-oraxen.enchantment-glint-override-false-hides")));
                     }
                     break;
                 case "equippable":
@@ -346,8 +346,8 @@ final class NexoOraxen {
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the components " + String.join(", ", skipped) + " have no RP Engine property and were "
-                            + "skipped. The item itself still loads."));
+                    Messages.get("console.imports.nexo-oraxen.components-have-no-rp-engine",
+                            "skipped", String.join(", ", skipped))));
         }
     }
 
@@ -386,8 +386,7 @@ final class NexoOraxen {
         if (material.equals("ELYTRA") || id.endsWith("_elytra") || (set != null && set.endsWith("_elytra"))) {
             if (equippable != null || layers.find(set, 1).isPresent()) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "is an elytra. Its wings art was not carried across: RP Engine draws worn items on a "
-                                + "player's body only, so it is worn as its material is."));
+                        Messages.get("console.imports.nexo-oraxen.elytra-its-wings-art-was")));
             }
             return;
         }
@@ -397,8 +396,8 @@ final class NexoOraxen {
             slot = armourSlot(declaredSlot);
             if (slot == null) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "equippable.slot " + declaredSlot + " is not head, chest, legs or feet, which are the slots "
-                                + "RP Engine armour is worn in, so it was skipped."));
+                        Messages.get("console.imports.nexo-oraxen.equippable-slot-is-not-head",
+                                "value", declaredSlot)));
                 return;
             }
         } else {
@@ -444,10 +443,11 @@ final class NexoOraxen {
         out.put("armor", slot);
         String folder = slot.equals("legs") ? "humanoid_leggings" : "humanoid";
         diagnostics.add(Diagnostic.warning(origin, id,
-                "is worn as armor: " + slot + ", but no layer art was found for it"
-                        + (set == null ? "" : " (" + set + "_armor_layer_" + layer + ".png, as both plugins name it)")
-                        + ". Ship that PNG in the pack, or put the art at assets/textures/entity/equipment/"
-                        + folder + "/" + id + ".png."));
+                set == null
+                        ? Messages.get("console.imports.nexo-oraxen.worn-as-armor-but-no",
+                                "slot", slot, "folder", folder, "id", id)
+                        : Messages.get("console.imports.nexo-oraxen.worn-as-armor-but-no-layer",
+                                "slot", slot, "set", set, "layer", layer, "folder", folder, "id", id)));
     }
 
     /** {@code nexo:ruby} to {@code ruby}: the set a name refers to, whatever namespace it was written in. */
@@ -512,7 +512,9 @@ final class NexoOraxen {
         for (String name : declared.keys()) {
             Optional<Integer> level = declared.integer(name);
             if (level.isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, id, "Enchantments." + name + " is not a level."));
+                diagnostics.add(Diagnostic.warning(origin, id,
+                        Messages.get("console.imports.nexo-oraxen.enchantments-is-not-a-level",
+                        "name", name)));
                 continue;
             }
             String vanilla = name.toLowerCase(Locale.ROOT);
@@ -547,14 +549,14 @@ final class NexoOraxen {
             Optional<Double> amount = modifier.decimal("amount");
             if (attribute == null || amount.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "an attribute modifier without an attribute and an amount was skipped."));
+                        Messages.get("console.imports.nexo-oraxen.attribute-modifier-without-an-attribute")));
                 continue;
             }
             String operation = modifier.string("operation").map(NexoOraxen::operation).orElse(null);
             if (modifier.string("operation").isPresent() && operation == null) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "the " + attribute + " modifier's operation " + modifier.string("operation").get()
-                                + " is not one RP Engine knows, so it adds."));
+                        Messages.get("console.imports.nexo-oraxen.modifiers-operation-is-not-one",
+                                "attribute", attribute, "operation", modifier.string("operation").get())));
             }
             String slot = modifier.string("slot").map(NexoOraxen::slot).orElse(null);
             if (operation == null && slot == null) {
@@ -649,8 +651,8 @@ final class NexoOraxen {
             boolean anchorOnly = barriers.stream().allMatch(NexoOraxen::atOrigin);
             if (!anchorOnly || barriers.size() > 1) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "has " + barriers.size() + " barrier entries. RP Engine's solid: true is one barrier at the "
-                                + "anchor block, so only that one is solid."));
+                        Messages.get("console.imports.nexo-oraxen.has-barrier-entries-rp-engines",
+                                "count", barriers.size())));
             }
         }
 
@@ -674,14 +676,17 @@ final class NexoOraxen {
         }
         if (boxes.size() > (sized ? 1 : 0)) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has " + boxes.size() + " interaction hitboxes. RP Engine has one, at the anchor"
-                            + (sized ? ", taken from the one at 0,0,0" : ", measured from the model")
-                            + "; the rest were skipped."));
+                    sized
+                            ? Messages.get("console.imports.nexo-oraxen.has-interaction-hitboxes-rp-engine",
+                                    "count", boxes.size())
+                            : Messages.get("console.imports.nexo-oraxen.has-interaction-hitboxes-rp-engine-has",
+                                    "count", boxes.size())));
         }
         for (String other : List.of("shulker", "shulkers", "ghast", "ghasts")) {
             if (hitbox.raw(other) != null) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "hitbox." + other + " has no RP Engine equivalent and was skipped."));
+                        Messages.get("console.imports.nexo-oraxen.hitbox-has-no-rp-engine",
+                                "other", other)));
             }
         }
 
@@ -689,8 +694,7 @@ final class NexoOraxen {
         light(furniture, id, origin, diagnostics, place);
         if (place.containsKey("solid") && place.containsKey("light")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "is both solid and a light. One block cannot be a barrier and a light at once, and RP Engine "
-                            + "keeps the barrier."));
+                    Messages.get("console.imports.nexo-oraxen.both-solid-and-a-light")));
         }
 
         // Facing. Both place on eight facings by default (restricted_rotation
@@ -715,15 +719,16 @@ final class NexoOraxen {
             if (FURNITURE_KEYS.contains(key) || NexoOraxenFurniture.KEYS.contains(key)) continue;
             if (BEHAVIOUR_REASONS.containsKey(key)) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "furniture " + key + " was skipped: " + BEHAVIOUR_REASONS.get(key) + "."));
+                        Messages.get("console.imports.nexo-oraxen.furniture-was-skipped",
+                                "key", key, "reason", Messages.get(BEHAVIOUR_REASONS.get(key)))));
             } else {
                 skipped.add(key);
             }
         }
         if (!skipped.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "furniture " + String.join(", ", skipped) + " have no RP Engine equivalent and were skipped. "
-                            + "The piece itself still places."));
+                    Messages.get("console.imports.nexo-oraxen.furniture-have-no-rp-engine",
+                            "skipped", String.join(", ", skipped))));
         }
         return place;
     }
@@ -734,16 +739,15 @@ final class NexoOraxen {
      * whether to move.
      */
     private static final Map<String, String> BEHAVIOUR_REASONS = Map.of(
-            "beds", "the game only lets a player sleep in a bed block, and wakes anybody lying anywhere else",
-            "bed", "the game only lets a player sleep in a bed block, and wakes anybody lying anywhere else",
-            "farmland_required", "a piece here goes on any floor it may",
-            "farmblock_required", "a piece here goes on any floor it may",
-            "farmland", "a piece here goes on any floor it may",
-            "text_entity", "text floating over a piece is not something RP Engine pieces carry",
-            "text_entities", "text floating over a piece is not something RP Engine pieces carry",
-            "modelengine_id", "a ModelEngine model is ModelEngine's to draw; import its .bbmodel and give the "
-                    + "item that model instead",
-            "blocklocker", "BlockLocker protection is that plugin's own business");
+            "beds", "console.imports.nexo-oraxen.why-game-only-lets-a-player",
+            "bed", "console.imports.nexo-oraxen.why-game-only-lets-a-player",
+            "farmland_required", "console.imports.nexo-oraxen.why-piece-here-goes-on-any",
+            "farmblock_required", "console.imports.nexo-oraxen.why-piece-here-goes-on-any",
+            "farmland", "console.imports.nexo-oraxen.why-piece-here-goes-on-any",
+            "text_entity", "console.imports.nexo-oraxen.why-text-floating-over-a-piece",
+            "text_entities", "console.imports.nexo-oraxen.why-text-floating-over-a-piece",
+            "modelengine_id", "console.imports.nexo-oraxen.why-modelengine-model-is-modelengines-to",
+            "blocklocker", "console.imports.nexo-oraxen.why-blocklocker-protection-is-that-plugins");
 
     /** Furniture keys that are translated, or that only say how their plugin renders it. */
     private static final List<String> FURNITURE_KEYS = List.of(
@@ -792,14 +796,15 @@ final class NexoOraxen {
         } else if (first.length >= 1) {
             y = first[0];
         } else {
-            diagnostics.add(Diagnostic.warning(origin, id, "seat " + seats.get(0) + " is not x,y,z, so it was skipped."));
+            diagnostics.add(Diagnostic.warning(origin, id,
+                    Messages.get("console.imports.nexo-oraxen.seat-is-not-x-y", "seat", seats.get(0))));
             return;
         }
         if (standOffset) {
             y = round(y + ORAXEN_SEAT_LIFT);
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "seat height " + y + " was converted from Oraxen's armour-stand offset (y + " + ORAXEN_SEAT_LIFT
-                            + "). If players sit too high or low, adjust place.seat."));
+                    Messages.get("console.imports.nexo-oraxen.seat-height-was-converted-from",
+                            "y", y, "lift", ORAXEN_SEAT_LIFT)));
         }
         if (x == 0 && z == 0) {
             place.put("seat", y);
@@ -810,15 +815,16 @@ final class NexoOraxen {
             offset.put("z", z);
             place.put("seat", offset);
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "an off-centre seat's side and forward offsets were carried over as written; check it in game."));
+                    Messages.get("console.imports.nexo-oraxen.off-centre-seats-side-and")));
         }
         if (seats.size() > 1) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has " + seats.size() + " seats. RP Engine seats one player per piece, so only the first came across."));
+                    Messages.get("console.imports.nexo-oraxen.has-seats-rp-engine-seats",
+                            "count", seats.size())));
         }
         if (first.length >= 4 && first[3] != 0) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "the seat's own yaw has no RP Engine equivalent; the rider faces the way the piece does."));
+                    Messages.get("console.imports.nexo-oraxen.seats-own-yaw-has-no")));
         }
     }
 
@@ -869,8 +875,8 @@ final class NexoOraxen {
         place.put("light", (int) Math.max(0, Math.min(15, chosen[3])));
         if (lights.size() > 1 || chosen[0] != 0 || chosen[1] != 0 || chosen[2] != 0) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "has " + lights.size() + " light entries. RP Engine lights the anchor block only, at level "
-                            + (int) chosen[3] + "."));
+                    Messages.get("console.imports.nexo-oraxen.has-light-entries-rp-engine",
+                            "count", lights.size(), "level", (int) chosen[3])));
         }
     }
 
@@ -894,11 +900,12 @@ final class NexoOraxen {
         } else if (allowed.size() == 2) {
             place.put("surface", "any");
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "limited_placing allows " + String.join(" and ", allowed) + ". RP Engine allows one surface "
-                            + "or all of them, so it goes on any."));
+                    Messages.get("console.imports.nexo-oraxen.limited-placing-allows-rp-engine",
+                            "allowed", Messages.get("console.imports.nexo-oraxen.limited-placing-and",
+                                    "first", allowed.get(0), "second", allowed.get(1)))));
         } else {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "limited_placing allows no surface at all, so it stays on the floor."));
+                    Messages.get("console.imports.nexo-oraxen.limited-placing-allows-no-surface")));
         }
         // type: ALLOW/DENY only means something beside a list of blocks.
         for (String rule : List.of("block_types", "block_tags", "nexo_blocks", "oraxen_blocks",
@@ -906,7 +913,8 @@ final class NexoOraxen {
             Object value = limited.raw(rule);
             if (value != null && !(value instanceof List && ((List<?>) value).isEmpty())) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "limited_placing." + rule + " has no RP Engine equivalent and was skipped."));
+                        Messages.get("console.imports.nexo-oraxen.limited-placing-has-no-rp",
+                                "rule", rule)));
             }
         }
     }
@@ -938,16 +946,15 @@ final class NexoOraxen {
         }
         if (!unread.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "display properties " + String.join(", ", unread) + " have no RP Engine equivalent: a placed "
-                            + "model renders as its file says, at its real size. They were skipped."));
+                    Messages.get("console.imports.nexo-oraxen.display-properties-have-no-rp",
+                            "unread", String.join(", ", unread))));
         }
         if (scale == null || scale.length == 0) return;
         if (scale.length == 1 || (scale.length == 3 && scale[0] == scale[1] && scale[1] == scale[2])) {
             if (scale[0] != 1) place.put("scale", scale[0]);
         } else {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "its scale is not the same on every axis, and RP Engine scales a placed model by one number, "
-                            + "so it was skipped."));
+                    Messages.get("console.imports.nexo-oraxen.its-scale-is-not-the")));
         }
     }
 
@@ -1025,13 +1032,13 @@ final class NexoOraxen {
                 boolean tiered = tools.stream().anyMatch(tool -> tool.toLowerCase(Locale.ROOT).endsWith("_" + asked));
                 if (tiered && tools.stream().noneMatch(tool -> tool.toLowerCase(Locale.ROOT).contains("wooden_"))) {
                     diagnostics.add(Diagnostic.warning(origin, id,
-                            "breaking.when asks for particular tiers of " + kind + ". RP Engine asks for the kind of "
-                                    + "tool only, so any " + kind + " gets the drop."));
+                            Messages.get("console.imports.nexo-oraxen.breaking-when-asks-for-particular",
+                                    "kind", kind)));
                 }
             } else if (!tools.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, id,
-                        "breaking.when lists " + tools + ", which is not a pickaxe, axe, shovel, hoe or sword, "
-                                + "so no tool is required."));
+                        Messages.get("console.imports.nexo-oraxen.breaking-when-lists-which-is",
+                                "tools", tools)));
             }
             for (DefinitionNode drop : first.nodes("drops")) {
                 Optional<String> dropped = drop.string("oraxen_item").or(() -> drop.string("nexo_item"))
@@ -1050,7 +1057,7 @@ final class NexoOraxen {
         drop.string("best_tool").ifPresent(tool -> out.put("tool", tool.toLowerCase(Locale.ROOT)));
         if (drop.has("minimal_type")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "drop.minimal_type asks for a tier of tool. RP Engine asks for the kind of tool only."));
+                    Messages.get("console.imports.nexo-oraxen.drop-minimal-type-asks-for")));
         }
         drop.string("nexo_item").or(() -> drop.string("oraxen_item")).or(() -> firstLoot(drop))
                 .ifPresent(dropped -> dropOf(dropped, id, namespace, origin, diagnostics, out));
@@ -1061,8 +1068,8 @@ final class NexoOraxen {
                                List<Diagnostic> diagnostics, Map<String, Object> out) {
         if (dropped.startsWith("minecraft:")) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "drops " + dropped + ", and an RP Engine block's drop is one of the pack's own items, "
-                            + "so it drops itself."));
+                    Messages.get("console.imports.nexo-oraxen.drops-and-an-rp-engine",
+                            "dropped", dropped)));
             return;
         }
         out.put("drop", qualified(dropped, namespace));
@@ -1101,8 +1108,8 @@ final class NexoOraxen {
         }
         if (!others.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, id,
-                    "block sounds " + String.join(", ", others) + " were skipped: a custom block here plays its "
-                            + "place sound over the base block's own, and the rest belong to the base block."));
+                    Messages.get("console.imports.nexo-oraxen.block-sounds-were-skipped-a",
+                            "others", String.join(", ", others))));
         }
     }
 
@@ -1140,9 +1147,8 @@ final class NexoOraxen {
             return Optional.of(value);
         }
         diagnostics.add(Diagnostic.warning(origin, id,
-                field + " points at " + reference + ", outside this pack's namespace, and it is not in this "
-                        + "folder, so it was skipped. Copy that namespace's files to resourcepack/assets/"
-                        + declared + "/ to bring it across."));
+                Messages.get("console.imports.nexo-oraxen.points-at-outside-this-packs",
+                        "field", field, "reference", reference, "value", declared)));
         return Optional.empty();
     }
 }

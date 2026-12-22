@@ -11,6 +11,8 @@ import ai.resourcepack.engine.api.Diagnostic;
 import ai.resourcepack.engine.api.DialogInfo;
 import ai.resourcepack.engine.api.LoadReport;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,13 +76,13 @@ public final class DialogDefinitions {
         if (file.isPresent()) {
             if (body.bool("hide-button").orElse(false)) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "hide-button: does nothing on a json: dialog, whose buttons are the file's. Give the button an "
-                                + "empty label and a width of " + DialogHiddenButton.WIDTH + " there instead."));
+                        Messages.get("console.dialogs.hide-button-does-nothing-on",
+                                "width", DialogHiddenButton.WIDTH)));
             }
             String json = readFile == null ? null : readFile.apply(file.get());
             if (json == null || json.isBlank()) {
                 diagnostics.add(Diagnostic.error(origin, where,
-                        "json: " + file.get() + " is not a file in this pack."));
+                        Messages.get("console.dialogs.json-is-not-a-file", "file", file.get())));
                 return Optional.empty();
             }
             // The JSON says what the client does after a click. Whether the
@@ -100,8 +102,8 @@ public final class DialogDefinitions {
         boolean hideButton = body.bool("hide-button").orElse(false);
         if (hideButton && buttons.size() > 1) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "hide-button: hides a dialog's one button at the bottom, and this one has " + buttons.size()
-                            + ", so they all show. Keep one button, or none."));
+                    Messages.get("console.dialogs.hide-button-hides-a-dialogs",
+                            "count", buttons.size())));
             hideButton = false;
         }
         if (buttons.isEmpty() && !body.bool("can_close_with_escape").orElse(Boolean.TRUE)) {
@@ -109,8 +111,7 @@ public final class DialogDefinitions {
             // leave. Refused rather than warned about: the cost of being wrong
             // is a player stuck until they quit.
             diagnostics.add(Diagnostic.error(origin, where,
-                    "This dialog has no buttons and cannot be closed with escape, "
-                            + "so nothing would ever close it."));
+                    Messages.get("console.dialogs.this-dialog-has-no-buttons")));
             return Optional.empty();
         }
 
@@ -133,8 +134,7 @@ public final class DialogDefinitions {
         boolean pauses = body.bool("pause").orElse(!afterAction.equals("none"));
         if (pauses && afterAction.equals("none")) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "pause: true does not go with after: " + after + " — the game refuses a dialog that pauses and "
-                            + "stays open — so this one does not pause."));
+                    Messages.get("console.dialogs.pause-true-does-not-go", "after", after)));
             pauses = false;
         }
         json.append("  \"pause\": ").append(pauses).append(",\n");
@@ -232,8 +232,8 @@ public final class DialogDefinitions {
             return com.google.gson.JsonParser.parseString(json).toString();
         } catch (RuntimeException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "json: " + file + " is not valid JSON, so it is sent exactly as written and the game will "
-                            + "most likely refuse it: " + e.getMessage()));
+                    Messages.get("console.dialogs.json-is-not-valid-json",
+                            "file", file, "error", e.getMessage())));
             return json;
         }
     }
@@ -248,8 +248,8 @@ public final class DialogDefinitions {
         }
         if (DialogInfo.commandName(command.get()) == null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "command: " + command.get() + " is not a command a player can type - one word of a-z, 0-9, _ and -, "
-                            + "up to 32. It still opens with /rp dialog."));
+                    Messages.get("console.dialogs.command-is-not-a-command",
+                            "command", command.get())));
             return dialog;
         }
         return dialog.withCommand(command.get(), body.string("permission").orElse(null));
@@ -294,7 +294,7 @@ public final class DialogDefinitions {
                 return null;
             default:
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "quick-action: " + mode + " is not direct or launcher, so it is direct."));
+                        Messages.get("console.dialogs.quick-action-is-not-direct", "mode", mode)));
                 return new DialogInfo.QuickAction(false, label);
         }
     }
@@ -323,8 +323,8 @@ public final class DialogDefinitions {
             Optional<String> command = declared.get().string(key);
             if (!DialogInfo.CONSOLE_KEY.matcher(key).matches() || command.isEmpty()
                     || DialogInfo.clickCommands(command.get()) == null) {
-                diagnostics.add(Diagnostic.warning(origin, where, "console-commands: " + key
-                        + " is not a key (lower-case letters and digits) with a command, so its button does nothing."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.dialogs.console-commands-is-not-a", "key", key)));
                 continue;
             }
             consoles.put(key, command.get());
@@ -356,7 +356,8 @@ public final class DialogDefinitions {
         for (DefinitionNode node : body.nodes("click-sounds")) {
             Optional<String> command = node.string("command").filter(c -> !c.isBlank());
             if (command.isEmpty()) {
-                diagnostics.add(Diagnostic.warning(origin, where, "click-sounds: an entry has no command: it would be no click's sound."));
+                diagnostics.add(Diagnostic.warning(origin, where,
+                        Messages.get("console.dialogs.click-sounds-an-entry-has")));
                 continue;
             }
             DialogInfo.ClickSound sound = clickSound(node, "click-sounds", origin, where, diagnostics);
@@ -373,8 +374,8 @@ public final class DialogDefinitions {
         DialogInfo.ClickSound read = DialogInfo.ClickSound.of(sound, node.decimal("volume").orElse(null), node.decimal("pitch").orElse(null));
         if (read == null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": \"" + sound + "\" is not a sound event - lower-case letters, digits, _ . - and /, "
-                            + "with a namespace: in front if it has one. The click keeps its sound."));
+                    Messages.get("console.dialogs.not-a-sound-event-lower",
+                            "key", key, "sound", sound)));
         }
         return read;
     }
@@ -423,7 +424,7 @@ public final class DialogDefinitions {
             String name = key.toLowerCase(Locale.ROOT);
             if (!DialogVariables.NAME.matcher(name).matches()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "vars: " + key + " is not a setting name — lower-case letters, digits and _, starting with a letter."));
+                        Messages.get("console.dialogs.vars-is-not-a-setting", "key", key)));
                 continue;
             }
             List<String> values = new ArrayList<>();
@@ -432,7 +433,8 @@ public final class DialogDefinitions {
                     values.add(value);
                 } else {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            "vars: " + key + ": \"" + value + "\" is not a value a setting can hold — letters, digits, _ . and -."));
+                            Messages.get("console.dialogs.vars-is-not-a-value",
+                                    "key", key, "value", value)));
                 }
             }
             if (!values.isEmpty()) {
@@ -455,9 +457,9 @@ public final class DialogDefinitions {
         if (!console.isEmpty()) {
             String command = DialogInfo.clickCommands(String.join("\n", console));
             if (command == null) {
-                diagnostics.add(Diagnostic.warning(origin, where, "console: \"" + String.join("; ", console)
-                        + "\" is not a command (blank, too long, more than " + DialogInfo.MAX_CLICK_COMMANDS
-                        + ", or with a section sign in it), so the button only closes."));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.dialogs.console-is-not-a-command",
+                        "console", String.join("; ", console),
+                        "max-click-commands", DialogInfo.MAX_CLICK_COMMANDS)));
                 return out.append(" }").toString();
             }
             String key = DialogLinks.consoleKey(command);
@@ -473,9 +475,9 @@ public final class DialogDefinitions {
         if (commands.size() > 1) {
             String command = DialogInfo.clickCommands(String.join("\n", commands));
             if (command == null) {
-                diagnostics.add(Diagnostic.warning(origin, where, "command: \"" + String.join("; ", commands)
-                        + "\" is not a list of commands (blank, too long, more than " + DialogInfo.MAX_CLICK_COMMANDS
-                        + ", or with a section sign in one), so the button only closes."));
+                diagnostics.add(Diagnostic.warning(origin, where, Messages.get("console.dialogs.command-is-not-a-list",
+                        "commands", String.join("; ", commands),
+                        "max-click-commands", DialogInfo.MAX_CLICK_COMMANDS)));
                 return out.append(" }").toString();
             }
             String key = DialogLinks.consoleKey(command);
@@ -501,8 +503,7 @@ public final class DialogDefinitions {
         }
         if (node.has("action")) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "action: is not a key on a button. Write what it does instead — "
-                            + "command:, console:, url:, suggest:, copy: or dialog:."));
+                    Messages.get("console.dialogs.action-is-not-a-key")));
         }
         return out.append(" }").toString();
     }

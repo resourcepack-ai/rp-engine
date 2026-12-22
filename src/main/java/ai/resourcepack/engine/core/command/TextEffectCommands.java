@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.TextEffectInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.textfx.ChatTextEffects;
 import ai.resourcepack.engine.core.textfx.TextEffectCatalogue;
 import ai.resourcepack.engine.core.textfx.TextEffectPresets;
@@ -34,15 +35,15 @@ public final class TextEffectCommands implements Area {
 
     @Override
     public String title() {
-        return "Text Effects";
+        return Messages.get("help.titles.text-effects");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("effects", "each Text Effect, drawn in itself"),
-                Help.of("effects", "presets", "the ready-made ones"),
-                Help.of("effect", "<name> [text]", "text in an effect"));
+                Help.of("effects", Messages.get("help.text-effects.each-text-effect-drawn-in")),
+                Help.of("effects", "presets", Messages.get("help.text-effects.ready-made-ones")),
+                Help.of("effect", "<name> [text]", Messages.get("help.text-effects.text-in-an-effect")));
     }
 
     @Override
@@ -64,12 +65,11 @@ public final class TextEffectCommands implements Area {
     private boolean list(CommandSender sender) {
         List<ContentId> ids = effects.ids();
         if (ids.isEmpty()) {
-            Reply.to(sender, "No Text Effects. Make one in Studio, or write one in a content folder's "
-                    + "text-effects/ (/rp effects presets lists the ready-made ones).");
+            Reply.to(sender, Messages.get("commands.text-effects.no-text-effects-make-one"));
             return true;
         }
-        Reply.heading(sender, "Text Effects", Reply.plural(ids.size(), "effect")
-                + ", write one as <fx:name>text</fx>");
+        Reply.heading(sender, Messages.get("commands.text-effects.text-effects"),
+                Messages.get("commands.text-effects.effect-write-one-as-fx", "count", ids.size()));
         for (ContentId id : ids) {
             Optional<TextEffectInfo> info = effects.info(id);
             if (info.isEmpty()) {
@@ -77,19 +77,20 @@ public final class TextEffectCommands implements Area {
             }
             TextEffectInfo effect = info.get();
             String from = effect.source() == TextEffectInfo.Source.STUDIO ? "Studio"
-                    : effect.preset().map(p -> "preset " + p).orElse("own code");
+                    : effect.preset().map(p -> Messages.get("commands.text-effects.preset",
+                            "preset", p)).orElse(Messages.get("commands.text-effects.own-code"));
             Reply.row(sender, id.toString(), effect.color() + " · " + from + " · "
                     + TextEffectTags.apply(effect, effect.name()));
         }
-        Reply.note(sender, "In chat: " + ChatTextEffects.ALL + " for all, or "
-                + ChatTextEffects.PREFIX + "<name> for one.");
+        Reply.note(sender, Messages.get("commands.text-effects.in-chat-for-all-or",
+                "all", ChatTextEffects.ALL, "prefix", ChatTextEffects.PREFIX));
         return true;
     }
 
     private boolean presets(CommandSender sender) {
         List<TextEffectPresets.Preset> all = TextEffectPresets.get().all();
-        Reply.heading(sender, "Presets", Reply.plural(all.size(), "preset")
-                + ", use one with preset: <key> in text-effects/");
+        Reply.heading(sender, Messages.get("commands.text-effects.presets"),
+                Messages.get("commands.text-effects.preset-use-one-with-preset", "count", all.size()));
         for (TextEffectPresets.Preset preset : all) {
             Reply.row(sender, preset.key(), preset.group() + " · " + preset.blurb());
         }
@@ -98,12 +99,12 @@ public final class TextEffectCommands implements Area {
 
     private boolean preview(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp effect <name> [text]. /rp effects lists them.");
+            Reply.to(sender, Messages.get("commands.text-effects.rp-effect-name-text-rp"));
             return true;
         }
         Optional<TextEffectInfo> effect = effects.find(args[1]);
         if (effect.isEmpty()) {
-            Reply.to(sender, "No Text Effect called " + args[1] + ". /rp effects lists them.");
+            Reply.to(sender, Messages.get("commands.text-effects.no-text-effect-called-rp", "name", args[1]));
             return true;
         }
         String text = args.length > 2 ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)) : effect.get().name();

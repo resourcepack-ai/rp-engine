@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.command;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.entity.CustomEntities;
 import ai.resourcepack.engine.core.entity.Spawners;
 import org.bukkit.Bukkit;
@@ -39,17 +40,17 @@ public final class SpawnerCommands implements Area {
 
     @Override
     public String title() {
-        return "Mob spawners";
+        return Messages.get("help.titles.mob-spawners");
     }
 
     @Override
     public List<Help> help() {
         return List.of(
-                Help.of("spawner", "create <name> <mob> [x y z]", "make one"),
-                Help.of("spawner", "set <name> <key> <value>", "tune it"),
-                Help.of("spawner", "remove <name>", "take one away"),
-                Help.of("spawner", "list", "every spawner"),
-                Help.of("spawner", "info <name>", "its settings"));
+                Help.of("spawner", "create <name> <mob> [x y z]", Messages.get("help.spawners.make-one")),
+                Help.of("spawner", "set <name> <key> <value>", Messages.get("help.spawners.tune-it")),
+                Help.of("spawner", "remove <name>", Messages.get("help.spawners.take-one-away")),
+                Help.of("spawner", "list", Messages.get("help.spawners.every-spawner")),
+                Help.of("spawner", "info <name>", Messages.get("help.spawners.its-settings")));
     }
 
     @Override
@@ -64,16 +65,17 @@ public final class SpawnerCommands implements Area {
     @Override
     public boolean run(CommandSender sender, String sub, String[] args) {
         if (args.length < 2) {
-            Reply.to(sender, "/rp spawner <" + String.join("|", VERBS) + "> ...");
+            Reply.to(sender, Messages.get("commands.spawners.rp-spawner", "verbs", String.join("|", VERBS)));
             return true;
         }
         String verb = args[1].toLowerCase(Locale.ROOT);
         if (!VERBS.contains(verb)) {
-            Reply.to(sender, "No spawner verb " + args[1] + ". One of: " + String.join(", ", VERBS) + ".");
+            Reply.to(sender, Messages.get("commands.spawners.no-spawner-verb-one-of",
+                    "name", args[1], "verbs", String.join(", ", VERBS)));
             return true;
         }
         if (!sender.hasPermission("rpengine.spawner." + verb)) {
-            Reply.error(sender, "You need rpengine.spawner." + verb + " for that.");
+            Reply.error(sender, Messages.get("commands.spawners.you-need-rpengine-spawner-for", "verb", verb));
             return true;
         }
         switch (verb) {
@@ -81,68 +83,79 @@ public final class SpawnerCommands implements Area {
                 return create(sender, args);
             case "remove":
                 if (args.length < 3) {
-                    Reply.to(sender, "/rp spawner remove <name>");
+                    Reply.to(sender, Messages.get("commands.spawners.rp-spawner-remove-name"));
                 } else if (spawners.remove(args[2])) {
-                    Reply.to(sender, "Removed spawner " + args[2] + ". Its mobs are still standing.");
+                    Reply.to(sender, Messages.get("commands.spawners.removed-spawner-its-mobs-are",
+                            "name", args[2]));
                 } else {
                     Reply.to(sender, spawners.get(args[2]).isPresent()
-                            ? args[2] + " is a content pack's spawner; remove it from its file."
-                            : "No spawner " + args[2] + ".");
+                            ? Messages.get("commands.spawners.content-packs-spawner-remove-it",
+                                    "name", args[2])
+                            : Messages.get("commands.spawners.no-spawner", "name", args[2]));
                 }
                 return true;
             case "set":
                 if (args.length < 5) {
-                    Reply.to(sender, "/rp spawner set <name> <" + String.join("|", SETTINGS) + "> <value>");
+                    Reply.to(sender, Messages.get("commands.spawners.rp-spawner-set-name-value",
+                            "settings", String.join("|", SETTINGS)));
                     return true;
                 }
                 String problem = spawners.set(args[2], args[3], args[4]);
-                Reply.to(sender, problem == null ? "Spawner " + args[2] + ": " + args[3] + " is " + args[4] + "."
+                Reply.to(sender, problem == null
+                        ? Messages.get("commands.spawners.spawner-is",
+                                "name", args[2], "setting", args[3], "value", args[4])
                         : problem);
                 return true;
             case "info":
                 if (args.length < 3) {
-                    Reply.to(sender, "/rp spawner info <name>");
+                    Reply.to(sender, Messages.get("commands.spawners.rp-spawner-info-name"));
                     return true;
                 }
                 Optional<Spawners.Spawner> found = spawners.get(args[2]);
                 if (found.isEmpty()) {
-                    Reply.to(sender, "No spawner " + args[2] + ".");
+                    Reply.to(sender, Messages.get("commands.spawners.no-spawner", "name", args[2]));
                     return true;
                 }
                 Spawners.Spawner s = found.get();
-                Reply.to(sender, s + (s.saved ? "" : ", from a content pack") + ": " + s.alive() + "/" + s.maxMobs
-                        + " alive, " + s.perSpawn + " every " + trim(s.cooldown) + "s"
-                        + (s.warmup > 0 ? " after " + trim(s.warmup) + "s warm-up" : "")
-                        + ", radius " + trim(s.radius) + ", active within " + trim(s.activationRange)
-                        + (s.leashRange > 0 ? ", leash " + trim(s.leashRange) + (s.healOnLeash ? " (heals)" : "") : "")
-                        + (s.level > 0 ? ", level " + s.level : "") + ".");
+                Reply.to(sender, Messages.get("commands.spawners.alive-every-s-radius-active",
+                        "spawner", s, "origin", (s.saved ? "" : Messages.get("commands.spawners.from-a-content-pack")),
+                        "alive", s.alive(), "max-mobs", s.maxMobs, "per-spawn", s.perSpawn,
+                        "cooldown", trim(s.cooldown),
+                        "warmup", (s.warmup > 0 ? Messages.get("commands.spawners.after-s-warm-up",
+                                "warmup", trim(s.warmup)) : ""),
+                        "radius", trim(s.radius), "activation-range", trim(s.activationRange),
+                        "leash", (s.leashRange > 0 ? s.healOnLeash
+                        ? Messages.get("commands.spawners.leash-heals", "leash", trim(s.leashRange))
+                        : Messages.get("commands.spawners.leash", "leash", trim(s.leashRange)) : ""),
+                        "level", (s.level > 0 ? Messages.get("commands.spawners.level", "level", s.level) : "")));
                 return true;
             default:
                 if (spawners.all().isEmpty()) {
-                    Reply.to(sender, "No spawners. /rp spawner create <name> <mob> makes one where you stand.");
+                    Reply.to(sender, Messages.get("commands.spawners.no-spawners-rp-spawner-create"));
                     return true;
                 }
                 List<String> lines = new ArrayList<>();
                 spawners.all().values().stream().sorted((a, b) -> a.id.compareTo(b.id))
                         .forEach(one -> lines.add(one.id + " (" + one.mob + ", " + one.alive() + "/" + one.maxMobs + ")"));
-                Reply.to(sender, Reply.plural(lines.size(), "spawner") + ": " + String.join(", ", lines));
+                Reply.to(sender, Messages.get("commands.spawners.spawner",
+                        "count", lines.size(), "lines", String.join(", ", lines)));
                 return true;
         }
     }
 
     private boolean create(CommandSender sender, String[] args) {
         if (args.length < 4) {
-            Reply.to(sender, "/rp spawner create <name> <mob> [x y z [world]]");
+            Reply.to(sender, Messages.get("commands.spawners.rp-spawner-create-name-mob"));
             return true;
         }
         String name = args[2].toLowerCase(Locale.ROOT);
         if (!name.matches("[a-z0-9_.-]{1,48}")) {
-            Reply.to(sender, "A spawner's name is letters, digits, _ . and -.");
+            Reply.to(sender, Messages.get("commands.spawners.spawners-name-is-letters-digits"));
             return true;
         }
         Optional<ContentId> mob = ContentId.parse(args[3]);
         if (mob.isEmpty() || creatures.info(mob.get()).isEmpty()) {
-            Reply.to(sender, "No custom mob " + args[3] + ".");
+            Reply.to(sender, Messages.get("commands.spawners.no-custom-mob", "name", args[3]));
             return true;
         }
         Location at = null;
@@ -157,7 +170,7 @@ public final class SpawnerCommands implements Area {
                 at = new Location(world, Double.parseDouble(args[4]), Double.parseDouble(args[5]),
                         Double.parseDouble(args[6]));
             } catch (NumberFormatException e) {
-                Reply.to(sender, "The place is three numbers: x y z.");
+                Reply.to(sender, Messages.get("commands.spawners.place-is-three-numbers-x"));
                 return true;
             }
         } else if (sender instanceof Entity) {
@@ -166,15 +179,15 @@ public final class SpawnerCommands implements Area {
             at = ((BlockCommandSender) sender).getBlock().getLocation().add(0, 1, 0);
         }
         if (at == null) {
-            Reply.to(sender, "From the console: /rp spawner create <name> <mob> <x> <y> <z> [world]");
+            Reply.to(sender, Messages.get("commands.spawners.from-the-console-rp-spawner"));
             return true;
         }
         if (!spawners.create(name, mob.get().toString(), at)) {
-            Reply.to(sender, "There is a spawner called " + name + " already.");
+            Reply.to(sender, Messages.get("commands.spawners.there-is-a-spawner-called", "name", name));
             return true;
         }
-        Reply.to(sender, "Spawner " + name + " keeps one " + mob.get() + " here. Change it with "
-                + "/rp spawner set " + name + " max-mobs 3, cooldown, radius, leash-range...");
+        Reply.to(sender, Messages.get("commands.spawners.spawner-keeps-one-here-change",
+                "name", name, "mob", mob.get()));
         return true;
     }
 

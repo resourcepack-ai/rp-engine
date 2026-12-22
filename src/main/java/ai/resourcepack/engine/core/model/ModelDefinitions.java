@@ -9,6 +9,8 @@ import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.ModelInfo;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,8 +99,8 @@ public final class ModelDefinitions {
                 facing = ModelInfo.Facing.valueOf(declaredFacing.get().trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "facing: " + declaredFacing.get() + " is not one of cardinal, diagonal, free, fixed. "
-                                + "Using cardinal."));
+                        Messages.get("console.models.facing-is-not-one-of",
+                                "value", declaredFacing.get())));
             }
         }
 
@@ -136,7 +138,7 @@ public final class ModelDefinitions {
         int light = body.integer("light").orElse(0);
         if (light < 0 || light > 15) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "light: " + light + " is outside 0-15 and was clamped."));
+                    Messages.get("console.models.light-is-outside-0-15", "light", light)));
         }
 
         ModelInfo.Surface surface = ModelInfo.Surface.FLOOR;
@@ -147,8 +149,8 @@ public final class ModelDefinitions {
                         declaredSurface.get().trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "surface: " + declaredSurface.get()
-                                + " is not floor, wall, ceiling or any. It stays on the floor."));
+                        Messages.get("console.models.surface-is-not-floor-wall",
+                                "value", declaredSurface.get())));
             }
         }
 
@@ -158,8 +160,8 @@ public final class ModelDefinitions {
             drop = ContentId.parse(declaredDrop.get()).orElse(null);
             if (drop == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "drop: " + declaredDrop.get() + " is not a namespace:id. "
-                                + "It gives back the item it was placed from."));
+                        Messages.get("console.models.drop-is-not-a-namespace",
+                                "value", declaredDrop.get())));
             }
         }
 
@@ -173,8 +175,7 @@ public final class ModelDefinitions {
             // and putting that down again is what restores them. Anything else
             // dropped would carry contents no placement can unpack.
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "drop: is ignored on a shulker storage, which always gives back itself with its "
-                            + "contents inside."));
+                    Messages.get("console.models.drop-is-ignored-on-a")));
             drop = null;
         }
 
@@ -183,8 +184,7 @@ public final class ModelDefinitions {
             // One click, and the container comes first in the chain, so the
             // jukebox would never hear one. Said rather than silently true.
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "jukebox: is never reached on a piece with storage:, which takes the click first. "
-                            + "It only opens."));
+                    Messages.get("console.models.jukebox-is-never-reached-on")));
         }
 
         ModelInfo.Furnace furnace = furnace(body, origin, where, diagnostics);
@@ -192,21 +192,20 @@ public final class ModelDefinitions {
             // Both want the plain click and both are a screen of slots. The
             // container came first and keeps the click; the furnace goes.
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "furnace: and storage: both open a screen on a click. It is storage; the furnace "
-                            + "is ignored."));
+                    Messages.get("console.models.furnace-and-storage-both-open")));
             furnace = null;
         }
         ModelInfo.Station station = station(body, origin, where, diagnostics);
         if (station != null && (storage != null || furnace != null)) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "station: and " + (storage != null ? "storage:" : "furnace:") + " both open a screen on a "
-                            + "click, and the station is ignored."));
+                    storage != null
+                            ? Messages.get("console.models.station-and-storage-both-open")
+                            : Messages.get("console.models.station-and-furnace-both-open")));
             station = null;
         }
         if (furnace != null && jukebox != null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "jukebox: is never reached on a piece with furnace:, which takes the click first. "
-                            + "It only cooks."));
+                    Messages.get("console.models.jukebox-is-never-reached-on-a")));
         }
 
         // Absent is TRUE, unlike `solid` beside it: a vehicle driving through a
@@ -230,12 +229,12 @@ public final class ModelDefinitions {
         boolean solid = solidShape || body.bool("solid").orElse(Boolean.FALSE);
         if (body.has("solid") && !solidShape && body.bool("solid").isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "solid: " + body.raw("solid") + " is not true, false or shape. It is not solid."));
+                    Messages.get("console.models.solid-is-not-true-false",
+                            "value", body.raw("solid"))));
         }
         if (solidShape && shape.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "solid: shape needs the model's cubes, and this model could not be measured. "
-                            + "Only the block it stands in is solid."));
+                    Messages.get("console.models.solid-shape-needs-the-models")));
         }
 
         return Optional.of(ModelInfo.of(definition.id(), definition.id(), facing,
@@ -282,7 +281,7 @@ public final class ModelDefinitions {
         }
         if (facing != ModelInfo.Facing.CARDINAL) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "connects: joins pieces that face one of four ways, so it is placed with facing: cardinal."));
+                    Messages.get("console.models.connects-joins-pieces-that-face")));
         }
         return out;
     }
@@ -300,7 +299,7 @@ public final class ModelDefinitions {
         Optional<DefinitionNode> block = body.node("grow");
         if (block.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "grow: should be a block with at least `into:`. It never grows."));
+                    Messages.get("console.models.grow-should-be-a-block")));
             return null;
         }
         DefinitionNode grow = block.get();
@@ -308,7 +307,8 @@ public final class ModelDefinitions {
         ContentId into = declaredInto.flatMap(text -> ContentId.parse(text.trim())).orElse(null);
         if (into == null) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "grow into: " + declaredInto.orElse("(missing)") + " is not a namespace:id. It never grows."));
+                    Messages.get("console.models.grow-into-is-not-a",
+                            "value", declaredInto.orElse("(missing)"))));
             return null;
         }
 
@@ -318,8 +318,8 @@ public final class ModelDefinitions {
             java.util.OptionalLong ticks = Durations.ticks(declaredAfter.get());
             if (ticks.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "grow after: " + declaredAfter.get() + " is not a time like 10s, 200t or 2m. "
-                                + "It may grow at the first check."));
+                        Messages.get("console.models.grow-after-is-not-a",
+                                "value", declaredAfter.get())));
             } else {
                 after = ticks.getAsLong();
             }
@@ -330,7 +330,8 @@ public final class ModelDefinitions {
             Optional<Double> declared = grow.decimal("chance");
             if (declared.isEmpty() || !(declared.get() > 0) || declared.get() > 1) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "grow chance: " + grow.raw("chance") + " should be above 0 and at most 1. Using 1."));
+                        Messages.get("console.models.grow-chance-should-be-above",
+                                "value", grow.raw("chance"))));
             } else {
                 chance = declared.get();
             }
@@ -341,8 +342,8 @@ public final class ModelDefinitions {
             Optional<Integer> declared = grow.integer("light");
             if (declared.isEmpty() || declared.get() < 0 || declared.get() > 15) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "grow light: " + grow.raw("light") + " should be a light level, 0-15. "
-                                + "It grows in any light."));
+                        Messages.get("console.models.grow-light-should-be-a",
+                                "value", grow.raw("light"))));
             } else {
                 light = declared.get();
             }
@@ -364,10 +365,9 @@ public final class ModelDefinitions {
             }
             String problem = null;
             if (grow.into().equals(entry.getKey())) {
-                problem = "grow into: is the piece itself, which would only ever replace itself.";
+                problem = Messages.get("console.models.grow-into-is-the-piece");
             } else if (!model.containsKey(grow.into())) {
-                problem = "grow into: " + grow.into() + " is not an item with a place: block, so there is "
-                        + "nothing to grow into. It never grows.";
+                problem = Messages.get("console.models.grow-into-is-not-an", "into", grow.into());
             }
             if (problem != null) {
                 String origin = definitions.stream()
@@ -401,7 +401,7 @@ public final class ModelDefinitions {
         if (!(raw instanceof List) && !(raw instanceof Map)) {
             // `states: on`, or a state's settings written without a list.
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "states: should be a list of blocks like `- light: 15`. A click does not change it."));
+                    Messages.get("console.models.states-should-be-a-list")));
             return List.of();
         }
         int written = raw instanceof List ? ((List<?>) raw).size() : 1;
@@ -410,15 +410,14 @@ public final class ModelDefinitions {
             // settings, even a one-line one.
             int skipped = written - entries.size();
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "states: " + skipped + (skipped == 1 ? " entry is" : " entries are")
-                            + " not a block of settings like `- light: 15` and "
-                            + (skipped == 1 ? "was" : "were") + " skipped."));
+                    Messages.get("console.models.states-entry-is-not-a", "count", skipped)));
         }
         List<ModelInfo.State> states = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             if (states.size() >= MAX_STATES) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "states: has more than " + MAX_STATES + " entries. The rest were skipped."));
+                        Messages.get("console.models.states-has-more-than-entries",
+                                "max-states", MAX_STATES)));
                 break;
             }
             states.add(state(entries.get(i), i + 1, origin, where, diagnostics));
@@ -428,7 +427,7 @@ public final class ModelDefinitions {
 
     private static ModelInfo.State state(DefinitionNode entry, int index, String origin, String where,
                                          List<Diagnostic> diagnostics) {
-        String label = "state " + index + " ";
+        String label = Messages.get("console.models.state", "index", index);
 
         ContentId model = null;
         Optional<String> declaredModel = entry.string("model");
@@ -436,7 +435,8 @@ public final class ModelDefinitions {
             model = ContentId.parse(declaredModel.get().trim()).orElse(null);
             if (model == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        label + "model: " + declaredModel.get() + " is not a namespace:id. It keeps its model."));
+                        Messages.get("console.models.model-is-not-a-namespace",
+                                "label", label, "value", declaredModel.get())));
             }
         }
 
@@ -445,12 +445,14 @@ public final class ModelDefinitions {
             Optional<Integer> declared = entry.integer("light");
             if (declared.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        label + "light: " + entry.raw("light") + " is not a whole number. It keeps its light."));
+                        Messages.get("console.models.light-is-not-a-whole",
+                                "label", label, "value", entry.raw("light"))));
             } else {
                 light = declared.get();
                 if (light < 0 || light > 15) {
                     diagnostics.add(Diagnostic.warning(origin, where,
-                            label + "light: " + light + " is outside 0-15 and was clamped."));
+                            Messages.get("console.models.light-is-outside-0-15-and",
+                                    "label", label, "light", light)));
                 }
             }
         }
@@ -460,7 +462,8 @@ public final class ModelDefinitions {
             solid = entry.bool("solid").orElse(null);
             if (solid == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        label + "solid: " + entry.raw("solid") + " is not true or false. It stays as it was."));
+                        Messages.get("console.models.solid-is-not-true-or",
+                                "label", label, "value", entry.raw("solid"))));
             }
         }
 
@@ -469,7 +472,8 @@ public final class ModelDefinitions {
             Optional<Double> declared = entry.decimal("turn");
             if (declared.isEmpty() || !Double.isFinite(declared.get())) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        label + "turn: " + entry.raw("turn") + " is not a number of degrees. It does not turn."));
+                        Messages.get("console.models.turn-is-not-a-number",
+                                "label", label, "value", entry.raw("turn"))));
             } else {
                 // 450 and 90 are the same door; folding it keeps the number the
                 // engine works with the one an author would recognise.
@@ -505,8 +509,8 @@ public final class ModelDefinitions {
             if (!ok) {
                 offset = new float[]{0f, 0f, 0f};
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        label + "offset: should be three numbers of blocks, [right, up, forward], each within "
-                                + MAX_SIZE + ". It does not move."));
+                        Messages.get("console.models.offset-should-be-three-numbers",
+                                "label", label, "max-size", MAX_SIZE)));
             }
         }
 
@@ -524,13 +528,12 @@ public final class ModelDefinitions {
         java.util.OptionalLong ticks = Durations.ticks(declared.get());
         if (ticks.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "reset-after: " + declared.get() + " is not a time like 10s, 200t or 2m. "
-                            + "It stays in whatever state it is clicked into."));
+                    Messages.get("console.models.reset-after-is-not-a", "value", declared.get())));
             return 0L;
         }
         if (!body.has("states")) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "reset-after: does nothing without states: to go back from."));
+                    Messages.get("console.models.reset-after-does-nothing-without")));
         }
         return ticks.getAsLong();
     }
@@ -545,8 +548,8 @@ public final class ModelDefinitions {
         String lower = declared.get().trim().toLowerCase(Locale.ROOT);
         if (!SOUND_KEY.matcher(lower).matches()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + declared.get() + " is not a sound key like minecraft:block.wooden_door.open. "
-                            + "It is silent."));
+                    Messages.get("console.models.not-a-sound-key-like",
+                            "key", key, "value", declared.get())));
             return null;
         }
         return lower;
@@ -573,7 +576,7 @@ public final class ModelDefinitions {
                 return ModelInfo.Furnace.of(furnaceKind(named.get(), origin, where, diagnostics), null, null);
             }
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "furnace: should be a block of settings, true, or a type. It cooks nothing."));
+                    Messages.get("console.models.furnace-should-be-a-block")));
             return null;
         }
         DefinitionNode furnace = block.get();
@@ -586,8 +589,8 @@ public final class ModelDefinitions {
             lit = ContentId.parse(declaredModel.get().trim()).orElse(null);
             if (lit == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "furnace lit-model: " + declaredModel.get() + " is not a namespace:id. "
-                                + "The piece looks the same while it burns."));
+                        Messages.get("console.models.furnace-lit-model-is-not",
+                                "value", declaredModel.get())));
             }
         }
         float speed = 1f;
@@ -595,8 +598,8 @@ public final class ModelDefinitions {
             Optional<Double> declared = furnace.decimal("speed");
             if (declared.isEmpty() || !(declared.get() > 0) || declared.get() > 100) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "furnace speed: " + furnace.raw("speed") + " should be a number above 0 and at most 100. "
-                                + "Using 1."));
+                        Messages.get("console.models.furnace-speed-should-be-a",
+                                "value", furnace.raw("speed"))));
             } else {
                 speed = declared.get().floatValue();
             }
@@ -607,7 +610,8 @@ public final class ModelDefinitions {
             screen = ContentId.parse(declaredScreen.get().trim()).orElse(null);
             if (screen == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "furnace screen: " + declaredScreen.get() + " is not a namespace:id. It opens the plain screen."));
+                        Messages.get("console.models.furnace-screen-is-not-a",
+                                "value", declaredScreen.get())));
             }
         }
         return ModelInfo.Furnace.of(kind, furnace.string("title").orElse(null), lit)
@@ -627,7 +631,7 @@ public final class ModelDefinitions {
             Optional<Boolean> on = furnace.bool("effects");
             if (on.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "furnace effects: should be a block of settings, true or false. Using the defaults."));
+                        Messages.get("console.models.furnace-effects-should-be-a")));
             }
             return on.orElse(Boolean.TRUE) ? ModelInfo.Furnace.Effects.DEFAULT : ModelInfo.Furnace.Effects.NONE;
         }
@@ -644,7 +648,8 @@ public final class ModelDefinitions {
             Optional<Integer> declared = effects.integer("light");
             if (declared.isEmpty() || declared.get() < 0 || declared.get() > 15) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "furnace effects light: " + effects.raw("light") + " should be 0-15. It gives no light."));
+                        Messages.get("console.models.furnace-effects-light-should-be",
+                                "value", effects.raw("light"))));
             } else {
                 light = declared.get();
             }
@@ -673,7 +678,7 @@ public final class ModelDefinitions {
         boolean positioned = offset.size() == 3;
         if (!offset.isEmpty() && !positioned) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "furnace effects particles offset: should be [right, up, forward]. They come from the top."));
+                    Messages.get("console.models.furnace-effects-particles-offset-should")));
         }
         double[] at = new double[3];
         if (positioned) {
@@ -684,7 +689,8 @@ public final class ModelDefinitions {
             } catch (NumberFormatException e) {
                 positioned = false;
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "furnace effects particles offset: " + offset + " is not three numbers. They come from the top."));
+                        Messages.get("console.models.furnace-effects-particles-offset-is",
+                                "offset", offset)));
             }
         }
         return new ModelInfo.Furnace.Particles(node.string("type").orElse(standard.type()).trim(),
@@ -706,8 +712,7 @@ public final class ModelDefinitions {
             return ModelInfo.Station.valueOf(key);
         } catch (IllegalArgumentException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "station: " + written + " is not one of crafting_table, enchanting_table, anvil, stonecutter, "
-                            + "smithing_table, grindstone, loom, cartography_table, brewing_stand. It opens nothing."));
+                    Messages.get("console.models.station-is-not-one-of", "value", written)));
             return null;
         }
     }
@@ -728,8 +733,7 @@ public final class ModelDefinitions {
             return ModelInfo.Furnace.Kind.valueOf(key);
         } catch (IllegalArgumentException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "furnace type: " + written + " is not one of furnace, smoker, blast_furnace. "
-                            + "Using furnace."));
+                    Messages.get("console.models.furnace-type-is-not-one", "value", written)));
             return ModelInfo.Furnace.Kind.FURNACE;
         }
     }
@@ -748,7 +752,7 @@ public final class ModelDefinitions {
             Optional<Boolean> on = body.bool("jukebox");
             if (on.isEmpty()) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "jukebox: should be a block of settings or true. It plays nothing."));
+                        Messages.get("console.models.jukebox-should-be-a-block")));
                 return null;
             }
             return on.get() ? ModelInfo.Jukebox.of(1f, 1f, null, null) : null;
@@ -760,8 +764,8 @@ public final class ModelDefinitions {
             Optional<Double> declared = jukebox.decimal("volume");
             if (declared.isEmpty() || !(declared.get() > 0) || declared.get() > 16) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "jukebox volume: " + jukebox.raw("volume") + " should be a number above 0 and "
-                                + "at most 16. Using 1, a vanilla jukebox."));
+                        Messages.get("console.models.jukebox-volume-should-be-a",
+                                "value", jukebox.raw("volume"))));
             } else {
                 volume = declared.get().floatValue();
             }
@@ -773,8 +777,8 @@ public final class ModelDefinitions {
                 // The game clamps a sound's pitch to this range anyway; saying
                 // so here beats an author wondering why 3 sounds like 2.
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "jukebox pitch: " + jukebox.raw("pitch") + " should be between 0.5 and 2. "
-                                + "Using 1."));
+                        Messages.get("console.models.jukebox-pitch-should-be-between",
+                                "value", jukebox.raw("pitch"))));
             } else {
                 pitch = declared.get().floatValue();
             }
@@ -785,8 +789,8 @@ public final class ModelDefinitions {
             playing = ContentId.parse(declaredModel.get().trim()).orElse(null);
             if (playing == null) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "jukebox playing-model: " + declaredModel.get() + " is not a namespace:id. "
-                                + "The piece looks the same while it plays."));
+                        Messages.get("console.models.jukebox-playing-model-is-not",
+                                "value", declaredModel.get())));
             }
         }
         return ModelInfo.Jukebox.of(volume, pitch, jukebox.string("permission").orElse(null), playing);
@@ -813,13 +817,14 @@ public final class ModelDefinitions {
             value = Float.parseFloat(declared.get().trim());
         } catch (NumberFormatException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + declared.get() + " is not a number. Using 0."));
+                    Messages.get("console.models.not-a-number-using-0",
+                            "key", key, "value", declared.get())));
             return 0f;
         }
         if (!Float.isFinite(value) || Math.abs(value) > MAX_SIZE) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + declared.get() + " is further than " + MAX_SIZE
-                            + " blocks from the piece. Using 0."));
+                    Messages.get("console.models.further-than-blocks-from-the",
+                            "key", key, "value", declared.get(), "max-size", MAX_SIZE)));
             return 0f;
         }
         return value;
@@ -844,7 +849,7 @@ public final class ModelDefinitions {
         if (declared.isEmpty()) {
             if (body.has("random")) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "random: should hold rotation:, rotation-step: or scale:. It is ignored."));
+                        Messages.get("console.models.random-should-hold-rotation-rotation")));
             }
             return ModelInfo.Variation.NONE;
         }
@@ -852,14 +857,14 @@ public final class ModelDefinitions {
         float rotation = degrees(random, "rotation", origin, where, diagnostics);
         if (rotation > ModelInfo.Variation.MAX_ROTATION) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "random: rotation: " + rotation + " is more than 180, which is already any direction. "
-                            + "Using 180."));
+                    Messages.get("console.models.random-rotation-is-more-than",
+                            "rotation", rotation)));
         }
         float step = degrees(random, "rotation-step", origin, where, diagnostics);
         if (step > 0f && rotation > 0f && rotation < ModelInfo.Variation.MAX_ROTATION && step > rotation) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "random: rotation-step: " + step + " is more than rotation: " + rotation
-                            + ", so it never turns."));
+                    Messages.get("console.models.random-rotation-step-is-more",
+                            "step", step, "rotation", rotation)));
         }
 
         float low = 1f;
@@ -876,20 +881,21 @@ public final class ModelDefinitions {
                 high = Float.parseFloat(scale.get(1).trim());
             } catch (NumberFormatException e) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "random: scale: " + scale + " is not two numbers. It keeps its own size."));
+                        Messages.get("console.models.random-scale-is-not-two", "scale", scale)));
                 low = 1f;
                 high = 1f;
             }
         } else if (!scale.isEmpty()) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "random: scale: should be two numbers, as [0.8, 1.2] or 0.8-1.2. It keeps its own size."));
+                    Messages.get("console.models.random-scale-should-be-two")));
         }
         for (float each : new float[]{low, high}) {
             if (!Float.isFinite(each) || each < ModelInfo.Variation.MIN_SCALE
                     || each > ModelInfo.Variation.MAX_SCALE) {
                 diagnostics.add(Diagnostic.warning(origin, where,
-                        "random: scale: " + each + " is outside " + ModelInfo.Variation.MIN_SCALE
-                                + " to " + ModelInfo.Variation.MAX_SCALE + " and was clamped."));
+                        Messages.get("console.models.random-scale-is-outside-to",
+                                "each", each, "min-scale", ModelInfo.Variation.MIN_SCALE,
+                                "max-scale", ModelInfo.Variation.MAX_SCALE)));
             }
         }
         return ModelInfo.Variation.of(rotation, step, low, high);
@@ -904,8 +910,8 @@ public final class ModelDefinitions {
         Optional<Double> value = body.decimal(key);
         if (value.isEmpty() || !Double.isFinite(value.get()) || value.get() < 0d) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    "random: " + key + ": " + body.raw(key) + " is not a number of degrees, 0 or more. "
-                            + "Using 0."));
+                    Messages.get("console.models.random-is-not-a-number",
+                            "key", key, "value", body.raw(key))));
             return 0f;
         }
         return value.get().floatValue();
@@ -929,14 +935,16 @@ public final class ModelDefinitions {
             value = Float.parseFloat(declared.get().trim());
         } catch (NumberFormatException e) {
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + declared.get() + " is not a number. Using " + fallback + "."));
+                    Messages.get("console.models.not-a-number-using",
+                            "key", key, "value", declared.get(), "used", fallback)));
             return fallback;
         }
         if (!Float.isFinite(value) || value < MIN_SIZE || value > MAX_SIZE) {
             float clamped = Math.max(MIN_SIZE, Math.min(MAX_SIZE, Float.isFinite(value) ? value : fallback));
             diagnostics.add(Diagnostic.warning(origin, where,
-                    key + ": " + declared.get() + " is outside " + MIN_SIZE + " to " + MAX_SIZE
-                            + ". Using " + clamped + "."));
+                    Messages.get("console.models.outside-to-using",
+                            "key", key, "value", declared.get(), "min-size", MIN_SIZE, "max-size", MAX_SIZE,
+                            "used", clamped)));
             return clamped;
         }
         return value;

@@ -9,6 +9,7 @@ import ai.resourcepack.engine.api.MobState;
 import ai.resourcepack.engine.api.Mobs;
 import ai.resourcepack.engine.api.Sounds;
 import ai.resourcepack.engine.api.event.MobStateChangeEvent;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.model.BoundModels;
 import ai.resourcepack.engine.core.model.RigTags;
@@ -576,7 +577,7 @@ public final class CustomEntities implements Listener, Mobs {
             }
             ItemStack stack = dropStack(worn.getValue().item, 1);
             if (stack == null) {
-                plugin.getLogger().warning("equipment: " + worn.getValue().item + " is no item.");
+                plugin.getLogger().warning(Messages.get("console.mobs.equipment-is-no-item", "item", worn.getValue().item));
                 continue;
             }
             if (modelled) {
@@ -634,7 +635,7 @@ public final class CustomEntities implements Listener, Mobs {
                     mount.setPersistent(true);
                 }
             } catch (IllegalArgumentException e) {
-                plugin.getLogger().warning("mount: " + written + " (" + id + ") is no custom mob and no vanilla mob.");
+                plugin.getLogger().warning(Messages.get("console.mobs.mount-is-no-custom-mob", "value", written, "id", id));
             }
         }
         if (mount != null) {
@@ -1858,7 +1859,8 @@ public final class CustomEntities implements Listener, Mobs {
         if (meta != null) {
             String name = info.name().map(ai.resourcepack.engine.core.TextColours::colour)
                     .orElse(id.path());
-            meta.setDisplayName(ChatColor.RESET + name + ChatColor.RESET + " Spawn Egg");
+            meta.setDisplayName(Messages.get("console.mobs.spawn-egg",
+                    "name", ChatColor.RESET + name + ChatColor.RESET));
             meta.setLore(List.of(ChatColor.GRAY + id.toString()));
             meta.getPersistentDataContainer().set(eggKey, PersistentDataType.STRING, id.toString());
             stack.setItemMeta(meta);
@@ -2076,13 +2078,13 @@ public final class CustomEntities implements Listener, Mobs {
     public static String describe(EntityInfo entity) {
         StringBuilder said = new StringBuilder(entity.type().toLowerCase(Locale.ROOT));
         if (entity.health() > 0) {
-            said.append(" · ").append(trim(entity.health())).append(" hp");
+            said.append(" · ").append(trim(entity.health())).append(Messages.get("console.mobs.hp"));
         }
         if (entity.scale() != 1f) {
             said.append(" · ").append(trim(entity.scale())).append("x");
         }
         if (!entity.animations().isEmpty()) {
-            said.append(" · ").append(entity.animations().size()).append(" anim");
+            said.append(" · ").append(entity.animations().size()).append(Messages.get("console.mobs.anim"));
         }
         entity.model().ifPresent(model -> said.append(" · ").append(model));
         return said.toString();

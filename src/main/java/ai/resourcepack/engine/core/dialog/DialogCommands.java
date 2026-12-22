@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.dialog;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.DialogInfo;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.command.EngineCommand;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -112,8 +113,8 @@ public final class DialogCommands {
             // plugin's command but quietly REPLACES another plugin's alias.
             if (map.getCommand(name) != null) {
                 if (refused.add(name)) {
-                    plugin.getLogger().warning("Dialog " + entry.getValue().id() + " asks for /" + name
-                            + ", which this server already has; give the dialog another command. It still opens with /rp dialog.");
+                    plugin.getLogger().warning(Messages.get("console.dialogs.dialog-asks-for-which-this",
+                            "id", entry.getValue().id(), "name", name));
                 }
                 continue;
             }
@@ -167,7 +168,7 @@ public final class DialogCommands {
             Object server = Bukkit.getServer();
             return (CommandMap) server.getClass().getMethod("getCommandMap").invoke(server);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "Could not reach the command map; dialogs open with /rp dialog only.", e);
+            plugin.getLogger().log(Level.WARNING, Messages.get("console.dialogs.could-not-reach-the-command"), e);
             return null;
         }
     }
@@ -249,7 +250,7 @@ public final class DialogCommands {
             super(name);
             this.id = info.id();
             this.dialogPermission = info.permission().orElse(null);
-            setDescription("Opens the " + info.name() + " dialog.");
+            setDescription(Messages.get("console.dialogs.opens-the-dialog", "info", info.name()));
             setUsage("/" + name + " [player]");
             if (dialogPermission != null) {
                 setPermission(dialogPermission);
@@ -259,12 +260,12 @@ public final class DialogCommands {
         @Override
         public boolean execute(CommandSender sender, String label, String[] args) {
             if (!(sender instanceof Player player)) {
-                EngineCommand.say(sender, "/" + label + " opens a dialog on whoever types it. "
-                        + "From here, /rp dialog " + id + " <player> opens it on somebody.");
+                EngineCommand.say(sender, Messages.get("players.dialogs.command-from-console",
+                        "label", label, "id", id));
                 return true;
             }
             if (dialogPermission != null && !player.hasPermission(dialogPermission)) {
-                EngineCommand.say(player, "You do not have permission to open that.");
+                EngineCommand.say(player, Messages.get("players.dialogs.no-permission"));
                 return true;
             }
             Map<String, String> values = new LinkedHashMap<>();
@@ -281,15 +282,15 @@ public final class DialogCommands {
                 }
             }
             if (!dialogs.supported()) {
-                EngineCommand.say(player, "Dialogs need Minecraft 1.21.6 or newer on the server.");
+                EngineCommand.say(player, Messages.get("players.dialogs.minecraft-too-old"));
                 return true;
             }
             if (!dialogs.canShow(player, id)) {
-                EngineCommand.say(player, "That dialog is drawn in a resource pack you are not holding.");
+                EngineCommand.say(player, Messages.get("players.dialogs.pack-not-held"));
                 return true;
             }
             if (!dialogs.show(player, id, values)) {
-                EngineCommand.say(player, "The game would not open that dialog. The console says why.");
+                EngineCommand.say(player, Messages.get("players.dialogs.did-not-open"));
             }
             return true;
         }

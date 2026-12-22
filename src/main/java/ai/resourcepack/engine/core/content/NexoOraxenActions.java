@@ -3,6 +3,8 @@ package ai.resourcepack.engine.core.content;
 import ai.resourcepack.engine.api.DefinitionNode;
 import ai.resourcepack.engine.api.Diagnostic;
 
+import ai.resourcepack.engine.core.Messages;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,8 +74,7 @@ final class NexoOraxenActions {
             if (soulbound.decimal("lose_chance").orElse(0d) <= 0) {
                 out.put("keep-on-death", true);
             } else {
-                notes.add("soulbound with a lose_chance: RP Engine's keep-on-death always keeps it, so it is "
-                        + "kept every time");
+                notes.add(Messages.get("console.imports.nexo-oraxen.soulbound-with-a-lose-chance"));
                 out.put("keep-on-death", true);
             }
         });
@@ -102,12 +103,11 @@ final class NexoOraxenActions {
         for (DefinitionNode event : mechanic.nodes("events")) {
             String click = event.string("click").orElse("BOTH").trim().toUpperCase(Locale.ROOT);
             if (click.equals("LEFT")) {
-                notes.add("a left-click event: a left click on a placed piece breaks it here, so it was skipped");
+                notes.add(Messages.get("console.imports.nexo-oraxen.left-click-event-a-left"));
                 continue;
             }
             if (click.equals("BOTH")) {
-                notes.add("a click: BOTH event runs on the right click only; a left click on a placed piece "
-                        + "breaks it here");
+                notes.add(Messages.get("console.imports.nexo-oraxen.click-both-event-runs-on"));
             }
             for (DefinitionNode action : event.nodes("actions")) {
                 List<Map<String, Object>> steps = new ArrayList<>();
@@ -116,8 +116,8 @@ final class NexoOraxenActions {
                             .replace('-', '_');
                     String command = stripSlash(ImportedActions.placeholders(action.string("command").get()));
                     if (executor.equals("OP_PLAYER")) {
-                        notes.add("an op_player command (" + command + ") was skipped: running a command as an "
-                                + "opped player is not a step here, so write it as console or run");
+                        notes.add(Messages.get("console.imports.nexo-oraxen.op-player-command-was-skipped",
+                                "command", command));
                     } else {
                         steps.add(ImportedActions.step(executor.equals("CONSOLE") ? "console" : "run", command));
                     }
@@ -144,19 +144,20 @@ final class NexoOraxenActions {
         for (String condition : conditions) {
             String checked = ImportedActions.permissionOf(condition);
             if (checked == null) {
-                notes.add(where + " behind the condition " + condition + " was skipped: actions here have no "
-                        + "branches, and a permission is the only check they can make");
+                notes.add(Messages.get("console.imports.nexo-oraxen.behind-the-condition-was-skipped",
+                        "where", where, "condition", condition));
                 return;
             }
             if (permission != null && !permission.equals(checked)) {
-                notes.add(where + " checking two permissions was skipped");
+                notes.add(Messages.get("console.imports.nexo-oraxen.checking-two-permissions-was-skipped",
+                        "where", where));
                 return;
             }
             permission = checked;
         }
         if (!actions.addGated("interact", permission, steps)) {
-            notes.add(where + " behind the permission " + permission + " was skipped: another of its click "
-                    + "actions already asks for a different one, and a permission step stops everything after it");
+            notes.add(Messages.get("console.imports.nexo-oraxen.behind-the-permission-was-skipped",
+                    "where", where, "permission", permission));
         }
     }
 
@@ -184,7 +185,7 @@ final class NexoOraxenActions {
             }
             Matcher tagged = TAGGED.matcher(rest);
             if (!tagged.matches()) {
-                notes.add("the action " + line + " is not one RP Engine reads, so it was skipped");
+                notes.add(Messages.get("console.imports.nexo-oraxen.action-is-not-one-rp", "line", line));
                 continue;
             }
             String verb = tagged.group(1).toLowerCase(Locale.ROOT);
@@ -205,7 +206,8 @@ final class NexoOraxenActions {
                             number(meta.get("volume")), number(meta.get("pitch")))));
                     break;
                 default:
-                    notes.add("the [" + verb + "] action has no RP Engine step and was skipped");
+                    notes.add(Messages.get("console.imports.nexo-oraxen.action-has-no-rp-engine",
+                            "verb", verb));
             }
         }
         return out;
@@ -224,8 +226,7 @@ final class NexoOraxenActions {
             steps.add(ImportedActions.step("run", stripSlash(ImportedActions.placeholders(command))));
         }
         if (!commands.strings("opped_player").isEmpty()) {
-            notes.add("commands.opped_player was skipped: running a command as an opped player is not a step "
-                    + "here, so write those as console commands");
+            notes.add(Messages.get("console.imports.nexo-oraxen.commands-opped-player-was-skipped"));
         }
         if (commands.bool("one_usage").orElse(Boolean.FALSE)) {
             steps.add(ImportedActions.step("take", 1));
@@ -256,8 +257,8 @@ final class NexoOraxenActions {
                     String button = parts.length > 1 ? parts[1].toLowerCase(Locale.ROOT) : "all";
                     String target = parts.length > 2 ? parts[2].toLowerCase(Locale.ROOT) : "all";
                     if (!target.equals("all")) {
-                        notes.add("custom." + name + " fires only on a click at " + target + "; RP Engine clicks "
-                                + "are on anything, so it does too");
+                        notes.add(Messages.get("console.imports.nexo-oraxen.custom-fires-only-on-a",
+                                "name", name, "target", target));
                     }
                     if (!button.equals("left")) triggers.add("right_click");
                     if (!button.equals("right")) triggers.add("left_click");
@@ -273,8 +274,11 @@ final class NexoOraxenActions {
                     triggers.add("break");
                     break;
                 default:
-                    notes.add("custom." + name + "'s event " + (event.isEmpty() ? "(none)" : parts[0])
-                            + " has no RP Engine trigger, so it was skipped");
+                    notes.add(event.isEmpty()
+                            ? Messages.get("console.imports.nexo-oraxen.custom-s-event-none-has",
+                                    "name", name)
+                            : Messages.get("console.imports.nexo-oraxen.custom-s-event-has-no",
+                                    "name", name, "event", parts[0]));
                     continue;
             }
             List<Map<String, Object>> steps = new ArrayList<>();
@@ -291,8 +295,8 @@ final class NexoOraxenActions {
             for (String condition : one.strings("conditions")) {
                 String checked = ImportedActions.permissionOf(condition);
                 if (checked == null || (permission != null && !permission.equals(checked))) {
-                    notes.add("custom." + name + " behind the condition " + condition + " was skipped: actions "
-                            + "here have no branches, and a permission is the only check they can make");
+                    notes.add(Messages.get("console.imports.nexo-oraxen.custom-behind-the-condition-was",
+                            "name", name, "condition", condition));
                     skip = true;
                     break;
                 }
@@ -301,8 +305,8 @@ final class NexoOraxenActions {
             if (skip) continue;
             for (String trigger : triggers) {
                 if (!actions.addGated(trigger, permission, steps)) {
-                    notes.add("custom." + name + " was skipped: another mechanic on " + trigger + " already asks "
-                            + "for a different permission");
+                    notes.add(Messages.get("console.imports.nexo-oraxen.custom-was-skipped-another-mechanic",
+                            "name", name, "trigger", trigger));
                 }
             }
         }
@@ -323,7 +327,7 @@ final class NexoOraxenActions {
         }
         DefinitionNode effects = food.node("effects").orElse(DefinitionNode.empty());
         if (!effects.keys().isEmpty() && food.decimal("effect_probability").orElse(1d) < 1d) {
-            notes.add("food effects with an effect_probability below 1 were skipped: an action always runs");
+            notes.add(Messages.get("console.imports.nexo-oraxen.food-effects-with-an-effect"));
         } else {
             for (String type : effects.keys()) {
                 DefinitionNode effect = effects.node(type).orElse(DefinitionNode.empty());
@@ -339,7 +343,7 @@ final class NexoOraxenActions {
             } else if (vanilla != null) {
                 actions.add("consume", "console", "give {player} minecraft:" + vanilla.toLowerCase(Locale.ROOT));
             } else {
-                notes.add("food.replacement names another plugin's item, which RP Engine cannot give");
+                notes.add(Messages.get("console.imports.nexo-oraxen.food-replacement-names-another-plugins"));
             }
         });
     }

@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.core.armor3d;
 
 import ai.resourcepack.common.scheduler.Tasks;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.model.DisplayCarry;
 import ai.resourcepack.engine.core.model.DisplayLatency;
@@ -300,7 +301,9 @@ public final class WornArmour implements Listener {
             long now = System.currentTimeMillis();
             if (now - lastFailureLog > 10_000) {
                 lastFailureLog = now;
-                plugin.getLogger().log(java.util.logging.Level.WARNING, "3D armour tick failed for " + player.getName(), e);
+                plugin.getLogger().log(java.util.logging.Level.WARNING,
+                        Messages.get("console.armor.3d-armour-tick-failed-for",
+                        "player", player.getName()), e);
             }
         }
     }

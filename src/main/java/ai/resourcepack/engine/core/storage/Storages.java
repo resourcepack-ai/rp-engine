@@ -4,9 +4,10 @@ import ai.resourcepack.dialogruntime.ItemBytes;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Sounds;
 import ai.resourcepack.engine.api.StorageSpec;
+import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.sound.SoundAt;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.SoundCategory;
@@ -162,10 +163,9 @@ public final class Storages implements Listener {
             } catch (IOException e) {
                 // Opened empty, this would be saved back empty the moment it
                 // closed. Refused instead, and the bytes stay put.
-                plugin.getLogger().severe("Did not open " + holder.key() + ": its contents are "
-                        + e.getMessage());
-                player.sendMessage(ChatColor.RED + "This container's contents could not be read, so it was "
-                        + "not opened. Nothing in it has been touched.");
+                plugin.getLogger().severe(Messages.get("console.containers.did-not-open-its-contents",
+                        "key", holder.key(), "error", e.getMessage()));
+                Chat.send(player, Messages.get("players.containers.not-readable"));
                 return false;
             }
             live = new Live(holder.key(), holder, spec, at);
@@ -305,7 +305,8 @@ public final class Storages implements Listener {
                     ItemBytes.write(contents.toArray(new ItemStack[0])));
             stack.setItemMeta(meta);
         } catch (IOException | RuntimeException e) {
-            plugin.getLogger().severe("Could not keep a container's contents in its item: " + e.getMessage());
+            plugin.getLogger().severe(Messages.get("console.containers.could-not-keep-a-containers",
+                    "error", e.getMessage()));
         }
     }
 
@@ -441,18 +442,20 @@ public final class Storages implements Listener {
     private void quarantine(StorageHolder holder, IOException why) {
         String name = holder.key().replaceAll("[^A-Za-z0-9_.-]", "_").toLowerCase(Locale.ROOT);
         Path file = plugin.getDataFolder().toPath().resolve("unreadable-storage").resolve(name + ".bin");
-        String message = "The contents of " + holder.key() + " could not be read (" + why.getMessage()
-                + ") and what they were stored on is gone.";
+        String message = Messages.get("console.containers.contents-of-could-not-be",
+                "key", holder.key(), "error", why.getMessage());
         if (holder instanceof PdcStorage) {
             byte[] bytes = ((PdcStorage) holder).raw();
             if (bytes != null) {
                 try {
                     Files.createDirectories(file.getParent());
                     Files.write(file, bytes);
-                    plugin.getLogger().severe(message + " The raw bytes are saved in " + file + ".");
+                    plugin.getLogger().severe(Messages.get("console.containers.raw-bytes-are-saved-in",
+                            "message", message, "file", file));
                     return;
                 } catch (IOException e) {
-                    message += " Saving the raw bytes failed too: " + e.getMessage() + ".";
+                    message += Messages.get("console.containers.saving-the-raw-bytes-failed",
+                            "error", e.getMessage());
                 }
             }
         }

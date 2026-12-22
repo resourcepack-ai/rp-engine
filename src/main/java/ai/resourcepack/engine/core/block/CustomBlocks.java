@@ -5,6 +5,8 @@ import ai.resourcepack.engine.api.BlockInfo;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemAction;
 import ai.resourcepack.engine.api.Items;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -260,10 +262,12 @@ public final class CustomBlocks implements Listener {
             }
             if (missing > 0) {
                 boolean none = states.existing(block).isEmpty();
-                log.warning("No " + block.base().name().toLowerCase(Locale.ROOT) + " states left for "
-                        + block.id() + (none ? ". It loads as an item but cannot be placed."
-                        : ": " + missing + " of its " + block.states().size()
-                        + " states have none, and it is placed in its first state instead."));
+                log.warning(none
+                        ? Messages.get("console.blocks.no-states-left-for-it",
+                                "base", block.base().name().toLowerCase(Locale.ROOT), "id", block.id())
+                        : Messages.get("console.blocks.no-states-left-for-of",
+                                "base", block.base().name().toLowerCase(Locale.ROOT), "id", block.id(),
+                                "missing", missing, "count", block.states().size()));
             }
         }
         if (allocated) {
@@ -277,21 +281,21 @@ public final class CustomBlocks implements Listener {
         String shape = block.shape().name().toLowerCase(Locale.ROOT);
         Optional<String> before = states.existingShaped(block);
         if (before.isPresent()) {
-            return block.id() + " is a " + shape + " made of " + before.get()
-                    + ", which this server version does not have. It loads as an item but cannot be placed.";
+            return Messages.get("console.blocks.made-of-which-this-server",
+                    "id", block.id(), "shape", shape, "before", before.get());
         }
         if (block.takes().isPresent()) {
-            return block.id() + " asks for " + block.takes().get() + ", which is taken by another block or does "
-                    + "not exist on this server. It loads as an item but cannot be placed.";
+            return Messages.get("console.blocks.asks-for-which-is-taken",
+                    "id", block.id(), "takes", block.takes().get());
         }
         long available = BlockStates.pool(block.shape()).stream().filter(CustomBlocks::exists).count();
         if (available == 0) {
-            return block.id() + " is a " + shape + ", and this server version has none of the blocks a "
-                    + shape + " is made of (" + String.join(", ", BlockStates.pool(block.shape()))
-                    + "; they arrived in 1.21). It loads as an item but cannot be placed.";
+            return Messages.get("console.blocks.and-this-server-version-has",
+                    "id", block.id(), "shape", shape,
+                    "blocks", String.join(", ", BlockStates.pool(block.shape())));
         }
-        return "Every " + shape + " this server can make is taken (" + available + " of them), so " + block.id()
-                + " loads as an item but cannot be placed. Name a vanilla " + shape + " to take with base:.";
+        return Messages.get("console.blocks.every-this-server-can-make",
+                "shape", shape, "available", available, "id", block.id());
     }
 
     /** Whether this server has a block called that. */
@@ -342,9 +346,8 @@ public final class CustomBlocks implements Listener {
                     if (before != null && !before.block().id().equals(block.id())) {
                         // Only possible for plants given out while tripwire was
                         // frozen, on a server that has since thawed it.
-                        log.warning(block.id() + " and " + before.block().id() + " look the same to this server: "
-                                + "they were made while Paper froze tripwire updates, and it no longer does. Turn "
-                                + "block-updates.disable-tripwire-updates back on in config/paper-global.yml.");
+                        log.warning(Messages.get("console.blocks.and-look-the-same-to",
+                                "id", block.id(), "id-2", before.block().id()));
                     }
                 });
             }
@@ -773,7 +776,8 @@ public final class CustomBlocks implements Listener {
             }
         }
         if (made.isEmpty()) {
-            log.warning("Block " + block.id() + " drops " + written + ", which is no item here, so nothing dropped.");
+            log.warning(Messages.get("console.blocks.block-drops-which-is-no",
+                    "id", block.id(), "value", written));
             return;
         }
         int left = amount;

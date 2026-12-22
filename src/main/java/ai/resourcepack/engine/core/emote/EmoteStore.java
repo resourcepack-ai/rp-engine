@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.EmoteTrigger;
 import ai.resourcepack.engine.api.Keyframe;
 import ai.resourcepack.engine.api.MergeResult;
 
+import ai.resourcepack.engine.core.Messages;
+
 import com.google.gson.Gson;
 
 import java.io.File;
@@ -715,10 +717,10 @@ public final class EmoteStore {
         try {
             manifest = gson.fromJson(json, Manifest.class);
         } catch (RuntimeException e) {
-            return MergeResult.failed("emote manifest wasn't readable: " + e.getMessage());
+            return MergeResult.failed(Messages.get("console.emotes.emote-manifest-wasnt-readable", "error", e.getMessage()));
         }
         if (manifest == null) {
-            return MergeResult.failed("emote manifest was empty");
+            return MergeResult.failed(Messages.get("console.emotes.emote-manifest-was-empty"));
         }
 
         if (manifest.bones != null) bones = manifest.bones;
@@ -835,7 +837,7 @@ public final class EmoteStore {
         try {
             File parent = file.getParentFile();
             if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                logger.warning("Couldn't create " + parent + " to persist emotes");
+                logger.warning(Messages.get("console.emotes.couldnt-create-to-persist-emotes", "parent", parent));
                 return;
             }
             Manifest manifest = new Manifest();
@@ -859,7 +861,7 @@ public final class EmoteStore {
             manifest.groupPacks = new HashMap<>(packOfGroup);
             Files.write(file.toPath(), gson.toJson(manifest).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            logger.warning("Couldn't persist emotes.json: " + e.getMessage());
+            logger.warning(Messages.get("console.emotes.couldnt-persist-emotes-json", "error", e.getMessage()));
         }
     }
 
@@ -906,7 +908,7 @@ public final class EmoteStore {
                 }
             }
         } catch (IOException | RuntimeException e) {
-            logger.warning("Couldn't load emotes.json: " + e.getMessage());
+            logger.warning(Messages.get("console.emotes.couldnt-load-emotes-json", "error", e.getMessage()));
         }
     }
 }

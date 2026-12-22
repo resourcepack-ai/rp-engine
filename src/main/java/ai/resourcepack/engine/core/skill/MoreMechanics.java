@@ -2,6 +2,8 @@ package ai.resourcepack.engine.core.skill;
 
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.MobState;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.boss.BarColor;
@@ -145,8 +147,8 @@ final class MoreMechanics {
             String animation = cast.string("animation", "", "a", "anim", "to");
             Optional<MobState> which = MobState.parse(state);
             if (!(aim instanceof Entity) || which.isEmpty()) {
-                runtime.warnOnce("defaultstate:" + state, "defaultstate{state=" + state + "} is not one of the "
-                        + "mob states (idle, walk, run, attack, hurt, spawn, death).");
+                runtime.warnOnce("defaultstate:" + state,
+                        Messages.get("console.skills.defaultstate-state-is-not-one", "state", state));
                 return false;
             }
             return runtime.host.defaultState((Entity) aim, which.get(), animation.isBlank() ? null : animation);
@@ -211,7 +213,7 @@ final class MoreMechanics {
                 return;
             }
             if (context.state.bars.size() >= 8) {
-                runtime.warnOnce("bars", "A mob tried to keep more than 8 skill boss bars; the rest are refused.");
+                runtime.warnOnce("bars", Messages.get("console.skills.mob-tried-to-keep-more"));
                 return;
             }
             bar = Bukkit.createBossBar(title == null ? SkillText.name(context.caster) : title,
@@ -311,8 +313,10 @@ final class MoreMechanics {
         } else {
             for (String scope : new String[]{"skill.", "global.", "world.", "trigger."}) {
                 if (written.startsWith(scope)) {
-                    runtime.warnOnce("varscope:" + scope, "Mob variables live on the mob (var=" + written.substring(
-                            scope.length()) + " or var=target.<name>); " + scope + " variables are not kept.");
+                    runtime.warnOnce("varscope:" + scope, Messages.get("console.skills.mob-variables-live-on-the",
+                            "name", written.substring(
+                            scope.length()),
+                            "scope", scope));
                     return;
                 }
             }
@@ -338,7 +342,7 @@ final class MoreMechanics {
                     state.vars.put(name, SkillText.number(mode.equals("add") ? was + amount : was - amount));
             }
             if (state.vars.size() > 64) {
-                runtime.warnOnce("vars", "A mob has more than 64 variables; check a skill that names them from data.");
+                runtime.warnOnce("vars", Messages.get("console.skills.mob-has-more-than-64"));
             }
         }
     }

@@ -13,6 +13,7 @@ import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.api.McVersion;
 import ai.resourcepack.engine.api.Namespace;
 import ai.resourcepack.engine.api.PackMeta;
+import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.pack.PlainPack;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -359,8 +360,8 @@ public final class ContentFolderLoader {
                 }
                 if (Files.isDirectory(directory.resolve(ai.resourcepack.engine.core.item.ModelSources.RESOURCE_PACK))) {
                     diagnostics.add(Diagnostic.warning(origin + "/subpacks/" + subpack.getKey(),
-                            "This subpack's resourcepack/ folder is not copied into the built pack; only the pack's "
-                                    + "own is. Move what it holds into " + origin + "/resourcepack/."));
+                            Messages.get("console.content.this-subpacks-resourcepack-folder-is",
+                                    "origin", origin)));
                 }
             }
         }
@@ -375,7 +376,7 @@ public final class ContentFolderLoader {
 
         if (!ContentId.isValidNamespace(namespace)) {
             diagnostics.add(Diagnostic.error(origin,
-                    "Folder name is not a valid namespace. Use lowercase a-z, digits, and _ . - only."));
+                    Messages.get("console.content.folder-name-is-not-a")));
             return;
         }
 
@@ -405,8 +406,7 @@ public final class ContentFolderLoader {
                 || holdsBbmodels(folder.resolve("players")));
         if (!Files.isRegularFile(packFile) && !itemsAdder && !nexoOraxen && !craftEngineOnly && !modelsOnly) {
             diagnostics.add(Diagnostic.error(origin,
-                    "No " + PACK_FILE + ", so this is not a content pack. Add one, or move the folder out. "
-                            + "(A resource pack needs pack.mcmeta and assets/ at the top of the folder.)"));
+                    Messages.get("console.content.no-so-this-is-not", "pack-file", PACK_FILE)));
             return;
         }
 
@@ -454,7 +454,8 @@ public final class ContentFolderLoader {
                 loadCategory(root, child, kind, claimed, definitions, diagnostics);
             } else if (!ASSET_FOLDERS.contains(name) && !name.startsWith(".")) {
                 diagnostics.add(Diagnostic.warning(relative(root, child),
-                        "Not a content category, so nothing in it was read. Expected one of " + CATEGORIES.keySet()));
+                        Messages.get("console.content.not-a-content-category-so",
+                                "options", CATEGORIES.keySet())));
             }
         }
 
@@ -504,7 +505,8 @@ public final class ContentFolderLoader {
             try {
                 bytes = Files.readAllBytes(file);
             } catch (java.io.IOException e) {
-                diagnostics.add(Diagnostic.warning(origin, "Could not be read: " + e.getMessage()));
+                diagnostics.add(Diagnostic.warning(origin,
+                        Messages.get("console.content.could-not-be-read", "error", e.getMessage())));
                 continue;
             }
             for (Map.Entry<String, Map<String, Object>> emote
@@ -560,8 +562,7 @@ public final class ContentFolderLoader {
                         .toLowerCase(Locale.ROOT);
                 if (!ContentId.isValidPath(path)) {
                     diagnostics.add(Diagnostic.warning(origin, path,
-                            "A blueprint's file name is its id, and this one is not a valid one. "
-                                    + "Use lowercase a-z, digits, and _ . - / only."));
+                            Messages.get("console.content.blueprints-file-name-is-its")));
                     continue;
                 }
                 // A pack wanting more says so in items/ under the same id, and
@@ -755,12 +756,11 @@ public final class ContentFolderLoader {
                     art = new ItemsAdder.Art(namespace.name(), declared.get());
                 }
                 diagnostics.add(Diagnostic.warning(origin, "info.namespace",
-                        "says " + declared.get() + " but the folder is " + namespace.name()
-                                + ", and the folder wins: its ids are " + namespace.name() + ":something"
-                                + (artThere ? " (its art is still read from resourcepack/assets/"
-                                + declared.get() + "/)" : "")
-                                + ". Rename the folder to " + declared.get()
-                                + " if ids like " + declared.get() + ":something are written elsewhere."));
+                        artThere
+                                ? Messages.get("console.content.says-but-the-folder-is",
+                                        "value", declared.get(), "namespace", namespace.name())
+                                : Messages.get("console.content.says-but-the-folder-is-and",
+                                        "value", declared.get(), "namespace", namespace.name())));
             }
 
             for (Map.Entry<ContentKind, Map<String, Object>> kind
@@ -855,10 +855,8 @@ public final class ContentFolderLoader {
                 if (Files.isDirectory(namespace.resolve("assets"))) {
                     String name = namespace.getFileName().toString();
                     diagnostics.add(Diagnostic.warning(relative(root, namespace),
-                            "is a whole resource pack rather than a namespace: it has its own assets/ folder inside "
-                                    + "it, so nothing in it is where the game looks. Move the folders in "
-                                    + "resourcepack/assets/" + name + "/assets/ up into resourcepack/assets/, then "
-                                    + "delete resourcepack/assets/" + name + "/."));
+                            Messages.get("console.content.whole-resource-pack-rather-than",
+                                    "name", name)));
                 }
             }
         } catch (IOException e) {
@@ -890,24 +888,26 @@ public final class ContentFolderLoader {
             return;
         }
         String first = relative(root, yaml.get(0));
-        String more = yaml.size() == 2 ? " and 1 other YAML file" : yaml.size() > 2 ? " and " + (yaml.size() - 1) + " other YAML files" : "";
+        String more = yaml.size() == 2
+                ? Messages.get("console.content.and-1-other-yaml-file")
+                : yaml.size() > 2
+                ? Messages.get("console.content.and-other-yaml-files", "count", yaml.size() - 1)
+                : "";
         diagnostics.add(Diagnostic.warning(relative(root, folder),
-                "is a plain resource pack (pack.mcmeta and assets/), which RP Engine copies into the pack as art and "
-                        + "never reads definitions from, so " + first + more + " did nothing. Put items, models and "
-                        + "the rest in a content pack of their own: a new folder in content/ with a pack.yml and "
-                        + "an items/ folder, not inside " + namespace + "/."));
+                Messages.get("console.content.plain-resource-pack-pack-mcmeta",
+                        "first", first, "more", more, "namespace", namespace)));
     }
 
     private static String claimMessage(String namespace, ClaimResult claim) {
         switch (claim.reason()) {
             case ALREADY_CLAIMED:
-                return "The namespace " + namespace + " is already loaded from "
-                        + claim.heldBy().map(Enum::name).orElse("elsewhere")
-                        + ". Rename this folder.";
+                return Messages.get("console.content.namespace-is-already-loaded-from",
+                        "namespace", namespace, "owner", claim.heldBy().map(Enum::name).orElse("elsewhere"));
             case RESERVED:
-                return "The namespace " + namespace + " belongs to the game. Rename this folder.";
+                return Messages.get("console.content.namespace-belongs-to-the-game",
+                        "namespace", namespace);
             default:
-                return "The namespace " + namespace + " was refused.";
+                return Messages.get("console.content.namespace-was-refused", "namespace", namespace);
         }
     }
 
@@ -918,8 +918,8 @@ public final class ContentFolderLoader {
                 valid.add(bundle);
             } else {
                 diagnostics.add(Diagnostic.warning(origin, "bundles",
-                        "Ignoring the bundle name " + bundle
-                                + ". Use lowercase a-z, digits, and _ . - only."));
+                        Messages.get("console.content.ignoring-the-bundle-name-use",
+                                "bundle", bundle)));
             }
         }
         // Empty falls through to PackMeta, which means the default bundle. A
@@ -1012,10 +1012,8 @@ public final class ContentFolderLoader {
     private static void warnMissingArt(NexoArt art, String origin, List<Diagnostic> diagnostics) {
         if (art.missing() > 0) {
             diagnostics.add(Diagnostic.warning(origin,
-                    art.missing() + " model and texture paths in these files are not in this folder. Nexo reads a "
-                            + "path with no namespace from assets/minecraft/, so copy plugins/Nexo/pack/assets/ here "
-                            + "as resourcepack/assets/, and unzip anything in pack/external_packs/ into it too. "
-                            + "Oraxen's pack/models/ and pack/textures/ go here as models/ and textures/."));
+                    Messages.get("console.content.model-and-texture-paths-in",
+                            "missing", art.missing())));
         }
     }
 
@@ -1039,7 +1037,7 @@ public final class ContentFolderLoader {
                         List<ContentDefinition> definitions, List<Diagnostic> diagnostics) {
         if (!ContentId.isValidPath(path)) {
             diagnostics.add(Diagnostic.error(origin, path,
-                    "Not a valid id. Use lowercase a-z, digits, and _ . - / only."));
+                    Messages.get("console.content.not-a-valid-id-use")));
             return;
         }
 
@@ -1050,7 +1048,8 @@ public final class ContentFolderLoader {
             ContentId id = ContentId.of(namespace.name(), path).orElseThrow();
             if (!unregisteredSeen.add(id)) {
                 diagnostics.add(Diagnostic.error(origin, path,
-                        "Already defined in " + namespace.name() + "."));
+                        Messages.get("console.content.already-defined-in",
+                                "namespace", namespace.name())));
                 return;
             }
             entry = Optional.of(ContentEntry.of(id, kind, namespace.source()));
@@ -1060,8 +1059,8 @@ public final class ContentFolderLoader {
 
         if (entry.isEmpty()) {
             diagnostics.add(Diagnostic.error(origin, path,
-                    "Already defined in " + namespace.name() + ". Ids are unique across a pack, "
-                            + "including across category folders."));
+                    Messages.get("console.content.already-defined-in-ids-are",
+                            "namespace", namespace.name())));
             return;
         }
         // The body is handed on untouched: the loader knows what an id is and
@@ -1093,15 +1092,17 @@ public final class ContentFolderLoader {
                 return Optional.of(DefinitionNode.empty());
             }
             if (!(document instanceof Map)) {
-                diagnostics.add(Diagnostic.error(origin, "Expected a map of definitions at the top level."));
+                diagnostics.add(Diagnostic.error(origin, Messages.get("console.content.expected-a-map-of-definitions")));
                 return Optional.empty();
             }
             return Optional.of(DefinitionNode.of((Map<?, ?>) document));
         } catch (YAMLException e) {
-            diagnostics.add(Diagnostic.error(origin, "Could not be parsed as YAML. " + firstLine(e)));
+            diagnostics.add(Diagnostic.error(origin,
+                    Messages.get("console.content.could-not-be-parsed-as", "first-line", firstLine(e))));
             return Optional.empty();
         } catch (IOException e) {
-            diagnostics.add(Diagnostic.error(origin, "Could not be read. " + firstLine(e)));
+            diagnostics.add(Diagnostic.error(origin,
+                    Messages.get("console.content.could-not-be-read-2", "first-line", firstLine(e))));
             return Optional.empty();
         }
     }
@@ -1119,11 +1120,12 @@ public final class ContentFolderLoader {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             return Optional.of(DefinitionNode.of(Toml.read(reader)));
         } catch (com.electronwill.nightconfig.core.io.ParsingException e) {
-            diagnostics.add(Diagnostic.error(origin, "Could not be parsed as TOML. " + firstLine(e)
-                    + " (an id with a / or a . in it has to be quoted: [\"weapons/sword\"])"));
+            diagnostics.add(Diagnostic.error(origin, Messages.get("console.content.could-not-be-parsed-as-toml",
+                    "first-line", firstLine(e))));
             return Optional.empty();
         } catch (IOException e) {
-            diagnostics.add(Diagnostic.error(origin, "Could not be read. " + firstLine(e)));
+            diagnostics.add(Diagnostic.error(origin,
+                    Messages.get("console.content.could-not-be-read-2", "first-line", firstLine(e))));
             return Optional.empty();
         }
     }
@@ -1197,7 +1199,8 @@ public final class ContentFolderLoader {
                     .sorted(Comparator.comparing(path -> path.getFileName().toString()))
                     .toList();
         } catch (IOException e) {
-            diagnostics.add(Diagnostic.error(origin, "Could not be listed. " + firstLine(e)));
+            diagnostics.add(Diagnostic.error(origin,
+                    Messages.get("console.content.could-not-be-listed", "first-line", firstLine(e))));
             return List.of();
         }
     }

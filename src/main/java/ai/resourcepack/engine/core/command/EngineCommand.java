@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.BuiltPack;
 import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.ContentRegistry;
 import ai.resourcepack.engine.core.Chat;
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -214,11 +216,11 @@ public final class EngineCommand implements CommandExecutor, TabCompleter {
             return info(sender);
         }
         if (!areas.containsKey(sub)) {
-            Reply.error(sender, "No such command. /rp for the ones you can use.");
+            Reply.error(sender, Messages.get("commands.general.no-such-command-rp-for"));
             return true;
         }
         if (!ungated(sub, args) && !allowed(sender, sub)) {
-            Reply.error(sender, "You need " + permissionFor(sub) + " for that.");
+            Reply.error(sender, Messages.get("commands.general.you-need-for-that", "permission", permissionFor(sub)));
             return true;
         }
         if (!ai.resourcepack.engine.core.Regions.folia()) {
@@ -228,7 +230,7 @@ public final class EngineCommand implements CommandExecutor, TabCompleter {
         // usage line, if it wants one, is printed from there.
         CommandThreads.run(plugin, sender, sub, args, () -> {
             if (!areas.get(sub).run(sender, sub, args)) {
-                Reply.to(sender, "Usage: /" + label + " " + sub + " ...");
+                Reply.to(sender, Messages.get("commands.general.usage", "label", label, "sub", sub));
             }
         });
         return true;
@@ -280,18 +282,21 @@ public final class EngineCommand implements CommandExecutor, TabCompleter {
     private boolean info(CommandSender sender) {
         boolean staff = sender.hasPermission(permissionFor("info"));
         if (staff) {
-            Reply.to(sender, Reply.plural(registry.ids().size(), "id") + " across "
-                    + Reply.plural(registry.namespaces().size(), "namespace") + ", "
-                    + Reply.plural(built.get().size(), "bundle") + ".");
+            Reply.to(sender, Messages.get("commands.general.id-across-namespace-bundle",
+                    "ids", registry.ids().size(), "namespaces", registry.namespaces().size(),
+                    "bundles", built.get().size()));
 
             List<String> kinds = new ArrayList<>();
             for (ContentKind kind : ContentKind.values()) {
                 int count = registry.ids(kind).size();
                 if (count > 0) {
-                    kinds.add(Reply.plural(count, kind.name().toLowerCase(Locale.ROOT)));
+                    kinds.add(Messages.get("commands.general.kind-"
+                            + kind.name().toLowerCase(Locale.ROOT).replace('_', '-'), "count", count));
                 }
             }
-            Reply.to(sender, kinds.isEmpty() ? "nothing loaded" : String.join(", ", kinds));
+            Reply.to(sender, kinds.isEmpty()
+                    ? Messages.get("commands.general.nothing-loaded")
+                    : String.join(", ", kinds));
         }
 
         boolean any = false;
@@ -316,8 +321,9 @@ public final class EngineCommand implements CommandExecutor, TabCompleter {
             }
         }
         if (!any && !staff) {
-            Reply.to(sender, "Nothing here for you to run."
-                    + (sender.hasPermission(permissionFor("emote")) ? " Try /emote." : ""));
+            Reply.to(sender, sender.hasPermission(permissionFor("emote"))
+                    ? Messages.get("commands.general.nothing-here-for-you-to")
+                    : Messages.get("commands.general.nothing-here-for-you-to-run"));
         }
         return true;
     }

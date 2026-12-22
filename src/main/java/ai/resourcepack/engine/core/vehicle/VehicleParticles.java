@@ -4,6 +4,8 @@ import ai.resourcepack.engine.api.VehicleEmitter;
 import ai.resourcepack.engine.api.VehicleInfo;
 import ai.resourcepack.engine.api.VehicleState;
 
+import ai.resourcepack.engine.core.Messages;
+
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -209,15 +211,12 @@ public final class VehicleParticles {
 
         if (found == null) {
             unusable.add(written);
-            warnOnce(written, "is not a particle this server has. Check the spelling - note "
-                    + "that several were renamed in 1.20.5, and the engine already tries both.");
+            warnOnce(written, Messages.get("console.vehicles.not-a-particle-this-server"));
             return null;
         }
         if (!drawsItself(found)) {
             unusable.add(written);
-            warnOnce(written, "needs a block or an item to draw itself with, and a vehicle "
-                    + "emitter has no way to name one. Pick a particle that draws itself, "
-                    + "such as smoke or dust.");
+            warnOnce(written, Messages.get("console.vehicles.needs-a-block-or-an"));
             return null;
         }
         resolved.put(written, found);
@@ -244,6 +243,7 @@ public final class VehicleParticles {
         if (!warned.add(written.toUpperCase(Locale.ROOT))) {
             return;
         }
-        log.warning("A vehicle asks for the particle " + written + ", which " + why);
+        log.warning(Messages.get("console.vehicles.vehicle-asks-for-the-particle",
+                "value", written, "error", why));
     }
 }
