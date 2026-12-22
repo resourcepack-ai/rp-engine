@@ -177,6 +177,68 @@ class ItemsAdderPackTest {
     }
 
     @Test
+    void aPlayerHeadOnBuiltinEntityIsDrawnAsTheHead() throws IOException {
+        // Turning a player head in a GUI and keeping its skin, the pre-1.21.4
+        // way: 1.21.4 removed builtin/entity, so a plain definition drew the
+        // missing texture.
+        write("shop/configs/shop/heads.yml", """
+                info:
+                  namespace: shop
+                items:
+                  player_head_front:
+                    display_name: player_head_front
+                    resource:
+                      material: PLAYER_HEAD
+                      generate: false
+                      model_path: gui/player_head
+                """);
+        write("shop/resourcepack/assets/shop/models/gui/player_head.json", """
+                {"parent": "builtin/entity",
+                 "display": {"gui": {"rotation": [0, 180, 0], "scale": [1.2, 1.2, 1.2]}}}
+                """);
+
+        Map<String, byte[]> zip = build(load());
+        String definition = new String(zip.get("assets/shop/items/player_head_front.json"), StandardCharsets.UTF_8);
+        assertTrue(definition.contains("\"type\":\"minecraft:special\""), definition);
+        assertTrue(definition.contains("\"type\":\"minecraft:player_head\""), definition);
+        assertTrue(definition.contains("\"base\":\"shop:item/player_head_front\""), definition);
+        String older = new String(zip.get(ItemAssets.OLD_HEADS_OVERLAY + "/assets/shop/items/player_head_front.json"),
+                StandardCharsets.UTF_8);
+        assertTrue(older.contains("\"type\":\"minecraft:head\",\"kind\":\"player\""), older);
+        String model = new String(zip.get("assets/shop/models/item/player_head_front.json"), StandardCharsets.UTF_8);
+        assertTrue(model.contains("\"parent\":\"minecraft:item/template_skull\""), model);
+        assertTrue(model.contains("\"scale\":[1.2,1.2,1.2]"), model);
+        String meta = new String(zip.get("pack.mcmeta"), StandardCharsets.UTF_8);
+        assertTrue(meta.contains(ItemAssets.OLD_HEADS_OVERLAY), meta);
+    }
+
+    @Test
+    void aPlayerHeadWithAModelOfItsOwnKeepsIt() throws IOException {
+        write("shop/configs/shop/heads.yml", """
+                info:
+                  namespace: shop
+                items:
+                  hat:
+                    display_name: Hat
+                    resource:
+                      material: PLAYER_HEAD
+                      generate: false
+                      model_path: hat
+                """);
+        write("shop/resourcepack/assets/shop/models/hat.json", """
+                {"textures": {"0": "shop:hat"},
+                 "elements": [{"from": [0, 0, 0], "to": [16, 16, 16],
+                   "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#0"}}}]}
+                """);
+        bytes("shop/resourcepack/assets/shop/textures/hat.png", new byte[] {7});
+
+        Map<String, byte[]> zip = build(load());
+        String definition = new String(zip.get("assets/shop/items/hat.json"), StandardCharsets.UTF_8);
+        assertFalse(definition.contains("minecraft:special"), definition);
+        assertFalse(zip.containsKey(ItemAssets.OLD_HEADS_OVERLAY + "/assets/shop/items/hat.json"));
+    }
+
+    @Test
     void aModelPathIsFoundInTheirResourcePackFolder() throws IOException {
         // ItemsAdder 4's layout, as a marketplace pack ships it: model_path is
         // relative to resourcepack/assets/<namespace>/models/.

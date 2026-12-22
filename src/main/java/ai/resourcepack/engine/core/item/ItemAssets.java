@@ -604,7 +604,9 @@ public final class ItemAssets implements PackContributor {
                 }
             }
         } else {
-            String look = "{\"type\":\"minecraft:model\",\"model\":\"" + modelRef + "\"}";
+            String head = headKind(item, into);
+            String look = head != null ? headLook(head, modelRef, false)
+                    : "{\"type\":\"minecraft:model\",\"model\":\"" + modelRef + "\"}";
             String assembled = item.parts().isEmpty() ? null : partsLook(item, into);
             if (assembled != null) {
                 look = assembled;
@@ -643,7 +645,16 @@ public final class ItemAssets implements PackContributor {
                 // back in every view, the holder's own included.
                 look = UseStates.definition(look, item.material(), used.pull, used.at, used.charged, used.firework);
             }
-            into.add("assets/" + namespace + "/items/" + id.path() + ".json", json("{\"model\":" + look + "}"));
+            String definitionPath = "assets/" + namespace + "/items/" + id.path() + ".json";
+            into.add(definitionPath, json("{\"model\":" + look + "}"));
+            String older = head == null ? look
+                    : look.replace(headLook(head, modelRef, false), headLook(head, modelRef, true));
+            if (!older.equals(look)) {
+                // 1.21.4 and 1.21.5 spell a player's head the older way, and a
+                // type they do not know costs the item its whole definition.
+                into.overlay(OLD_HEADS_OVERLAY, OLD_HEADS_MIN_FORMAT, OLD_HEADS_MAX_FORMAT);
+                into.add(OLD_HEADS_OVERLAY + "/" + definitionPath, json("{\"model\":" + older + "}"));
+            }
         }
 
         if (!numbered && !item.parts().isEmpty()) {
@@ -680,6 +691,111 @@ public final class ItemAssets implements PackContributor {
                 .flatMap(set::piece)
                 .map(worn -> set.modelFile(worn.item()))
                 .orElse(null);
+    }
+
+    /** The overlay holding 1.21.4 and 1.21.5's spelling of a head item, by pack format. */
+    public static final String OLD_HEADS_OVERLAY = "rpe_heads_1_21_4";
+    static final int OLD_HEADS_MIN_FORMAT = 46;
+    static final int OLD_HEADS_MAX_FORMAT = 55;
+
+    /** Each head material and the kind of head the game's special model draws for it. */
+    private static final Map<String, String> HEAD_KINDS = Map.of(
+            "player_head", "player",
+            "zombie_head", "zombie",
+            "skeleton_skull", "skeleton",
+            "wither_skeleton_skull", "wither_skeleton",
+            "creeper_head", "creeper",
+            "piglin_head", "piglin",
+            "dragon_head", "dragon");
+
+    /** Items written as a real head drawn through their own model's transforms; see {@link #headKind}. */
+    private final Set<ContentId> heads = new HashSet<>();
+
+    /**
+     * The kind of head an item is drawn as, or null when it is drawn by its
+     * own model as usual.
+     *
+     * <p>A head item whose model's parent is {@code builtin/entity} is the
+     * pre-1.21.4 way of saying "draw the head itself, held with these
+     * transforms": ItemsAdder packs do it to turn a player head in a GUI and
+     * keep the skin. 1.21.4 removed {@code builtin/entity}, so pointing the
+     * definition at that model drew the missing texture. The game's own head
+     * item is a {@code minecraft:special} model with a base model for its
+     * transforms, so that is what this is written as, with the author's model
+     * as the base.
+     */
+    private String headKind(ItemInfo item, Contribution into) {
+        heads.remove(item.id());
+        if (item.model().isEmpty() || item.material() == null) {
+            return null;
+        }
+        String material = item.material().toLowerCase(java.util.Locale.ROOT);
+        if (material.startsWith("minecraft:")) {
+            material = material.substring("minecraft:".length());
+        }
+        String kind = HEAD_KINDS.get(material);
+        if (kind == null) {
+            return null;
+        }
+        String namespace = item.id().namespace();
+        String name = item.model().get();
+        if (source(into, namespace, name, ".bbmodel").isPresent()) {
+            return null;
+        }
+        Optional<ModelSources.Found> found = source(into, namespace, name, ".json");
+        if (found.isEmpty() || !isBuiltinEntity(found.get().bytes())) {
+            return null;
+        }
+        heads.add(item.id());
+        return kind;
+    }
+
+    /** Whether a model file is a parent of {@code builtin/entity} and nothing drawn of its own. */
+    static boolean isBuiltinEntity(byte[] bytes) {
+        try {
+            JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject()) {
+                return false;
+            }
+            JsonObject root = parsed.getAsJsonObject();
+            JsonElement parent = root.get("parent");
+            if (parent == null || !parent.isJsonPrimitive()) {
+                return false;
+            }
+            String value = parent.getAsString();
+            return (value.equals("builtin/entity") || value.equals("minecraft:builtin/entity"))
+                    && !(root.get("elements") instanceof com.google.gson.JsonArray elements && !elements.isEmpty());
+        } catch (RuntimeException notJson) {
+            return false;
+        }
+    }
+
+    /**
+     * A head's special model.
+     *
+     * @param older 1.21.4 and 1.21.5's spelling, where a player's head is a
+     *              {@code minecraft:head} of kind {@code player}; 1.21.6 gave
+     *              it a type of its own. The transformation is the one 26.1
+     *              and later place a head by, and is ignored before them.
+     */
+    static String headLook(String kind, String base, boolean older) {
+        String model = kind.equals("player") && !older
+                ? "{\"type\":\"minecraft:player_head\"}"
+                : "{\"type\":\"minecraft:head\",\"kind\":\"" + kind + "\"}";
+        return "{\"type\":\"minecraft:special\",\"base\":\"" + base + "\",\"model\":" + model + ","
+                + "\"transformation\":{\"left_rotation\":[1,0,0,0],\"right_rotation\":[0,0,0,1],"
+                + "\"scale\":[1,1,1],\"translation\":[0.5,0,0.5]}}";
+    }
+
+    /**
+     * The author's {@code builtin/entity} model as a head's base: the same
+     * display transforms over the game's own skull template, which has the
+     * transforms they did not set and the particle texture a model needs.
+     */
+    static byte[] headBase(byte[] model) {
+        JsonObject root = JsonParser.parseString(new String(model, StandardCharsets.UTF_8)).getAsJsonObject();
+        root.addProperty("parent", "minecraft:item/template_skull");
+        return root.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     /**
@@ -862,6 +978,10 @@ public final class ItemAssets implements PackContributor {
         // else in that pack may name it.
         if (source.get().consumable()) {
             into.drop("assets/" + namespace + "/models/" + localName(name) + ".json");
+        }
+        if (heads.contains(item.id())) {
+            into.add(modelPath, headBase(model.get().json()));
+            return;
         }
         into.add(modelPath, model.get().json());
         // A model file can carry animations too, and for a long time only the
