@@ -103,6 +103,7 @@ import ai.resourcepack.engine.core.version.Compatibility;
 import ai.resourcepack.engine.core.recipe.RecipeDefinitions;
 import ai.resourcepack.engine.core.recipe.Recipes;
 import ai.resourcepack.engine.core.registry.ContentRegistryImpl;
+import ai.resourcepack.engine.core.serve.BundleRules;
 import ai.resourcepack.engine.core.serve.BundleSessions;
 import ai.resourcepack.engine.core.serve.PackDelivery;
 import ai.resourcepack.engine.core.serve.PackSending;
@@ -542,6 +543,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private PackDelivery delivery;
     private volatile List<BuiltPack> built = List.of();
     private volatile String defaultBundle = "";
+    /** {@code bundles:}: what is stacked on the default bundle, and for whom. */
+    private volatile BundleRules bundleRules = BundleRules.NONE;
+    /** Player -> the extra bundles their last send was worked out with, so a check that changes nothing sends nothing. */
+    private final Map<UUID, List<String>> extraBundles = new ConcurrentHashMap<>();
+    /** The permissions {@link #registerBundlePermissions} declared. */
+    private final java.util.Set<String> bundleNodes = new java.util.HashSet<>();
     /** Bundles players already have from a pack another plugin sent them. See {@link #packs()}. */
     private final ai.resourcepack.engine.core.serve.HeldElsewhere heldElsewhere =
             new ai.resourcepack.engine.core.serve.HeldElsewhere();
@@ -1366,6 +1373,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         sync.resume();
 
         startHost();
+        Tasks.globalTimer(this, this::checkBundles, BUNDLE_CHECK_TICKS, BUNDLE_CHECK_TICKS);
         registerCommands();
         rebuild(getServer().getConsoleSender());
         // The first tick comes after every plugin has enabled.
@@ -1515,7 +1523,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         EngineOptions.emotes(getConfig(), compatibility, this);
         EngineOptions.seatOffset(getConfig(), seats, vehicles);
         recipes.allowVanillaRecipes(getConfig().getBoolean("items.vanilla-recipes", false));
-        defaultBundle = getConfig().getString("default-bundle", "");
+        readBundles();
         readSendSettings();
         if (vfxRuntime != null) {
             vfxRuntime.maxSprites(getConfig().getInt("vfx.max-sprites",
@@ -1665,7 +1673,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * Studio's live effects are drawn in, so the two sets never share one.
      */
     private Map<ContentId, Integer> assignTextEffects(
-            ai.resourcepack.engine.core.textfx.TextEffectDefinitions.Result parsed, CommandSender to) {
+            ai.resourcepack.engine.core.textfx.TextEffectDefinitions.Result parsed, Set<String> extras, CommandSender to) {
         ai.resourcepack.engine.core.textfx.TextEffectShaders shaders =
                 ai.resourcepack.engine.core.textfx.TextEffectShaders.get();
         Set<Integer> studio = new java.util.HashSet<>();
@@ -1676,7 +1684,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 }
             }
         }
-        Map<ContentId, Integer> indices = textEffectIds.assign(parsed.effects().keySet(), studio);
+        Map<ContentId, Integer> indices = textEffectIds.assign(parsed.effects().keySet(), studio, extras);
         textEffectIds.save(getLogger());
         Map<ContentId, ai.resourcepack.engine.api.TextEffectInfo> named = new LinkedHashMap<>();
         for (ai.resourcepack.engine.core.textfx.TextEffectDefinitions.Authored effect : parsed.effects().values()) {
@@ -2657,8 +2665,100 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 folder.resolve(getConfig().getString("pack.packsquash.options", "packsquash/packsquash.toml")));
     }
 
-    private void startHost() {
+    /** How often each player's extra bundles are looked at again, for a permission given or taken: a second. */
+    private static final long BUNDLE_CHECK_TICKS = 20L;
+
+    /** {@code default-bundle} and {@code bundles:}, which /rp reload reads again. */
+    private void readBundles() {
         defaultBundle = getConfig().getString("default-bundle", "");
+        BundleRules rules = BundleRules.read(getConfig().getConfigurationSection("bundles"), defaultBundle,
+                getLogger()::warning);
+        if (!rules.isEmpty() && !compatibility.has(ai.resourcepack.engine.api.Feature.PACK_STACKING)) {
+            // One pack slot: the extra would take the shared pack off.
+            getLogger().warning(Messages.get("console.hosting.bundle-rules-need-stacking",
+                    "since", ai.resourcepack.engine.api.Feature.PACK_STACKING.since()));
+            rules = BundleRules.NONE;
+        }
+        bundleRules = rules;
+        registerBundlePermissions();
+    }
+
+    /**
+     * Declares the permissions {@code bundles:} asks for, defaulting to nobody,
+     * where no plugin has declared them: an undeclared node is granted to every
+     * op, who would then hold every bundle there is.
+     */
+    private void registerBundlePermissions() {
+        org.bukkit.plugin.PluginManager manager = getServer().getPluginManager();
+        java.util.Set<String> wanted = bundleRules.permissions();
+        for (String node : wanted) {
+            if (manager.getPermission(node) == null) {
+                manager.addPermission(new org.bukkit.permissions.Permission(node,
+                        org.bukkit.permissions.PermissionDefault.FALSE));
+                bundleNodes.add(node);
+            }
+        }
+        bundleNodes.removeIf(node -> {
+            if (wanted.contains(node)) {
+                return false;
+            }
+            manager.removePermission(node);
+            return true;
+        });
+    }
+
+    /** The bundles stacked in order, bottom first, or empty when players only ever hold the one. */
+    private List<String> bundleStack() {
+        BundleRules rules = bundleRules;
+        if (rules.isEmpty()) {
+            return List.of();
+        }
+        List<String> stack = new ArrayList<>();
+        if (!defaultBundle.isEmpty()) {
+            stack.add(defaultBundle);
+        }
+        stack.addAll(rules.bundles());
+        return stack;
+    }
+
+    /** The extra bundles {@code player} gets where they are now. Null is somebody still connecting. */
+    private List<String> extrasFor(Player player) {
+        return player == null ? bundleRules.wanted(null, null)
+                : bundleRules.wanted(player.getWorld().getName(), player::hasPermission);
+    }
+
+    /** Looks at everybody's extra bundles again. A world change is also seen at once, by its event. */
+    private void checkBundles() {
+        if (bundleRules.isEmpty()) {
+            return;
+        }
+        for (Player player : getServer().getOnlinePlayers()) {
+            Tasks.on(this, player, () -> checkBundles(player));
+        }
+    }
+
+    /** Sends {@code player} the difference, when the extra bundles they should hold are not the ones they were sent. */
+    private void checkBundles(Player player) {
+        UUID id = player.getUniqueId();
+        // Nothing before the join's own send, which reads the rules itself, and
+        // nothing to somebody this server was told not to send packs to.
+        if (delivery == null || !player.isOnline() || stale(player) || holdingPacks.contains(id)
+                || !(sendOnJoin || !sessions.held(id).isEmpty())
+                || extrasFor(player).equals(extraBundles.get(id))) {
+            return;
+        }
+        delivery.apply(player, desiredFor(player));
+    }
+
+    @EventHandler
+    public void onChangedWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        if (!bundleRules.isEmpty()) {
+            checkBundles(event.getPlayer());
+        }
+    }
+
+    private void startHost() {
+        readBundles();
         String address = getConfig().getString("host.public-address", DEFAULT_PUBLIC_ADDRESS);
         PackHost.Mode mode = hostMode();
         PackUploader uploader = new PackUploader(
@@ -2958,6 +3058,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 compatibility == null ? null : compatibility.version())
                 .load(content, ContentSource.AUTHORED, merging.packs());
         report(to, "content", loaded.diagnostics());
+        // Before anything is given a number: what is stacked on the shared
+        // bundle never moves the shared bundle's own.
+        Set<String> extras = ai.resourcepack.engine.core.pack.Bundles.extras(loaded.packs(),
+                bundleRules.isEmpty() ? "" : defaultBundle);
+        blockStates.extras(extras);
+        modelNumbers.extras(extras);
 
         ItemDefinitions.Result parsedItems = ItemDefinitions.parse(loaded);
         report(to, "items", parsedItems.diagnostics());
@@ -3078,6 +3184,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // Before anything takes a glyph: scoreboards, icons, screens and HUDs
         // share one number line, and this is where it starts.
         ai.resourcepack.engine.core.font.GlyphAllocator.start(glyphStart());
+        ai.resourcepack.engine.core.font.GlyphAllocator.shared(bundleRules.isEmpty() ? "" : defaultBundle);
         ai.resourcepack.engine.core.scoreboard.ScoreboardDefinitions.Result parsedScoreboards =
                 ai.resourcepack.engine.core.scoreboard.ScoreboardDefinitions.parse(loaded);
         report(to, "scoreboards", parsedScoreboards.diagnostics());
@@ -3180,7 +3287,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         ai.resourcepack.engine.core.textfx.TextEffectDefinitions.Result parsedEffects =
                 ai.resourcepack.engine.core.textfx.TextEffectDefinitions.parse(loaded, name -> readContentFile(content, name));
         report(to, "text-effects", parsedEffects.diagnostics());
-        Map<ContentId, Integer> effectIndices = assignTextEffects(parsedEffects, to);
+        Map<ContentId, Integer> effectIndices = assignTextEffects(parsedEffects, extras, to);
 
         // VFX: a preset or a recipe each, played by core/vfx and built into
         // the bundles below as the sprites they draw.
@@ -3208,7 +3315,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 .with(new BlockAssets(blockStates))
                 .with(new ai.resourcepack.engine.core.bossbar.BossBarAssets())
                 .with(new ai.resourcepack.engine.core.item.TooltipStyleAssets())
-                .merging(merging.packs());
+                .merging(merging.packs())
+                .stacked(bundleStack());
         if (!rigsApart) {
             builder.with(rigAssets);
         }
@@ -3288,6 +3396,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             for (BuiltPack pack : built) {
                 packHost.register(pack);
             }
+            for (String bundle : bundleRules.bundles()) {
+                if (built.stream().noneMatch(pack -> pack.bundle().equals(bundle))) {
+                    getLogger().warning(Messages.get("console.hosting.bundle-rule-not-built", "bundle", bundle));
+                }
+            }
             tellSiblings();
             publishRigs(rigAssets, rigsApart);
             buildBedrockContent(output);
@@ -3320,7 +3433,15 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     // send.on-reload off, or a rebake nobody asked for: only
                     // somebody whose download of the old build was cut short
                     // by this one, which they cannot finish now its file is gone.
-                    delivery.resendUnfinished(player, defaultBundle, desiredFor(player));
+                    List<BuiltPack> desired = desiredFor(player);
+                    for (BuiltPack pack : builtFor(player)) {
+                        // An extra they were never sent is not a download this cut short.
+                        if ((pack.bundle().equals(defaultBundle)
+                                || sessions.holds(player.getUniqueId(), pack.bundle()))
+                                && delivery.resendUnfinished(player, pack.bundle(), desired)) {
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -3611,13 +3732,6 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     }
 
     /**
-     * Which bundles a player should be holding.
-     *
-     * <p>One bundle, from the config, and that is the whole policy for now.
-     * Per-world and per-permission selection is a server's decision rather
-     * than ours, so it arrives as an API rather than as a guess.
-     */
-    /**
      * The default bundle again, for Bedrock players: only on a server running
      * Geyser, since nobody else could be served it. See BedrockContent for
      * what crosses and what cannot.
@@ -3820,15 +3934,33 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         return out.toString();
     }
 
-    private List<BuiltPack> desiredFor(Player player) {
-        BuiltPack main = null;
+    /**
+     * The server's own bundles for a player, bottom first: the default one,
+     * then the extras {@code bundles:} gives them. Null is somebody still
+     * connecting, who has no world or permissions yet.
+     */
+    private List<BuiltPack> builtFor(Player player) {
+        List<String> names = new ArrayList<>();
         if (!defaultBundle.isEmpty()) {
+            names.add(defaultBundle);
+        }
+        names.addAll(extrasFor(player));
+        List<BuiltPack> packs = new ArrayList<>(names.size());
+        for (String name : names) {
             for (BuiltPack pack : built) {
-                if (pack.bundle().equals(defaultBundle)) {
-                    main = pack;
+                if (pack.bundle().equals(name)) {
+                    packs.add(pack);
                     break;
                 }
             }
+        }
+        return packs;
+    }
+
+    /** Every pack a player should be holding from this server, bottom first. */
+    private List<BuiltPack> desiredFor(Player player) {
+        if (player != null) {
+            extraBundles.put(player.getUniqueId(), extrasFor(player));
         }
         // Their own rig, while the build under it lacks them: see offerOwnRig.
         BuiltPack ownRig = player == null ? null : ownRigs.get(player.getUniqueId());
@@ -3840,7 +3972,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // may be in a different world - so a pack under test is tried against
         // the server it will actually run on.
         BuiltPack pushedPack = player == null ? null : mergedPush(studioPacks.get(player.getUniqueId()));
-        List<BuiltPack> stack = ServerStack.of(main, rigPack, ownRig, pushedPack);
+        List<BuiltPack> stack = ServerStack.of(builtFor(player), rigPack, ownRig, pushedPack);
         // Whatever another plugin's pack already gave them (Packs.markExternal)
         // is left out; the rest sits on top of that pack instead of ours.
         return player == null ? stack : heldElsewhere.without(player.getUniqueId(), stack);
@@ -4253,6 +4385,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // mean sending nothing to somebody who has nothing.
         sessions.forget(event.getPlayer().getUniqueId());
         heldElsewhere.forget(event.getPlayer().getUniqueId());
+        extraBundles.remove(event.getPlayer().getUniqueId());
         delivery.loads().forget(event.getPlayer().getUniqueId());
         delivery.forget(event.getPlayer().getUniqueId());
         studioPacks.remove(event.getPlayer().getUniqueId());

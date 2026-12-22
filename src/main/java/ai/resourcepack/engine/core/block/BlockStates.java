@@ -184,6 +184,18 @@ public final class BlockStates {
         this.file = new File(dataFolder, "blocks.json");
     }
 
+    /** Namespaces of the packs stacked on the shared one, which take their states from the far end. */
+    private volatile java.util.Set<String> extras = java.util.Set.of();
+
+    /**
+     * Whose blocks are given states from the far end of what is free, so that
+     * they never move the next one a shared pack's block gets. Only what is
+     * handed out next: nothing already given moves. See {@code Bundles.extras}.
+     */
+    public void extras(java.util.Set<String> namespaces) {
+        this.extras = java.util.Set.copyOf(namespaces);
+    }
+
     /** How many blocks a base can hold, minus the one state left to vanilla. */
     public static int capacity(BlockInfo.Base base) {
         if (base == BlockInfo.Base.TRIPWIRE) {
@@ -220,12 +232,16 @@ public final class BlockStates {
         if (already != null) {
             return Optional.of(already);
         }
-        int next = FIRST + allocated.size();
-        if (next >= capacity(block.base()) + FIRST) {
-            return Optional.empty();
+        boolean extra = extras.contains(block.id().namespace());
+        int room = capacity(block.base());
+        for (int i = 0; i < room; i++) {
+            int next = FIRST + (extra ? room - 1 - i : i);
+            if (!allocated.containsValue(next)) {
+                allocated.put(key, next);
+                return Optional.of(next);
+            }
         }
-        allocated.put(key, next);
-        return Optional.of(next);
+        return Optional.empty();
     }
 
     /** What a block was allocated, without allocating one. */
@@ -301,7 +317,11 @@ public final class BlockStates {
             shaped.put(id, wanted);
             return Optional.of(wanted);
         }
-        for (String candidate : pool(block.shape())) {
+        List<String> pool = new ArrayList<>(pool(block.shape()));
+        if (extras.contains(block.id().namespace())) {
+            java.util.Collections.reverse(pool);
+        }
+        for (String candidate : pool) {
             if (!shaped.containsValue(candidate) && exists.test(candidate)) {
                 shaped.put(id, candidate);
                 return Optional.of(candidate);

@@ -1283,6 +1283,7 @@ console:
     bedrock-export-added: "config.yml: added bedrock-export, which writes the Bedrock pack and Geyser item mappings as files for a Geyser on the proxy."
     glyphs-first-added: "config.yml: added glyphs.first, which moves icons out of the characters Bedrock draws its own buttons with."
     pack-fast-fonts-added: "config.yml: added pack.fast-fonts, which orders the default font so a pack with many icons loads faster on clients."
+    bundles-added: "config.yml: added bundles, which stacks extra resource packs on the shared one by world or permission."
     messages-not-read: "Could not read or write messages.yml: {error}"
     messages-not-yaml: "messages.yml is not valid YAML, so it was not read and the wording is as it was before: {error}"
 
@@ -1480,6 +1481,11 @@ console:
 
   # Getting packs to players
   hosting:
+    bundle-rule-for-the-default: "config.yml: bundles.{bundle} is ignored, because {bundle} is the default-bundle and everybody already gets it."
+    bundle-rule-unreadable: "config.yml: bundles.{bundle} is ignored, because it says nothing about who gets it. Give it worlds or a permission. For everybody, give it worlds: [\"*\"]."
+    bundle-rule-no-worlds: "config.yml: bundles.{bundle} is ignored, because its worlds list is empty. List the worlds, or take worlds out for every world."
+    bundle-rule-not-built: "config.yml: bundles.{bundle} sends nobody anything, because no content pack is in the bundle {bundle}. Put bundles: [{bundle}] in the pack.yml of the packs it is for."
+    bundle-rules-need-stacking: "config.yml: bundles is ignored, because this server's Minecraft holds one resource pack at a time. Stacking them needs Minecraft {since}."
     this-servers-minecraft-holds-one: "This server's Minecraft holds one resource pack at a time, so of the {count} bundles a player was due, only the last ({bundle}) is sent. Stacking bundles needs Minecraft {since}."
     game-could-not-download-from: "{player}'s game could not download {url} ({status}) from ResourcePack AI's pack host, so it was sent this server's own copy from {public-address} (host.fallback-on-download-failure), as is anybody else it happens to. Most likely their own connection; if it is every player, set host.mode to own-port in config.yml. Said once per restart."
     that-is-resourcepack-ais-pack: "That is ResourcePack AI's pack host, so this is most likely the player's own connection. If every player sees it, set host.mode to same-port or own-port in config.yml."
@@ -1833,6 +1839,7 @@ console:
     both-and-declare-the-language: "Both {first} and {namespace} declare the language '{key}'. {first}'s is kept."
     bundle-already-takes-its-icon: "The bundle {bundle} already takes its icon from {first}, so this one is unused."
     could-not-read: "Could not read {path}. {message}"
+    stacked-bundles-both-replace-shader: "The bundles {below} and {bundle} both replace the game's {file}, and the game runs only one. A player holding both gets {bundle}'s, so what {below} draws with its own (a Studio HUD or shader) is missing for them. Keep that content in one of the two."
     both-and-replace-in-the: "Both {previous} and {namespace} replace {path} in the bundle {bundle}. {namespace} wins."
     could-not-list-a-folder: "Could not list a folder. {message}"
     packsquash-is-turned-on-pack: "PackSquash is turned on (pack.packsquash) but there is no PackSquash at {executable}. Download it from https://packsquash.aylas.org/ and put it there, then /rp reload. Packs are served unsquashed until then."

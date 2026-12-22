@@ -62,6 +62,32 @@ public final class GlyphAllocator {
         return start;
     }
 
+    /**
+     * The bundle every player gets, when other bundles are stacked on it
+     * ({@code bundles:} in config.yml); empty when there is only ever one.
+     */
+    private static volatile String shared = "";
+
+    /**
+     * Numbers the content of {@code bundle} by itself, from {@link #start()}
+     * up, and everything else from the top of the area down.
+     *
+     * <p>On a network the shared bundle is built by every server beside
+     * extras of its own. Numbered on one line, an extra pack's screen would
+     * move every shared icon along, and the shared pack would be a different
+     * file on each server, sent again at every switch. From opposite ends,
+     * neither moves the other. Read before every load, like {@link #start(int)}.
+     */
+    public static void shared(String bundle) {
+        shared = bundle == null ? "" : bundle;
+    }
+
+    /** Whether a namespace's content is numbered from the bottom: all of it, unless bundles stack. */
+    private static java.util.function.Predicate<String> fromTheBottom(LoadReport loaded) {
+        java.util.Set<String> extras = ai.resourcepack.engine.core.pack.Bundles.extras(loaded.packs(), shared);
+        return namespace -> !extras.contains(namespace);
+    }
+
     /** How many glyphs there is room for, from {@link #start()}. */
     public static int capacity() {
         return LAST_CODEPOINT - start + 1;
@@ -146,27 +172,62 @@ public final class GlyphAllocator {
         // font (a Studio pack's icons start at U+E000 too): one font holds
         // both, so a glyph of ours there would hide one of theirs.
         java.util.Set<Integer> taken = loaded.takenCodepoints();
+        java.util.function.Predicate<String> fromTheBottom = fromTheBottom(loaded);
         int next = start;
+        for (Map.Entry<ContentDefinition, Integer> entry : wanted(loaded, glyphs, fromTheBottom)) {
+            int wanted = entry.getValue();
+            next = free(next, wanted, taken);
+            if (next + wanted - 1 > LAST_CODEPOINT) {
+                return Map.copyOf(allocated);
+            }
+            allocated.put(entry.getKey().id(), next);
+            next += wanted;
+        }
+        // The extras, downwards from the end. See shared(String).
+        int last = LAST_CODEPOINT;
+        for (Map.Entry<ContentDefinition, Integer> entry : wanted(loaded, glyphs, fromTheBottom.negate())) {
+            int first = freeBelow(last, entry.getValue(), taken);
+            if (first < next) {
+                return Map.copyOf(allocated);
+            }
+            allocated.put(entry.getKey().id(), first);
+            last = first - 1;
+        }
+        return Map.copyOf(allocated);
+    }
+
+    /** What takes a glyph, in allocation order, and how many each. */
+    private static java.util.List<Map.Entry<ContentDefinition, Integer>> wanted(
+            LoadReport loaded, ToIntFunction<ContentDefinition> glyphs, java.util.function.Predicate<String> namespaces) {
+        java.util.List<Map.Entry<ContentDefinition, Integer>> out = new java.util.ArrayList<>();
         for (ContentKind kind : GLYPH_KINDS) {
             Map<ContentId, ContentDefinition> sorted = new TreeMap<>();
             for (ContentDefinition definition : loaded.definitions(kind)) {
-                sorted.put(definition.id(), definition);
+                if (namespaces.test(definition.id().namespace())) {
+                    sorted.put(definition.id(), definition);
+                }
             }
             for (ContentDefinition definition : sorted.values()) {
                 int wanted = kind == ContentKind.FONT ? Math.max(1, glyphs.applyAsInt(definition))
                         : glyphs(kind, definition);
-                if (wanted == 0) {
-                    continue;
+                if (wanted > 0) {
+                    out.add(Map.entry(definition, wanted));
                 }
-                next = free(next, wanted, taken);
-                if (next + wanted - 1 > LAST_CODEPOINT) {
-                    return Map.copyOf(allocated);
-                }
-                allocated.put(definition.id(), next);
-                next += wanted;
             }
         }
-        return Map.copyOf(allocated);
+        return out;
+    }
+
+    /** The highest codepoint with {@code wanted} free ones from it up to {@code last}, or below the area if none. */
+    private static int freeBelow(int last, int wanted, java.util.Set<Integer> taken) {
+        int first = last - wanted + 1;
+        for (int i = 0; i < wanted && first >= FIRST_CODEPOINT; i++) {
+            if (taken.contains(first + i)) {
+                first = first + i - wanted;
+                i = -1;
+            }
+        }
+        return first;
     }
 
     /** The first codepoint from {@code from} with {@code wanted} free ones in a row: an animation's frames are consecutive. */

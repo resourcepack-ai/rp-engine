@@ -76,7 +76,9 @@ public final class ConfigMigrations {
             new Migration(12, "console.config.glyphs-first-added",
                     ConfigMigrations::glyphs),
             new Migration(13, "console.config.pack-fast-fonts-added",
-                    ConfigMigrations::fastFonts)
+                    ConfigMigrations::fastFonts),
+            new Migration(14, "console.config.bundles-added",
+                    ConfigMigrations::bundles)
     );
 
     /** The version a fully migrated file says it is at. */
@@ -548,6 +550,36 @@ public final class ConfigMigrations {
         String rest = text.startsWith("\n", pack.end()) ? text.substring(pack.end() + 1) : text.substring(pack.end());
         return text.substring(0, pack.end()) + "\n" + indent(block, indent) + "\n\n" + rest;
     }
+
+    /** 14: {@code bundles}, empty, after {@code default-bundle}. */
+    static String bundles(String text, YamlConfiguration parsed) {
+        if (parsed.contains("bundles")) {
+            return text;
+        }
+        String section = String.join("\n", BUNDLES) + "\n";
+        Matcher after = Pattern.compile("(?m)^default-bundle:[^\n]*\n").matcher(text);
+        if (after.find()) {
+            return text.substring(0, after.end()) + "\n" + section + text.substring(after.end());
+        }
+        return (text.endsWith("\n") || text.isEmpty() ? text : text + "\n") + "\n" + section;
+    }
+
+    private static final String[] BUNDLES = {
+            "# Bundles stacked on top of default-bundle, so everybody shares one pack and",
+            "# only some players get the rest: in the worlds listed, with the permission, or",
+            "# both when a bundle has both. A bundle with neither ({}) goes to everybody on",
+            "# this server. When a player changes world only these are added or taken off;",
+            "# the shared pack stays loaded. They stack in the order they are written, the",
+            "# last on top. A world can use * (dungeon_*). Content goes into a bundle with",
+            "# bundles: [dungeon] in its pack.yml. Minecraft 1.20.3 or newer.",
+            "#   bundles:",
+            "#     dungeon:",
+            "#       worlds: [dungeon, \"dungeon_*\"]",
+            "#     vip:",
+            "#       permission: myserver.pack.vip",
+            "# https://resourcepack.ai/docs/rp-engine/bundles",
+            "bundles: {}"
+    };
 
     private static final String[] FAST_FONTS = {
             "# Make the pack load faster on players' clients when it has many icons, HUDs",

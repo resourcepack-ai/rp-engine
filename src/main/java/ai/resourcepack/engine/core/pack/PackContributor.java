@@ -74,6 +74,33 @@ public interface PackContributor {
         default void overlay(String directory, int minFormat, int maxFormat) {
         }
 
+        /**
+         * The bundles a player can be holding UNDER this one, bottom first.
+         *
+         * <p>For a file the game takes whole from the topmost pack that has
+         * it: a vanilla block's states, a vanilla item's model, the text
+         * shader. Two stacked bundles that each write only their own content
+         * into one would leave everything of the lower one's undrawn, so a
+         * bundle that writes such a file writes theirs into it too. Never the
+         * other way up: a bundle does not change because another is stacked on
+         * it, which is what lets servers with different extras share it.
+         *
+         * <p>Empty for a bundle nothing is stacked with, which is nearly all.
+         */
+        default java.util.List<Bundle> below() {
+            return java.util.List.of();
+        }
+
+        /** Whether {@code namespace} is in a bundle under this one ({@link #below}). */
+        default boolean isBelow(String namespace) {
+            for (Bundle bundle : below()) {
+                if (bundle.namespaces().contains(namespace)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /** Reports a problem against a file in the content folder. */
         void warn(String origin, String where, String message);
 

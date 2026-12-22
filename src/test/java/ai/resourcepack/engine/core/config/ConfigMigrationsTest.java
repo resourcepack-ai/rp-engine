@@ -265,4 +265,15 @@ class ConfigMigrationsTest {
         YamlConfiguration none = yaml(ConfigMigrations.migrate("config-version: 12\nhost:\n  mode: none\n").text());
         assertFalse(none.getBoolean("pack.fast-fonts", true));
     }
+
+    @Test
+    void bundlesIsAddedEmptyAfterTheDefaultBundle() throws Exception {
+        String text = ConfigMigrations.migrate(resource("/config-migrations/0.2.12.yml")).text();
+        assertTrue(yaml(text).isConfigurationSection("bundles"));
+        assertTrue(yaml(text).getConfigurationSection("bundles").getKeys(false).isEmpty());
+        assertTrue(text.indexOf("\nbundles:") > text.indexOf("\ndefault-bundle:"));
+        YamlConfiguration kept = yaml(ConfigMigrations.migrate(
+                "config-version: 13\nbundles:\n  dungeon:\n    worlds: [dungeon]\n").text());
+        assertEquals(List.of("dungeon"), kept.getStringList("bundles.dungeon.worlds"));
+    }
 }

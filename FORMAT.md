@@ -3700,6 +3700,8 @@ enabled: true
 ```
 
 Every field is optional. With no `bundles`, the namespace ships in `main`.
+Everybody is sent `default-bundle` from `config.yml`; `bundles:` there stacks
+others on it for players in some worlds or with a permission.
 With `enabled: false` the whole folder is skipped, which is the supported way
 to park a pack without deleting it.
 

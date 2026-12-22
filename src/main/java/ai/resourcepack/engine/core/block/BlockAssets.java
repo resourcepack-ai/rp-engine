@@ -58,12 +58,18 @@ public final class BlockAssets implements PackContributor {
 
         for (BlockInfo.Base base : BlockInfo.Base.values()) {
             Map<String, String> models = new LinkedHashMap<>();
+            boolean ours = false;
             for (BlockInfo block : blocks.values()) {
+                boolean mine = bundle.namespaces().contains(block.id().namespace());
+                // The game takes this file from the topmost pack that has one,
+                // so the blocks of a bundle under this one are listed as well,
+                // pointing at the models that bundle ships.
                 if (block.shape() != BlockInfo.Shape.CUBE || block.base() != base
-                        || !bundle.namespaces().contains(block.id().namespace())) {
+                        || !mine && !into.isBelow(block.id().namespace())) {
                     continue;
                 }
-                Models written = new Models(block, into);
+                ours |= mine;
+                Models written = new Models(block, into, mine);
                 for (String state : block.states()) {
                     Optional<Integer> number = states.existing(block, state);
                     if (number.isEmpty()) {
@@ -79,7 +85,7 @@ public final class BlockAssets implements PackContributor {
                     }
                 }
             }
-            if (!models.isEmpty()) {
+            if (ours && !models.isEmpty()) {
                 into.add(blockstatePath(base), blockstates(base, models, into));
             }
         }
@@ -94,7 +100,7 @@ public final class BlockAssets implements PackContributor {
                 continue;
             }
             states.existingShaped(block).ifPresent(taken -> into.add(
-                    "assets/minecraft/blockstates/" + taken + ".json", shaped(block, new Models(block, into))));
+                    "assets/minecraft/blockstates/" + taken + ".json", shaped(block, new Models(block, into, true))));
         }
     }
 
@@ -162,11 +168,14 @@ public final class BlockAssets implements PackContributor {
 
         private final BlockInfo block;
         private final Contribution into;
+        /** Whether this bundle ships them; false only names what another bundle ships. */
+        private final boolean ships;
         private final Map<String, String> names = new LinkedHashMap<>();
 
-        Models(BlockInfo block, Contribution into) {
+        Models(BlockInfo block, Contribution into, boolean ships) {
             this.block = block;
             this.into = into;
+            this.ships = ships;
         }
 
         /** The model a reference is written as, writing it the first time. */
@@ -180,7 +189,9 @@ public final class BlockAssets implements PackContributor {
             String file = block.id().path() + (names.isEmpty() ? "" : "_" + (names.size() + 1));
             String name = namespace + ":block/" + file;
             names.put(key, name);
-            writeModel(block, key, namespace, file, into);
+            if (ships) {
+                writeModel(block, key, namespace, file, into);
+            }
             return name;
         }
     }

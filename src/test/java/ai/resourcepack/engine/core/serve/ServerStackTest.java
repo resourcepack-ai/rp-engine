@@ -28,7 +28,7 @@ class ServerStackTest {
 
     @Test
     void theRigsSitOnTheBundleAndAPlayersOwnRigOnTheRigs() {
-        List<BuiltPack> stack = ServerStack.of(pack("main", "a"), pack("rpengine-rigs", "r"),
+        List<BuiltPack> stack = ServerStack.of(List.of(pack("main", "a")), pack("rpengine-rigs", "r"),
                 pack("rig-me", "m"), pack("studio", "s"));
 
         assertEquals(List.of("main", "rpengine-rigs", "rig-me", "studio"), bundles(stack));
@@ -36,12 +36,12 @@ class ServerStackTest {
 
     @Test
     void rigsInsideTheBundleAreNotAPack() {
-        assertEquals(List.of("main"), bundles(ServerStack.of(pack("main", "a"), null, null, null)));
+        assertEquals(List.of("main"), bundles(ServerStack.of(List.of(pack("main", "a")), null, null, null)));
     }
 
     @Test
     void nothingOfTheServersGoesOutWithoutItsBundle() {
-        List<BuiltPack> stack = ServerStack.of(null, pack("rpengine-rigs", "r"), pack("rig-me", "m"),
+        List<BuiltPack> stack = ServerStack.of(List.of(), pack("rpengine-rigs", "r"), pack("rig-me", "m"),
                 pack("studio", "s"));
 
         assertEquals(List.of("studio"), bundles(stack), "the rigs are made to sit on the bundle");
@@ -51,10 +51,10 @@ class ServerStackTest {
     void aRigsOnlyRebuildSendsOnlyTheRigs() {
         BundleSessions sessions = new BundleSessions();
         BuiltPack main = pack("main", "a");
-        sessions.applied(player, ServerStack.of(main, pack("rpengine-rigs", "r1"), null, null));
+        sessions.applied(player, ServerStack.of(List.of(main), pack("rpengine-rigs", "r1"), null, null));
 
         BundleSessions.Delta delta = sessions.plan(player,
-                ServerStack.of(main, pack("rpengine-rigs", "r2"), null, null));
+                ServerStack.of(List.of(main), pack("rpengine-rigs", "r2"), null, null));
 
         assertEquals(List.of("rpengine-rigs"), bundles(delta.add()), "the bundle is kept, cached");
         assertEquals("r2", delta.add().get(0).sha1());
@@ -67,10 +67,10 @@ class ServerStackTest {
         BundleSessions sessions = new BundleSessions();
         BuiltPack main = pack("main", "a");
         BuiltPack push = pack("studio", "s");
-        sessions.applied(player, ServerStack.of(main, pack("rpengine-rigs", "r1"), pack("rig-me", "m"), push));
+        sessions.applied(player, ServerStack.of(List.of(main), pack("rpengine-rigs", "r1"), pack("rig-me", "m"), push));
 
         BundleSessions.Delta delta = sessions.plan(player,
-                ServerStack.of(main, pack("rpengine-rigs", "r2"), null, push));
+                ServerStack.of(List.of(main), pack("rpengine-rigs", "r2"), null, push));
 
         assertEquals(List.of("rpengine-rigs", "studio"), bundles(delta.add()));
         assertEquals(List.of("studio", "rig-me", "rpengine-rigs"),
@@ -81,10 +81,10 @@ class ServerStackTest {
     @Test
     void unchangedRigsCostNothing() {
         BundleSessions sessions = new BundleSessions();
-        List<BuiltPack> stack = ServerStack.of(pack("main", "a"), pack("rpengine-rigs", "r"), null, null);
+        List<BuiltPack> stack = ServerStack.of(List.of(pack("main", "a")), pack("rpengine-rigs", "r"), null, null);
         sessions.applied(player, stack);
 
         assertTrue(sessions.plan(player,
-                ServerStack.of(pack("main", "a"), pack("rpengine-rigs", "r"), null, null)).isEmpty());
+                ServerStack.of(List.of(pack("main", "a")), pack("rpengine-rigs", "r"), null, null)).isEmpty());
     }
 }

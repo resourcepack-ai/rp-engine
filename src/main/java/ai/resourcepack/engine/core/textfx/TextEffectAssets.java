@@ -47,13 +47,18 @@ public final class TextEffectAssets implements PackContributor {
     @Override
     public void contribute(Bundle bundle, LoadReport loaded, Contribution into) {
         List<TextEffectShaders.Effect> mine = new ArrayList<>();
+        boolean ours = false;
         for (TextEffectDefinitions.Authored effect : effects.values()) {
             Integer index = indices.get(effect.id());
-            if (index != null && bundle.namespaces().contains(effect.id().namespace())) {
+            boolean here = bundle.namespaces().contains(effect.id().namespace());
+            // One text shader runs, the topmost pack's, so the effects of the
+            // bundles under this one are drawn by this one's too.
+            if (index != null && (here || into.isBelow(effect.id().namespace()))) {
+                ours |= here;
                 mine.add(new TextEffectShaders.Effect(effect.id().toString(), index, effect.glsl(), effect.pad()));
             }
         }
-        if (mine.isEmpty()) {
+        if (!ours) {
             return;
         }
         TextEffectShaders shaders = TextEffectShaders.get();

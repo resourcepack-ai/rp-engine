@@ -42,7 +42,10 @@ public interface Packs {
      */
     Optional<BuiltPack> readable(String bundle);
 
-    /** The bundle a player is sent on join ({@code default-bundle}), or empty when there is none. */
+    /**
+     * The bundle every player is sent ({@code default-bundle}), or empty when
+     * there is none. {@code bundles:} in config.yml may stack others on it.
+     */
     String defaultBundle();
 
     /**

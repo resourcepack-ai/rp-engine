@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.logging.Logger;
 
@@ -70,6 +71,14 @@ public final class ModelNumbers {
      */
     static final int FIRST = 1;
 
+    /**
+     * Where the numbers of packs stacked on the shared one start
+     * ({@code Bundles.extras}): a range of their own, so that they never move
+     * the next one the shared pack's content gets. Far above any real count,
+     * and small enough to survive a version that carries the number as a float.
+     */
+    static final int FIRST_EXTRA = 1_000_000;
+
     /** What the file says it is, so somebody who finds it does not delete it. */
     private static final String WARNING =
             "Numbers assigned to content ids for Minecraft versions older than 1.21.4. "
@@ -89,6 +98,8 @@ public final class ModelNumbers {
     private final Gson gson = new Gson();
     private final Map<String, Integer> numbers = new HashMap<>();
     private int next = FIRST;
+    private int nextExtra = FIRST_EXTRA;
+    private Set<String> extras = Set.of();
     private boolean dirty;
 
     public ModelNumbers(File dataFolder) {
@@ -107,10 +118,15 @@ public final class ModelNumbers {
         if (existing != null) {
             return existing;
         }
-        int assigned = next++;
+        int assigned = extras.contains(id.namespace()) ? nextExtra++ : next++;
         numbers.put(key, assigned);
         dirty = true;
         return assigned;
+    }
+
+    /** Whose ids get their numbers in the range of their own. Nothing already given moves. */
+    public synchronized void extras(Set<String> namespaces) {
+        this.extras = Set.copyOf(namespaces);
     }
 
     /** The number an id already has, or empty if it has never been asked for. */
@@ -171,11 +187,15 @@ public final class ModelNumbers {
         }
         numbers.putAll(saved.numbers);
         int highest = FIRST - 1;
+        int highestExtra = FIRST_EXTRA - 1;
         for (Integer value : saved.numbers.values()) {
-            if (value != null && value > highest) {
+            if (value != null && value >= FIRST_EXTRA) {
+                highestExtra = Math.max(highestExtra, value);
+            } else if (value != null && value > highest) {
                 highest = value;
             }
         }
+        nextExtra = highestExtra + 1;
         // The counter is recovered from the entries rather than trusted from
         // the file. A next that has been edited down, or written by a build
         // that saved before it, would hand out a number something else is

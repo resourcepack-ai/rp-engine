@@ -19,6 +19,7 @@ import com.google.gson.JsonObject;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -119,6 +120,9 @@ public final class ItemAssets implements PackContributor {
      * end — see {@link LegacyItemModels}. Empty on the definitions era.
      */
     private final Map<String, List<LegacyItemModels.Override>> legacyBases = new LinkedHashMap<>();
+
+    /** {@link #legacyBases} of every bundle built so far, for the ones stacked on them. */
+    private final Map<String, Map<String, List<LegacyItemModels.Override>>> legacyByBundle = new HashMap<>();
     private final Map<String, ModelRigs.Rig> rigs = new LinkedHashMap<>();
     /** Material and number pairs already in {@link #legacyBases}, so one model is never listed twice. */
     private final Set<String> legacySeen = new HashSet<>();
@@ -497,9 +501,24 @@ public final class ItemAssets implements PackContributor {
     private void writeLegacyBases(Contribution into) {
         for (Map.Entry<String, List<LegacyItemModels.Override>> entry : legacyBases.entrySet()) {
             String material = entry.getKey();
-            into.add(LegacyItemModels.path(material),
-                    LegacyItemModels.json(material, isBlock(material), entry.getValue()));
+            // The game takes this file from the topmost pack that has one, so
+            // the custom models a bundle under this one hangs off the same
+            // material go in it as well. Bundles build bottom first, so theirs
+            // are known by now.
+            List<LegacyItemModels.Override> overrides = new ArrayList<>(entry.getValue());
+            Set<String> seen = new HashSet<>();
+            overrides.forEach(override -> seen.add(override.number + "#" + override.extra));
+            for (Bundle below : into.below()) {
+                for (LegacyItemModels.Override theirs
+                        : legacyByBundle.getOrDefault(below.name(), Map.of()).getOrDefault(material, List.of())) {
+                    if (seen.add(theirs.number + "#" + theirs.extra)) {
+                        overrides.add(theirs);
+                    }
+                }
+            }
+            into.add(LegacyItemModels.path(material), LegacyItemModels.json(material, isBlock(material), overrides));
         }
+        legacyByBundle.put(bundle.name(), new HashMap<>(legacyBases));
     }
 
     /**

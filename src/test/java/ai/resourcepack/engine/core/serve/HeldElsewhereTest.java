@@ -34,7 +34,7 @@ class HeldElsewhereTest {
     void aMarkedBundleIsLeftOutAndTheRestKeepTheirOrder() {
         HeldElsewhere external = new HeldElsewhere();
         external.mark(player, "main");
-        List<BuiltPack> stack = ServerStack.of(pack("main", "a"), pack("rpengine-rigs", "r"), null, pack("studio", "s"));
+        List<BuiltPack> stack = ServerStack.of(List.of(pack("main", "a")), pack("rpengine-rigs", "r"), null, pack("studio", "s"));
 
         assertEquals(List.of("rpengine-rigs", "studio"), bundles(external.without(player, stack)));
         assertEquals(List.of("main", "rpengine-rigs", "studio"),
@@ -45,7 +45,7 @@ class HeldElsewhereTest {
     void markingAPlayerWhoHoldsOursTakesOursOff() {
         HeldElsewhere external = new HeldElsewhere();
         BundleSessions sessions = new BundleSessions();
-        List<BuiltPack> stack = ServerStack.of(pack("main", "a"), pack("rpengine-rigs", "r"), null, null);
+        List<BuiltPack> stack = ServerStack.of(List.of(pack("main", "a")), pack("rpengine-rigs", "r"), null, null);
         sessions.applied(player, stack);
 
         external.mark(player, "main");

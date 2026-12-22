@@ -174,6 +174,15 @@ public final class PackBuilder {
         return this;
     }
 
+    /** The bundles a player can hold at once, bottom first. See {@link PackContributor.Contribution#below}. */
+    private List<String> stackOrder = List.of();
+
+    /** Says which bundles are sent stacked on each other, bottom first ({@code BundleRules}). */
+    public PackBuilder stacked(List<String> bundles) {
+        this.stackOrder = bundles == null ? List.of() : List.copyOf(bundles);
+        return this;
+    }
+
     public PackBuilder with(PackContributor contributor) {
         if (contributor != null) {
             contributors.add(contributor);
@@ -193,13 +202,52 @@ public final class PackBuilder {
         }
         List<BuiltPack> built = new ArrayList<>();
         List<Diagnostic> diagnostics = new ArrayList<>();
-        for (Bundle bundle : Bundles.resolve(loaded.packs())) {
-            buildBundle(contentRoot, outputDir, bundle, loaded, built, diagnostics);
+        List<Bundle> below = new ArrayList<>();
+        // Shader files the bundles so far hold: path -> who wrote it and its bytes.
+        Map<String, StackedShader> shaders = new HashMap<>();
+        for (Bundle bundle : Bundles.resolve(loaded.packs(), stackOrder)) {
+            boolean stacks = stackOrder.contains(bundle.name());
+            buildBundle(contentRoot, outputDir, bundle, stacks ? List.copyOf(below) : List.of(),
+                    stacks ? shaders : null, loaded, built, diagnostics);
+            if (stacks) {
+                below.add(bundle);
+            }
         }
         return BuildReport.of(built, diagnostics);
     }
 
-    private void buildBundle(Path contentRoot, Path outputDir, Bundle bundle, LoadReport loaded,
+    /** A shader file a bundle holds, for {@link #warnOfShaderClashes}. */
+    private record StackedShader(String bundle, boolean generated, byte[] content) {
+    }
+
+    /**
+     * Warns where two bundles a player can hold together both replace a core
+     * shader, with different files: the game runs the upper one's alone, and
+     * whatever the lower one draws with its own (a Studio HUD, a moving
+     * dialog) is gone while both are held. Two the engine wrote are fine, since
+     * the upper one carries the lower one's (see {@code below}).
+     */
+    private static void warnOfShaderClashes(Bundle bundle, DeterministicZip zip, Map<String, String> writtenBy,
+                                            Map<String, StackedShader> shaders, List<Diagnostic> diagnostics) {
+        java.util.Set<String> told = new java.util.TreeSet<>();
+        for (Map.Entry<String, String> entry : new java.util.TreeMap<>(writtenBy).entrySet()) {
+            String path = entry.getKey();
+            if (!path.contains("assets/minecraft/shaders/core/") || !zip.has(path)) {
+                continue;
+            }
+            StackedShader mine = new StackedShader(bundle.name(), entry.getValue().equals("generated"), zip.get(path));
+            StackedShader lower = shaders.put(path, mine);
+            if (lower != null && !(lower.generated() && mine.generated())
+                    && !java.util.Arrays.equals(lower.content(), mine.content()) && told.add(lower.bundle())) {
+                diagnostics.add(Diagnostic.warning(bundle.name(), Messages.get("console.packs.stacked-bundles-both-replace-shader",
+                        "bundle", bundle.name(), "below", lower.bundle(),
+                        "file", path.substring(path.lastIndexOf('/') + 1))));
+            }
+        }
+    }
+
+    private void buildBundle(Path contentRoot, Path outputDir, Bundle bundle, List<Bundle> below,
+                             Map<String, StackedShader> shaders, LoadReport loaded,
                              List<BuiltPack> built, List<Diagnostic> diagnostics) {
         DeterministicZip zip = new DeterministicZip();
         // Who wrote each zip path, so a collision can name both sides rather
@@ -240,7 +288,7 @@ public final class PackBuilder {
         Map<String, int[]> generatedOverlays = new java.util.LinkedHashMap<>();
         for (PackContributor contributor : contributors) {
             contributor.contribute(bundle, loaded,
-                    new Sink(contentRoot, zip, writtenBy, diagnostics, generatedOverlays));
+                    new Sink(contentRoot, zip, writtenBy, diagnostics, generatedOverlays, below));
         }
         addGeneratedOverlays(overlays, generatedOverlays);
         // The game loads no file with a capital in its path. After the
@@ -259,6 +307,9 @@ public final class PackBuilder {
                         "files", String.join(", ", files)))));
         // Last, so it sees every model the contributors wrote as well.
         ModelAtlas.complete(zip);
+        if (shaders != null) {
+            warnOfShaderClashes(bundle, zip, writtenBy, shaders, diagnostics);
+        }
 
         zip.add("pack.mcmeta", mcmeta(bundle, overlays, sections.json()).getBytes(StandardCharsets.UTF_8));
 
@@ -280,14 +331,22 @@ public final class PackBuilder {
         private final Map<String, String> writtenBy;
         private final List<Diagnostic> diagnostics;
         private final Map<String, int[]> overlays;
+        private final List<Bundle> below;
 
         private Sink(Path contentRoot, DeterministicZip zip,
-                     Map<String, String> writtenBy, List<Diagnostic> diagnostics, Map<String, int[]> overlays) {
+                     Map<String, String> writtenBy, List<Diagnostic> diagnostics, Map<String, int[]> overlays,
+                     List<Bundle> below) {
             this.contentRoot = contentRoot;
             this.zip = zip;
             this.writtenBy = writtenBy;
             this.diagnostics = diagnostics;
             this.overlays = overlays;
+            this.below = below;
+        }
+
+        @Override
+        public List<Bundle> below() {
+            return below;
         }
 
         @Override

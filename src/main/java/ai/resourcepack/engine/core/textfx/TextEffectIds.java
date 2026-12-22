@@ -83,9 +83,11 @@ public final class TextEffectIds {
      * An index for every id in {@code ids}, keeping the ones already given.
      *
      * @param studio indices Studio's effects are drawn with, avoided when there is a choice
+     * @param extras namespaces of packs stacked on the shared one: given theirs from the middle
+     *               down, so they never move the next one a shared pack's effect gets
      * @return the index of each id that got one; an id missing from it did not fit
      */
-    public Map<ContentId, Integer> assign(Collection<ContentId> ids, Set<Integer> studio) {
+    public Map<ContentId, Integer> assign(Collection<ContentId> ids, Set<Integer> studio, Set<String> extras) {
         Map<ContentId, Integer> out = new LinkedHashMap<>();
         Set<String> wanted = new HashSet<>();
         for (ContentId id : ids) {
@@ -101,9 +103,10 @@ public final class TextEffectIds {
             if (out.containsKey(id)) {
                 continue;
             }
-            Optional<Integer> free = free(studio, false);
+            int from = extras.contains(id.namespace()) ? size / 2 : size;
+            Optional<Integer> free = free(studio, false, from);
             if (free.isEmpty()) {
-                free = free(studio, true);
+                free = free(studio, true, from);
             }
             if (free.isEmpty()) {
                 // Everything is held by an effect that exists. Take a deleted
@@ -120,8 +123,10 @@ public final class TextEffectIds {
         return out;
     }
 
-    private Optional<Integer> free(Set<Integer> studio, boolean evenStudios) {
-        for (int index = size - 1; index >= 0; index--) {
+    /** The first free index below {@code from}, going down and round again from the top. */
+    private Optional<Integer> free(Set<Integer> studio, boolean evenStudios, int from) {
+        for (int i = 1; i <= size; i++) {
+            int index = Math.floorMod(from - i, size);
             if (!assigned.containsValue(index) && (evenStudios || !studio.contains(index))) {
                 return Optional.of(index);
             }
