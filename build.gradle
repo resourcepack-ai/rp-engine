@@ -8,7 +8,7 @@ plugins {
 group = 'ai.resourcepack'
 // Bump this before deploying a release: the deploy refuses to overwrite a
 // published RPEngine-<version>.jar, and the versioned key is immutable.
-version = '0.3.18'
+version = '0.3.19'
 
 java {
     toolchain {
@@ -41,6 +41,18 @@ tasks.withType(JavaCompile).configureEach {
 // So the constraint Gradle is enforcing here is real for Geyser and not for
 // us. Overriding it on the compile classpaths only: the bytecode this
 // produces is still 17, which is the thing that actually has to be true.
+// Geyser is built against an Adventure for Java 21, and we ship the last one
+// that runs on 17. Compiled against what is shipped, not against Geyser's.
+configurations.configureEach {
+    // Geyser's alone, and it has no version for that one.
+    exclude group: 'net.kyori', module: 'adventure-text-serializer-json-legacy-impl'
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'net.kyori' && details.requested.name.startsWith('adventure-')) {
+            details.useVersion '4.26.1'
+        }
+    }
+}
+
 configurations.configureEach {
     if (name.toLowerCase().endsWith('compileclasspath')) {
         attributes {
@@ -131,7 +143,19 @@ dependencies {
     // The small library every ResourcePack AI plugin shades in (the update
     // check, for one). Relocated below like the rest, so two of our plugins
     // on one server each run their own copy.
-    implementation 'ai.resourcepack:common:0.9.2'
+    implementation 'ai.resourcepack:common:0.11.0'
+
+    // MiniMessage, for the tags a legacy string cannot carry (a hover, a
+    // click, <lang:>): core/AuthoredText. Shaded and relocated, because Spigot
+    // has none and Paper's must not meet this copy. Gson is the server's.
+    // SHADING REWRITES THE STRING "net.kyori..." TOO: a Class.forName meant for
+    // Paper's own Adventure goes through ServerText.named.
+    implementation('net.kyori:adventure-text-minimessage:4.26.1')
+    implementation('net.kyori:adventure-text-serializer-gson:4.26.1') {
+        exclude group: 'com.google.code.gson'
+    }
+    implementation('net.kyori:adventure-text-serializer-legacy:4.26.1')
+
     // ai.resourcepack:dialog-runtime: what this engine and Dialog Engine both do
     // with a drawn dialog as it opens and is clicked (Dialogs V2, 2026-11-13).
     // Dialog Engine used to copy those classes out of this tree and patch
@@ -177,6 +201,11 @@ shadowJar {
     relocate 'ai.resourcepack.common', 'ai.resourcepack.engine.libs.common'
     relocate 'ai.resourcepack.dialogruntime', 'ai.resourcepack.engine.libs.dialogruntime'
     relocate 'fr.mrmicky.fastboard', 'ai.resourcepack.engine.libs.fastboard'
+    relocate 'net.kyori', 'ai.resourcepack.engine.libs.kyori'
+    dependencies {
+        exclude(dependency('org.jetbrains:annotations'))
+        exclude(dependency('org.jspecify:jspecify'))
+    }
     // ai.resourcepack.engine.* is deliberately NOT relocated: a third-party
     // plugin compiles against ai.resourcepack.engine.api and needs the classes
     // where its imports say they are.

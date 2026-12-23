@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.ItemStats;
 import ai.resourcepack.engine.api.Items;
+import ai.resourcepack.engine.core.AuthoredText;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.version.Compatibility;
 import ai.resourcepack.engine.core.version.Vanilla;
@@ -371,13 +372,13 @@ public final class ItemsImpl implements Items {
     }
 
     private static void nameAndLore(ItemMeta meta, ItemInfo item) {
-        item.name().ifPresent(name -> meta.setDisplayName(colour(name)));
+        item.name().ifPresent(name -> AuthoredText.item(name).name(meta));
         if (!item.lore().isEmpty()) {
-            List<String> lore = new ArrayList<>(item.lore().size());
+            List<AuthoredText> lore = new ArrayList<>(item.lore().size());
             for (String line : item.lore()) {
-                lore.add(colour(line));
+                lore.add(AuthoredText.item(line));
             }
-            meta.setLore(lore);
+            AuthoredText.lore(meta, lore);
         }
     }
 
@@ -666,17 +667,5 @@ public final class ItemsImpl implements Items {
     @Override
     public boolean is(ItemStack stack, ContentId id) {
         return id != null && idOf(stack).filter(id::equals).isPresent();
-    }
-
-    /**
-     * Ampersand colour codes, because that is what a server owner writes in a
-     * YAML file and has written in every plugin they have ever configured.
-     * Icons come last, because each one hands back the colour in force before
-     * it: lore is purple until told otherwise, and a picture in purple text is
-     * a purple picture.
-     */
-    private static String colour(String text) {
-        return ai.resourcepack.engine.core.font.IconsImpl.formatInstalled(
-                ai.resourcepack.engine.core.TextColours.colour(text));
     }
 }

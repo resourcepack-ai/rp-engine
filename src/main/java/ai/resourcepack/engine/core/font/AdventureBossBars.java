@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.font;
 
+import ai.resourcepack.common.text.ServerText;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.chat.ComponentSerializer;
 import org.bukkit.entity.Player;
@@ -72,13 +73,12 @@ final class AdventureBossBars {
     /** Adventure's boss bars, or empty on a server that has none. */
     static Optional<AdventureBossBars> find() {
         try {
-            Class<?> component = Class.forName("net.kyori.adventure.text.Component");
-            Class<?> bar = Class.forName("net.kyori.adventure.bossbar.BossBar");
-            Class<?> color = Class.forName("net.kyori.adventure.bossbar.BossBar$Color");
-            Class<?> overlay = Class.forName("net.kyori.adventure.bossbar.BossBar$Overlay");
-            Class<?> audience = Class.forName("net.kyori.adventure.audience.Audience");
-            Class<?> serializer = Class.forName(
-                    "net.kyori.adventure.text.serializer.gson.GsonComponentSerializer");
+            Class<?> component = ServerText.named("text.Component");
+            Class<?> bar = ServerText.named("bossbar.BossBar");
+            Class<?> color = ServerText.named("bossbar.BossBar$Color");
+            Class<?> overlay = ServerText.named("bossbar.BossBar$Overlay");
+            Class<?> audience = ServerText.named("audience.Audience");
+            Class<?> serializer = ServerText.named("text.serializer.gson.GsonComponentSerializer");
             if (!audience.isAssignableFrom(Player.class)) {
                 // Adventure on the classpath from some other plugin, on a
                 // server whose players are not audiences. Nothing to show to.

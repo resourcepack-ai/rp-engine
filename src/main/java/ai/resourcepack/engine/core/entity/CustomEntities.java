@@ -464,7 +464,7 @@ public final class CustomEntities implements Listener, Mobs {
         for (String tag : info.tags()) {
             mob.addScoreboardTag(tag);
         }
-        info.name().ifPresent(name -> mob.setCustomName(ai.resourcepack.engine.core.TextColours.colour(name)));
+        info.name().ifPresent(name -> mob.setCustomName(ai.resourcepack.engine.core.AuthoredText.of(name).legacy()));
         mob.setCustomNameVisible(info.name().isPresent() && info.nameVisible());
         mob.setSilent(info.silent());
         // Kept, both ways. A custom entity that despawned because a player

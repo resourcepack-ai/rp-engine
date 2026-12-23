@@ -1319,9 +1319,17 @@ class CraftEnginePackTest {
         CraftEngineText.Converted converted = CraftEngineText.convert(
                 "<!i><gradient:#FF0000:#00FF00>Hot</gradient> <bold><lang:k></bold> <i18n:missing>",
                 key -> key.equals("k") ? "<yellow>Cold" : null);
-        assertEquals("&x&f&f&0&0&0&0Hot &l&eCold missing", converted.text());
-        assertTrue(converted.dropped().contains("gradient"));
+        assertEquals("<!i><gradient:#FF0000:#00FF00>Hot</gradient> <bold><yellow>Cold</bold> missing", converted.text());
+        assertTrue(converted.dropped().isEmpty(), converted.dropped().toString());
         assertTrue(converted.unresolved().contains("missing"));
+
+        assertEquals("&x&f&f&0&0&0&0Hot &lx", CraftEngineText.convert("<!i><#FF0000>Hot <b>x", key -> null).text());
+        CraftEngineText.Converted theirs = CraftEngineText.convert("<red>a</red><image:x:y><lang:item.minecraft.stick>", key -> null);
+        assertEquals("<red>a</red><lang:item.minecraft.stick>", theirs.text());
+        assertEquals(java.util.Set.of("image"), theirs.dropped());
+        assertTrue(theirs.unresolved().isEmpty());
+        assertEquals("a", CraftEngineText.convert("<hover:show_text:'b'>a", key -> null).text());
+        assertEquals("<hover:show_text:'b'>a", ImportedActions.text("<hover:show_text:'b'>a"));
     }
 
     private static Map<String, String> read(BuildReport report) throws IOException {

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * Another plugin's behaviour, as an RP Engine {@code actions:} block.
  *
  * <p>Shared by the three importers because the target is the same and so are
- * the small conversions on the way: MiniMessage to {@code &} codes, ticks to
+ * the small conversions on the way: their text to ours, ticks to
  * seconds, a zero-based amplifier to the one-based level an author writes, and
  * a permission condition to a {@code permission} step. Each importer decides
  * what their events MEAN; this only builds what ours look like.
@@ -114,12 +114,12 @@ final class ImportedActions {
 
     // ---- the conversions ------------------------------------------------------
 
-    /** MiniMessage (or text already in {@code &} codes) as {@code &} codes, placeholders included. */
+    /** Another plugin's message as one of ours: {@code &} codes, or the MiniMessage it is, placeholders included. */
     static String text(String written) {
         if (written == null) {
             return "";
         }
-        return CraftEngineText.convert(placeholders(written), key -> null).text();
+        return CraftEngineText.convert(placeholders(written), key -> null, true).text();
     }
 
     /**

@@ -54,6 +54,12 @@ public final class TextEffectCatalogue implements TextEffects {
         return here == null ? (text == null ? "" : text) : here.format(text);
     }
 
+    /** The same with each effect as the MiniMessage tag for its colour, for text MiniMessage reads next. */
+    public static String tagsInstalled(String text) {
+        TextEffectCatalogue here = installed;
+        return here == null ? text : TextEffectTags.tags(text, here::find);
+    }
+
     /** The content folder's effects, after a reload. */
     public void replaceAuthored(Map<ContentId, TextEffectInfo> effects) {
         authored = Map.copyOf(effects);

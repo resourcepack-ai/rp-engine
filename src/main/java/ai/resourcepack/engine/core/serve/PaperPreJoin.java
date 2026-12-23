@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.serve;
 
+import ai.resourcepack.common.text.ServerText;
 import ai.resourcepack.engine.core.Messages;
 
 import org.bukkit.event.Event;
@@ -84,17 +85,16 @@ public final class PaperPreJoin implements Listener {
                 "io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent");
         Class<?> connection = Class.forName("io.papermc.paper.connection.PlayerConfigurationConnection");
         Class<?> profile = Class.forName("com.destroystokyo.paper.profile.PlayerProfile");
-        Class<?> audience = Class.forName("net.kyori.adventure.audience.Audience");
-        Class<?> info = Class.forName("net.kyori.adventure.resource.ResourcePackInfo");
-        Class<?> request = Class.forName("net.kyori.adventure.resource.ResourcePackRequest");
-        Class<?> requestLike = Class.forName("net.kyori.adventure.resource.ResourcePackRequestLike");
-        Class<?> builder = Class.forName("net.kyori.adventure.resource.ResourcePackRequest$Builder");
-        Class<?> abstractBuilder = Class.forName("net.kyori.adventure.builder.AbstractBuilder");
-        Class<?> component = Class.forName("net.kyori.adventure.text.Component");
-        Class<?> status = Class.forName("net.kyori.adventure.resource.ResourcePackStatus");
-        Class<?> serializer = Class.forName(
-                "net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer");
-        callbackType = Class.forName("net.kyori.adventure.resource.ResourcePackCallback");
+        Class<?> audience = ServerText.named("audience.Audience");
+        Class<?> info = ServerText.named("resource.ResourcePackInfo");
+        Class<?> request = ServerText.named("resource.ResourcePackRequest");
+        Class<?> requestLike = ServerText.named("resource.ResourcePackRequestLike");
+        Class<?> builder = ServerText.named("resource.ResourcePackRequest$Builder");
+        Class<?> abstractBuilder = ServerText.named("builder.AbstractBuilder");
+        Class<?> component = ServerText.named("text.Component");
+        Class<?> status = ServerText.named("resource.ResourcePackStatus");
+        Class<?> serializer = ServerText.named("text.serializer.legacy.LegacyComponentSerializer");
+        callbackType = ServerText.named("resource.ResourcePackCallback");
 
         getConnection = event.getMethod("getConnection");
         getAudience = connection.getMethod("getAudience");

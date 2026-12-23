@@ -4,6 +4,7 @@ import ai.resourcepack.dialogruntime.ItemBytes;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Sounds;
 import ai.resourcepack.engine.api.StorageSpec;
+import ai.resourcepack.engine.core.AuthoredText;
 import ai.resourcepack.engine.core.Chat;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.sound.SoundAt;
@@ -122,7 +123,7 @@ public final class Storages implements Listener {
         if (player == null || spec == null) {
             return false;
         }
-        String name = colour(spec.title().orElse(title == null || title.isBlank() ? "Storage" : title));
+        AuthoredText name = AuthoredText.of(spec.title().orElse(title == null || title.isBlank() ? "Storage" : title));
         switch (spec.type()) {
             case ENDERCHEST: {
                 InventoryView view = player.openInventory(player.getEnderChest());
@@ -138,7 +139,7 @@ public final class Storages implements Listener {
                 // reach: a bin shared between two players would let one of
                 // them take back what the other threw away.
                 Live live = new Live("disposal/" + UUID.randomUUID(), null, spec, at);
-                live.inventory = Bukkit.createInventory(live, spec.size(), name);
+                live.inventory = name.chest(live, spec.size());
                 return show(player, live);
             }
             case PERSONAL:
@@ -170,7 +171,7 @@ public final class Storages implements Listener {
             }
             live = new Live(holder.key(), holder, spec, at);
             int size = sizeFor(spec.size(), stored);
-            live.inventory = Bukkit.createInventory(live, size, name);
+            live.inventory = name.chest(live, size);
             live.inventory.setContents(fit(stored, size));
         }
         return show(player, live);
@@ -460,10 +461,6 @@ public final class Storages implements Listener {
             }
         }
         plugin.getLogger().severe(message);
-    }
-
-    private static String colour(String text) {
-        return ai.resourcepack.engine.core.TextColours.colour(text);
     }
 
     /**

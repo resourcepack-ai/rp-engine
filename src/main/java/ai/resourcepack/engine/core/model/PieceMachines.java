@@ -394,7 +394,7 @@ public abstract class PieceMachines<S, L extends PieceMachines.Live<S>> implemen
             return null;
         }
         one = make(anchor, piece, spec);
-        one.inventory = Bukkit.createInventory(one, screenType(), screenTitle(spec, title));
+        one.inventory = screen(one, spec, title);
         one.inventory.setContents(slots);
         int[] state = keptState(anchor);
         if (state != null) {
@@ -408,15 +408,15 @@ public abstract class PieceMachines<S, L extends PieceMachines.Live<S>> implemen
         return one;
     }
 
-    private String screenTitle(S spec, String title) {
+    private Inventory screen(L one, S spec, String title) {
         ContentId screen = screenOf(spec);
         if (screen != null && screens != null) {
             Optional<String> art = screens.apply(screen);
             if (art.isPresent()) {
-                return art.get();
+                return Bukkit.createInventory(one, screenType(), art.get());
             }
         }
-        return ai.resourcepack.engine.core.TextColours.colour(title);
+        return ai.resourcepack.engine.core.AuthoredText.of(title).menu(one, screenType());
     }
 
     private ItemStack[] readSlots(Anchor anchor) {

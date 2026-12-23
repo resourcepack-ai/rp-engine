@@ -5,11 +5,10 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.MobState;
 import ai.resourcepack.engine.api.VfxInfo;
 import ai.resourcepack.engine.api.VfxOptions;
+import ai.resourcepack.engine.core.AuthoredText;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.engine.core.version.Vanilla;
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -473,21 +472,19 @@ final class Mechanics {
         // --- text --------------------------------------------------------
         r.mechanic(entities(runtime, (cast, target) -> {
             if (target instanceof Player) {
-                ((Player) target).sendMessage(colour(cast.string("message", "", "m", "msg")));
+                words(cast, "message", "m", "msg").chat((Player) target);
             }
             return true;
         }), "message", "msg", "m");
         r.mechanic(entities(runtime, (cast, target) -> {
             if (target instanceof Player) {
-                ((Player) target).spigot().sendMessage(ChatMessageType.ACTION_BAR,
-                        TextComponent.fromLegacyText(colour(cast.string("message", "", "m", "msg"))));
+                words(cast, "message", "m", "msg").actionBar((Player) target);
             }
             return true;
         }), "actionmessage", "actionbar", "actionbarmessage", "am");
         r.mechanic(entities(runtime, (cast, target) -> {
             if (target instanceof Player) {
-                ((Player) target).sendTitle(colour(cast.string("title", "", "t")),
-                        colour(cast.string("subtitle", "", "st")), cast.integer("fadein", 10, "fi"),
+                AuthoredText.title((Player) target, words(cast, "title", "t"), words(cast, "subtitle", "st"), cast.integer("fadein", 10, "fi"),
                         cast.integer("stay", 40, "d", "duration"), cast.integer("fadeout", 10, "fo"));
             }
             return true;
@@ -495,14 +492,15 @@ final class Mechanics {
         r.mechanic(group((context, line, targets) -> {
             SkillCastImpl cast = new SkillCastImpl(runtime, context, line.args, null);
             double radius = cast.number("radius", 16, "r");
-            String said = colour(cast.string("message", "", "m"));
+            AuthoredText said = words(cast, "message", "m").after(
+                    SkillText.name(context.caster) + ChatColor.RESET + ": ");
             Location at = context.casterLocation();
             if (at.getWorld() == null) {
                 return;
             }
             for (Player player : at.getWorld().getPlayers()) {
                 if (player.getLocation().distanceSquared(at) <= radius * radius) {
-                    player.sendMessage(SkillText.name(context.caster) + ChatColor.RESET + ": " + said);
+                    said.chat(player);
                 }
             }
         }, true), "speak");
@@ -751,6 +749,15 @@ final class Mechanics {
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
+    }
+
+    /** An argument that is words for players, coloured, with any hover or click in it. */
+    private static AuthoredText words(SkillCastImpl cast, String key, String... aliases) {
+        String written = cast.raw(key, aliases);
+        return AuthoredText.of(written == null ? "" : written, () -> cast.string(key, "", aliases), SkillText.VALUE, token -> {
+            String value = cast.fill(token);
+            return value.equals(token) ? null : value;
+        });
     }
 
     static String colour(String text) {

@@ -118,7 +118,7 @@ public final class DialogDefinitions {
         StringBuilder json = new StringBuilder("{\n");
         String type = buttons.size() <= 1 ? "notice" : buttons.size() == 2 ? "confirmation" : "multi_action";
         json.append("  \"type\": \"minecraft:").append(type).append("\",\n");
-        json.append("  \"title\": ").append(quote(body.string("title").orElse(name))).append(",\n");
+        json.append("  \"title\": ").append(words(body.string("title").orElse(name))).append(",\n");
         json.append("  \"can_close_with_escape\": ")
                 .append(body.bool("can_close_with_escape").orElse(Boolean.TRUE)).append(",\n");
         String after = after(body.string("after").orElse("seamless"));
@@ -144,7 +144,7 @@ public final class DialogDefinitions {
             json.append("  \"body\": [\n");
             for (int i = 0; i < lines.size(); i++) {
                 json.append("    { \"type\": \"minecraft:plain_message\", \"contents\": ")
-                        .append(quote(lines.get(i))).append(", \"width\": 256 }")
+                        .append(words(lines.get(i))).append(", \"width\": 256 }")
                         .append(i == lines.size() - 1 ? "\n" : ",\n");
             }
             json.append("  ],\n");
@@ -447,8 +447,8 @@ public final class DialogDefinitions {
     private static String button(DefinitionNode node, Map<String, String> consoles, String origin, String where,
                                  List<Diagnostic> diagnostics) {
         String label = node.string("label").orElse("Ok");
-        StringBuilder out = new StringBuilder("{ \"label\": ").append(quote(label));
-        node.string("tooltip").ifPresent(tip -> out.append(", \"tooltip\": ").append(quote(tip)));
+        StringBuilder out = new StringBuilder("{ \"label\": ").append(words(label));
+        node.string("tooltip").ifPresent(tip -> out.append(", \"tooltip\": ").append(words(tip)));
         out.append(", \"width\": ").append(node.integer("width").orElse(150));
 
         // The console runs it: the click names it by key (DialogLinks.CONSOLE),
@@ -542,6 +542,11 @@ public final class DialogDefinitions {
     private static String after(String value) {
         String lower = value.trim().toLowerCase(Locale.ROOT);
         return lower.equals("none") || lower.equals("wait_for_response") || lower.equals("seamless") ? lower : "close";
+    }
+
+    /** Words a player reads: a JSON string, or a component when they are MiniMessage. */
+    private static String words(String written) {
+        return ai.resourcepack.engine.core.AuthoredText.dialogJson(written, DialogDefinitions::quote);
     }
 
     /** A JSON string. Minimal and correct — this is the only escaping here. */

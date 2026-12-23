@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.item;
 
+import ai.resourcepack.engine.core.AuthoredText;
 import ai.resourcepack.engine.core.Chat;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
@@ -113,20 +114,13 @@ public final class ActionRunner {
     private void perform(Player player, ItemAction step, ItemStack stack, Location at) {
         switch (step.kind()) {
             case MESSAGE:
-                player.sendMessage(colour(text(player, step.argument())));
+                words(player, step.argument()).chat(player);
                 break;
             case BROADCAST:
-                Bukkit.broadcastMessage(colour(text(player, step.argument())));
+                broadcast(words(player, step.argument()));
                 break;
             case ACTIONBAR:
-                // fromLegacyText rather than fromLegacy: the latter arrived
-                // in the bungee chat library that ships with 1.20, and the
-                // one a server provides is whatever its Minecraft bundles.
-                // The older name is still present on every version, and
-                // sendMessage takes the component array it returns as varargs.
-                player.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
-                        net.md_5.bungee.api.chat.TextComponent.fromLegacyText(
-                                colour(text(player, step.argument()))));
+                words(player, step.argument()).actionBar(player);
                 break;
             case CONSOLE: {
                 String command = commandText(player, step.argument());
@@ -444,8 +438,23 @@ public final class ActionRunner {
         }
     }
 
-    private static String colour(String text) {
-        return ai.resourcepack.engine.core.TextColours.colour(text);
+    /** The author's words for a player to read: {@link #text}, coloured, with any hover or click in them. */
+    private static AuthoredText words(Player player, String written) {
+        return AuthoredText.of(written, () -> text(player, written), COMMAND_VALUE, token -> {
+            String value = text(player, token);
+            return value.equals(token) ? null : value;
+        });
+    }
+
+    private static void broadcast(AuthoredText words) {
+        if (!words.needsComponent()) {
+            Bukkit.broadcastMessage(words.legacy());
+            return;
+        }
+        for (Player reader : Bukkit.getOnlinePlayers()) {
+            words.chat(reader);
+        }
+        Bukkit.getConsoleSender().sendMessage(words.legacy());
     }
 
     private static float number(String written, float fallback) {

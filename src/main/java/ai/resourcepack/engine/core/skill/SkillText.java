@@ -27,6 +27,8 @@ final class SkillText {
 
     private static final Pattern ANGLE = Pattern.compile("<([a-zA-Z]+)\\.([a-zA-Z0-9_.%-]+)>");
     private static final Pattern BRACE = Pattern.compile("\\{(caster|self|mob|target|trigger|skill)_([a-zA-Z0-9_.%]+)}");
+    /** Anything {@link #fill} may replace: either spelling of a placeholder, or an escape. */
+    static final Pattern VALUE = Pattern.compile(ANGLE.pattern() + "|" + BRACE.pattern() + "|<&[a-z]{2}>");
     private static final Map<String, String> ESCAPES = Map.ofEntries(
             Map.entry("<&sq>", "'"), Map.entry("<&da>", "-"), Map.entry("<&sc>", ";"), Map.entry("<&eq>", "="),
             Map.entry("<&co>", ":"), Map.entry("<&lb>", "["), Map.entry("<&rb>", "]"), Map.entry("<&lc>", "{"),

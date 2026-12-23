@@ -5757,7 +5757,7 @@ public final class VehicleRuntime implements Listener {
     /** What to call a vehicle in a message. */
     public String nameOf(VehicleInfo info) {
         return info.name()
-                .map(name -> ai.resourcepack.engine.core.TextColours.colour(name))
+                .map(name -> ai.resourcepack.engine.core.AuthoredText.of(name).legacy())
                 .orElseGet(() -> info.id().toString());
     }
 }

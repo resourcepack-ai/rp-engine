@@ -89,6 +89,40 @@ public final class TextEffectTags {
         return out.toString();
     }
 
+    /**
+     * Every tag that {@code find} resolves as the MiniMessage one for its
+     * colour ({@code <#fc08f8>}), closed where it was closed, so it nests
+     * inside a hover like any other colour.
+     */
+    static String tags(String text, Function<String, Optional<TextEffectInfo>> find) {
+        if (!mightMatch(text)) {
+            return text;
+        }
+        Matcher m = TAG.matcher(text);
+        StringBuilder out = new StringBuilder(text.length() + 16);
+        int last = 0;
+        String open = null;
+        while (m.find()) {
+            out.append(text, last, m.start());
+            last = m.end();
+            String name = m.group("name");
+            String close = open == null ? "" : "</" + open + ">";
+            if (name == null) {
+                out.append(open == null ? m.group() : close);
+                open = null;
+                continue;
+            }
+            String color = find.apply(name.toLowerCase(Locale.ROOT)).map(TextEffectInfo::color).orElse(null);
+            if (color == null) {
+                out.append(m.group());
+                continue;
+            }
+            open = color.startsWith("#") ? color : "#" + color;
+            out.append(close).append('<').append(open).append('>');
+        }
+        return out.append(text, last, text.length()).toString();
+    }
+
     /** {@code text} wrapped in the effect. */
     public static String apply(TextEffectInfo effect, String text) {
         return legacy(effect.color()) + (text == null ? "" : text) + RESET;

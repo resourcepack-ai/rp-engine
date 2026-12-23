@@ -241,9 +241,26 @@ scoreboard line, the pack prompt) takes `&` codes (`&c`, `&l`), `&#rrggbb`,
 `&x&r&r&g&g&b&b`, and MiniMessage's colour and style tags: `<red>`,
 `<#fa4943>`, `<color:#fa4943>`, `<bold>`, `<italic>`, `<!italic>`,
 `<underlined>`, `<strikethrough>`, `<obfuscated>`, `<gradient:#9055FF:#13E2DA>`,
-`<rainbow>`, `<reset>` and their closing tags, mixed freely. Hover, click,
-`<newline>`, `<lang:>` and `<key:>` need a chat component, which Bukkit's
-names and messages are not, so they stay in the text as typed. A gradient
+`<rainbow>`, `<transition:>`, `<pride>`, `<reset>` and their closing tags,
+mixed freely. Neither is required: write `&` codes and nothing else if that is
+what you know.
+
+**The rest of MiniMessage** (0.3.19+), the tags that do more than colour:
+`<hover:show_text:'...'>`, `<click:run_command:'/spawn'>`, `<insert:>`,
+`<newline>`, `<lang:item.minecraft.stick>` (the game's word, in each player's
+language), `<key:key.jump>` (whatever they have it on), `<font:>`,
+`<shadow:#000000:1>`, `<sprite:>` and `<head:>`.
+
+| Where | What it takes |
+|---|---|
+| `message`, `broadcast`, `actionbar`; a skill's `message`, `actionmessage`, `speak` | All of it, on Spigot and Paper |
+| A dialog's `title`, `body`, button `label` and `tooltip` | All of it. Here `&` codes are only read in text that also has a tag |
+| An item's `name` and `lore`, a skill's `title`, a container's `title:` | All of it on Paper. On Spigot the words and colours |
+| Mob and vehicle names, scoreboards, boss bars, the pack prompt, `messages.yml` | Colours and styles |
+
+A `<newline>` in `lore:` starts another line. A tag the server's Minecraft is
+too old for is shown as its words. What a placeholder puts in is never read as
+one of these tags, so a player cannot name themselves a link. A gradient
 treats a placeholder (`{player}`, `%papi%`) or an icon (`:pack:name:`) as one
 letter. An item name that starts with `&r` or `<!italic>` is not drawn in
 italics.
@@ -3581,7 +3598,7 @@ section names, and `template` / `arguments` / `overrides` / `merges` with
 | Theirs | Ours |
 |---|---|
 | `items.<id>` | an item |
-| `material` · `data.item_name`/`custom_name` · `lore` | `material` · `name` · `lore` (MiniMessage as `&` codes, `<lang:>` as the pack's English text) |
+| `material` · `data.item_name`/`custom_name` · `lore` | `material` · `name` · `lore` (MiniMessage, gradients included; `<lang:>` as the pack's English text) |
 | `data.enchantments` · `attribute_modifiers` · `max_damage` · `max_stack_size` · `food` · `unbreakable` · `enchantment_glint_override` | `enchantments` · `attributes` · `durability` · `stack` · `food` · `unbreakable` · `glow` |
 | `texture(s)` · `model` (a path, or `generation:`) | `texture` · `model` (a resource location, or written inline) |
 | `equippable` / `settings.equipment` + `equipments.<id>` | `armor` + `armor-texture`, or `hat` |
@@ -4474,6 +4491,10 @@ welcome:
 ```
 
 `/rp dialogs` lists them and `/rp dialog mypack:welcome` opens one.
+
+The title, the body, and a button's label and tooltip take MiniMessage
+(0.3.19+): `title: "<gradient:#9055FF:#13E2DA>Welcome, {player}</gradient>"`, or
+a body line with a `<click:>` and a `<hover:>` in it.
 
 **A `console:` button** runs its command as the console, with the dialog's
 placeholders filled for whoever clicked (`{player}` is them). It is for a

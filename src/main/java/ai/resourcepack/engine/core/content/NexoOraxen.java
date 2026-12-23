@@ -266,8 +266,8 @@ final class NexoOraxen {
     }
 
     /**
-     * MiniMessage as & codes, the way CraftEngine's text is converted: colours
-     * and decorations come across, a gradient as its first colour.
+     * Their MiniMessage as our text, the way CraftEngine's is converted: codes
+     * for plain colours, and the tags as they are for anything more.
      */
     private static String text(String miniMessage) {
         return CraftEngineText.convert(miniMessage, key -> null).text();
