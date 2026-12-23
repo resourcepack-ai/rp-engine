@@ -411,7 +411,7 @@ public final class ItemTooltip {
      * a quoted string (with its backslash escapes). The surrounding brackets
      * are optional; blank entries are dropped.
      */
-    static List<String> topLevelEntries(String list) {
+    public static List<String> topLevelEntries(String list) {
         List<String> out = new ArrayList<>();
         if (list == null) {
             return out;
@@ -460,7 +460,7 @@ public final class ItemTooltip {
      * and {@code lore=[...]} are both {@code minecraft:lore}, and so is the
      * removal {@code !minecraft:lore}.
      */
-    static String componentKey(String entry) {
+    public static String componentKey(String entry) {
         int equals = entry.indexOf('=');
         String key = (equals < 0 ? entry : entry.substring(0, equals)).trim();
         if (key.startsWith("!")) {

@@ -153,6 +153,9 @@ public final class Harness extends JavaPlugin implements Listener {
                 case "dialogs":
                     dialogs();
                     break;
+                case "old-items":
+                    oldItems();
+                    break;
                 case "first-boot":
                     firstBoot();
                     break;
@@ -456,6 +459,72 @@ public final class Harness extends JavaPlugin implements Listener {
                 + "\"inputs\":[{\"type\":\"minecraft:text\",\"key\":\"name\",\"label\":\"Name\"}],"
                 + "\"actions\":[{\"label\":\"Send\",\"action\":{\"type\":\"minecraft:dynamic/run_command\",\"template\":\"say $(name)\"}}]}");
         check("direct dialog codec accepts input command templates", form != null);
+    }
+
+    /** ItemsAdder's and Nexo's items, as those plugins leave them, against the server's own item parser. */
+    private void oldItems() throws Exception {
+        String gems = "custom_data={itemsadder:{namespace:\"gems\",id:\"%s\"}%s}";
+        org.bukkit.inventory.ItemFactory factory = Bukkit.getItemFactory();
+        org.bukkit.inventory.Inventory chest = Bukkit.createInventory(null, 27);
+
+        org.bukkit.inventory.ItemStack ruby = factory.createItemStack(
+                "paper[custom_model_data={floats:[10001f]}," + gems.formatted("ruby", "") + "]");
+        ruby.setAmount(7);
+        org.bukkit.inventory.meta.ItemMeta named = ruby.getItemMeta();
+        named.setDisplayName("\u00a7cRuby");
+        named.setLore(List.of("\u00a77Shiny."));
+        ruby.setItemMeta(named);
+        chest.setItem(0, ruby);
+
+        org.bukkit.inventory.ItemStack sword = factory.createItemStack("diamond_sword[damage=40,repair_cost=3,"
+                + "enchantments={sharpness:5,unbreaking:3},max_damage=250,"
+                + gems.formatted("ruby_sword", ",other:{kept:1b},PublicBukkitValues:{\"souls:owner\":\"Ann\"}") + "]");
+        org.bukkit.inventory.meta.ItemMeta renamed = sword.getItemMeta();
+        renamed.setDisplayName("Dad's sword");
+        sword.setItemMeta(renamed);
+        chest.setItem(4, sword);
+
+        chest.setItem(5, factory.createItemStack("paper[custom_data={PublicBukkitValues:{\"nexo:id\":\"topaz\"}}]"));
+        org.bukkit.inventory.ItemStack gone = factory.createItemStack("paper[" + gems.formatted("emerald", "") + "]");
+        chest.setItem(6, gone.clone());
+        org.bukkit.inventory.ItemStack fake = new org.bukkit.inventory.ItemStack(Material.STONE);
+        org.bukkit.inventory.meta.ItemMeta typed = fake.getItemMeta();
+        typed.setDisplayName("custom_data={itemsadder:{namespace:\"gems\",id:\"ruby\"}}");
+        fake.setItemMeta(typed);
+        chest.setItem(7, fake.clone());
+
+        Object old = field(engine(), "oldItems");
+        Object tally = old.getClass().getMethod("convert", org.bukkit.inventory.Inventory.class).invoke(old, chest);
+        check("three old items were converted", tally.getClass().getMethod("converted").invoke(tally).equals(3));
+        check("the one no pack has was named",
+                tally.getClass().getMethod("unknown").invoke(tally).toString().equals("[gems:emerald]"));
+
+        ai.resourcepack.engine.api.Items items = engine().items();
+        check("an untouched old item is a new one exactly, so the two stack",
+                items.create(id("oldgems:ruby"), 7).orElseThrow().equals(chest.getItem(0)));
+        check("a Nexo item is found by its bare id",
+                items.idOf(chest.getItem(5)).equals(java.util.Optional.of(id("oldnexo:topaz"))));
+        check("an item nothing is loaded for is left alone", gone.equals(chest.getItem(6)));
+        check("a name that reads like an id is only a name", fake.equals(chest.getItem(7)));
+
+        org.bukkit.inventory.ItemStack kept = chest.getItem(4);
+        org.bukkit.inventory.meta.ItemMeta meta = kept.getItemMeta();
+        note("the converted sword: " + meta.getAsComponentString());
+        check("the sword is ours", items.is(kept, id("oldgems:ruby_sword")));
+        check("with the enchantments it had", kept.getEnchantments().size() == 2
+                && kept.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.SHARPNESS) == 5);
+        check("and its wear and repair cost", ((org.bukkit.inventory.meta.Damageable) meta).getDamage() == 40
+                && ((org.bukkit.inventory.meta.Repairable) meta).getRepairCost() == 3);
+        check("and the name it was given", meta.getDisplayName().equals("Dad's sword"));
+        check("and what other plugins wrote on it", meta.getAsComponentString().replace(" ", "").contains("other:{kept:1b}")
+                && "Ann".equals(meta.getPersistentDataContainer().get(
+                        new NamespacedKey("souls", "owner"), org.bukkit.persistence.PersistentDataType.STRING)));
+        check("and not the old identity", !meta.getAsComponentString().contains("itemsadder"));
+
+        Object again = old.getClass().getMethod("convert", org.bukkit.inventory.Inventory.class).invoke(old, chest);
+        check("a second pass changes nothing", again.getClass().getMethod("converted").invoke(again).equals(0));
+        check("/rp convert answers the console",
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rp convert"));
     }
 
     private void commands() {

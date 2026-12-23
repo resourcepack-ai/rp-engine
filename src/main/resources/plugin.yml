@@ -10,7 +10,7 @@ softdepend: [Geyser-Spigot, PlaceholderAPI, MythicMobs, WorldGuard, Citizens]
 commands:
   rpengine:
     description: Manage RP Engine content.
-    usage: /<command> <reload|info|bundles|items|item|give|tooltip|blocks|models|adjust|purge|sounds|sound|music|scoreboard|bossbar|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
+    usage: /<command> <reload|info|bundles|items|item|give|tooltip|blocks|models|adjust|purge|sounds|sound|music|scoreboard|bossbar|icons|say|effects|effect|vfx|cast|transitions|transition|screens|screen|hud|shaders|shader|dialogs|dialog|var|page|slot|click|run|quick|recipes|convert|emote|emotes|entities|spawn|egg|spawner|bind|unbind|liquid|vehicles|vehicle|objects|object|armor|cosmetic|edit|sync|distribute|push>
     aliases: [rpe, rp]
     # No permission on the command itself. Each subcommand checks its
     # own rpengine.<name>; see permissionFor in RPEnginePlugin.
@@ -35,6 +35,7 @@ permissions:
       rpengine.bundles: true
       rpengine.items: true
       rpengine.item: true
+      rpengine.convert: true
       rpengine.give: true
       rpengine.tooltip: true
       rpengine.models: true
@@ -158,6 +159,9 @@ permissions:
     default: op
   rpengine.item:
     description: Open the item menu (/rp item menu) and take items from it.
+    default: op
+  rpengine.convert:
+    description: Convert the ItemsAdder, Nexo and Oraxen items everybody online owns (/rp convert).
     default: op
   rpengine.give:
     description: Give yourself a custom item.

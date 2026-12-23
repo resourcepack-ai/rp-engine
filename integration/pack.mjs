@@ -84,3 +84,28 @@ inert_block:
   tags: [test]
 `,
 };
+
+/**
+ * Two packs in other plugins' own formats, for turning the items those plugins
+ * made into ours. The folder of the first is not the namespace it declares.
+ */
+export const OLD_PACKS = {
+  "oldgems/gems.yml": `info:
+  namespace: gems
+items:
+  ruby:
+    display_name: "&cRuby"
+    lore: ["&7Shiny."]
+    resource: { material: PAPER, generate: false, model_path: ruby }
+  ruby_sword:
+    display_name: "&cRuby Sword"
+    enchants: [DAMAGE_ALL:1]
+    durability: { max_durability: 100 }
+    resource: { material: DIAMOND_SWORD, generate: false, model_path: ruby_sword }
+`,
+  "oldnexo/items.yml": `topaz:
+  itemname: "Topaz"
+  material: PAPER
+  Pack: { model: oldnexo:topaz }
+`,
+};

@@ -14,6 +14,7 @@ import ai.resourcepack.engine.api.McVersion;
 import ai.resourcepack.engine.api.Namespace;
 import ai.resourcepack.engine.api.PackMeta;
 import ai.resourcepack.engine.core.Messages;
+import ai.resourcepack.engine.core.migrate.FormerIds;
 import ai.resourcepack.engine.core.pack.PlainPack;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -215,6 +216,7 @@ public final class ContentFolderLoader {
         List<PackMeta> packs = new ArrayList<>();
         List<ContentDefinition> definitions = new ArrayList<>();
         List<Diagnostic> diagnostics = new ArrayList<>();
+        formerIds = new FormerIds();
 
         if (root == null || source == null || !Files.isDirectory(root)) {
             return LoadReport.empty();
@@ -239,6 +241,21 @@ public final class ContentFolderLoader {
             packs.add(PackMeta.of(pack.getKey(), source, null, null, null, List.of()));
         }
         return LoadReport.of(packs, definitions, diagnostics, defaultFontCodepoints(root, packs, merged));
+    }
+
+    private FormerIds formerIds = new FormerIds();
+
+    /**
+     * What ItemsAdder, Nexo and Oraxen called the items the last load read out
+     * of their files, for recognising the ones players already own.
+     */
+    public FormerIds formerIds() {
+        return formerIds;
+    }
+
+    /** Whether this is something a player can be holding: a block is an item too. */
+    private static boolean held(ContentKind kind) {
+        return kind == ContentKind.ITEM || kind == ContentKind.BLOCK;
     }
 
     /**
@@ -770,6 +787,10 @@ public final class ContentFolderLoader {
                 for (String path : translated.keys()) {
                     define(kind.getKey(), namespace, translated, path, origin,
                             unregisteredSeen, definitions, diagnostics);
+                    if (held(kind.getKey())) {
+                        ContentId.of(namespace.name(), path).ifPresent(
+                                id -> formerIds.itemsAdder(declared.orElse(namespace.name()), id));
+                    }
                 }
                 if (kind.getKey() == ContentKind.SOUND) {
                     configSounds.addAll(translated.keys());
@@ -833,6 +854,9 @@ public final class ContentFolderLoader {
                 DefinitionNode translated = DefinitionNode.of(kind.getValue());
                 for (String path : translated.keys()) {
                     define(kind.getKey(), namespace, translated, path, origin, seen, definitions, diagnostics);
+                    if (held(kind.getKey())) {
+                        ContentId.of(namespace.name(), path).ifPresent(formerIds::nexoOraxen);
+                    }
                 }
             }
         }

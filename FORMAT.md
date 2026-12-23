@@ -3531,6 +3531,34 @@ is still found where ItemsAdder keeps it: when the pack has no
 `resourcepack/assets/<declared namespace>/`, its models, textures, armour layers
 and font images are read from there.
 
+### The items players already have
+
+**An ItemsAdder, Nexo or Oraxen item somebody already owns becomes the RP Engine
+item loaded from that plugin's files.** What a player carries (and their ender
+chest) is converted when they join, a container when it is opened, and an item on
+the ground when it is picked up. `/rp convert` (`rpengine.convert`) does everybody
+online at once. Minecraft 1.20.5 and newer.
+
+- **Kept:** the amount, enchantments, wear, repair cost, armour trim, what is
+  inside it (a shulker box, a bundle, a book), a name given on an anvil or lore
+  another plugin added, and every other plugin's data on it. Everything else comes
+  from the definition. An item nothing had happened to is exactly a new one, so
+  the two stack.
+- **Left alone:** an item no pack here has; every item of a plugin that is still
+  running on the server; and a Nexo or Oraxen id that two packs both use, since
+  those ids have no namespace to tell them apart.
+- **Not converted:** blocks and furniture already placed in the world, and the
+  custom durability ItemsAdder counts for itself.
+
+An ItemsAdder item is matched by the namespace its file declares (`info.namespace`),
+so a renamed folder still finds its items, and an item of yours with the same
+`namespace:id` counts too. A Nexo or Oraxen item has to have been loaded from their
+own file.
+
+It rewrites items for good, so back up the world and its `playerdata` first.
+`items.convert-old-items: false` in `config.yml` turns it off; `/rp convert` still
+works.
+
 ## A plain resource pack
 
 **A folder with `pack.mcmeta` and `assets/` at the top and no `pack.yml` is an

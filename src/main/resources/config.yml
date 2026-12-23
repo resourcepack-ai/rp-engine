@@ -2,7 +2,7 @@
 
 # Which of RP Engine's config updates this file has had. The plugin
 # sets it; leave it alone.
-config-version: 14
+config-version: 15
 
 # How players download the packs this server builds.
 host:
@@ -182,6 +182,16 @@ items:
   # either way, and neither are other plugins' recipes. To let in just one item,
   # put `vanilla-recipes: true` in its definition instead.
   vanilla-recipes: false
+
+  # Turn the ItemsAdder, Nexo and Oraxen items players already own into the ones
+  # loaded from those plugins' files in content/: what they carry when they join,
+  # a chest when it is opened, an item when it is picked up. Amount, enchantments,
+  # wear, contents and a name given on an anvil are kept. An item is left alone
+  # while the plugin it came from is still on the server, or when no pack here has
+  # it. It cannot be undone, so back up the world and playerdata first.
+  # /rp convert does it now for everybody online, with this on or off.
+  # Minecraft 1.20.5 or newer.
+  convert-old-items: true
 
 models:
   # Ask the server's protection plugins (GriefPrevention, Towny, Lands,

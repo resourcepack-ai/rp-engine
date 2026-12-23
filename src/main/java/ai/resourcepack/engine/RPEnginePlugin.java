@@ -83,6 +83,9 @@ import ai.resourcepack.engine.core.liquid.LiquidBuckets;
 import ai.resourcepack.engine.core.liquid.LiquidDefinitions;
 import ai.resourcepack.engine.core.liquid.LiquidPools;
 import ai.resourcepack.engine.core.liquid.Liquids;
+import ai.resourcepack.engine.core.migrate.OldItemListener;
+import ai.resourcepack.engine.core.migrate.OldItemSweep;
+import ai.resourcepack.engine.core.migrate.OldItems;
 import ai.resourcepack.engine.core.model.ModelDefinitions;
 import ai.resourcepack.engine.core.model.ModelPlacementListener;
 import ai.resourcepack.engine.core.model.ModelsImpl;
@@ -189,6 +192,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     private final ContentRegistryImpl registry = new ContentRegistryImpl();
     private final BundleSessions sessions = new BundleSessions();
     private ItemsImpl items;
+    /** Null below Minecraft 1.20.5. */
+    private OldItems oldItems;
     private ai.resourcepack.engine.core.item.ItemMenu itemMenu;
     private ModelPlacementListener placements;
     /** {@code /rp adjust}: moving a placed model after it is down. */
@@ -732,6 +737,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         textEffects.install();
         icons.install();
         items = new ItemsImpl(this, compatibility, modelNumbers);
+        // Reads and writes whole components, which 1.20.5 brought.
+        oldItems = compatibility.has(ai.resourcepack.engine.api.Feature.ITEM_COMPONENTS) ? new OldItems(this, items) : null;
         // An item's tooltip: names a Studio Tooltip, looked up in every Studio
         // pack in use as each stack is made (the latest first, as the union
         // ranks them). Straight from the packs rather than the registered
@@ -1208,6 +1215,10 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(
                 new ItemListener(this, items, actionRunner,
                         new LiquidBuckets(liquids, pools, liquidBiomes, getLogger())), this);
+        if (oldItems != null) {
+            getServer().getPluginManager().registerEvents(new OldItemListener(this, oldItems,
+                    () -> getConfig().getBoolean("items.convert-old-items", true)), this);
+        }
         // Off unless a server asks for it: a plugin that starts rewriting
         // what people type in chat the moment it is installed is a plugin
         // somebody has to find the setting for in a hurry.
@@ -1446,7 +1457,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         EngineCommand commands = new EngineCommand(registry, () -> built,
                 new ContentCommands(items, () -> built, packHost, recipes, () -> recipeIds,
-                        this::reloadContent, this::sendPack, itemMenu::open),
+                        this::reloadContent, this::sendPack, itemMenu::open,
+                        oldItems == null ? null : new OldItemSweep(this, oldItems)),
                 new ModelCommands(placements, models, creatures, boundModels, items, blocks, blockStates,
                         mobSpawners),
                 new InterfaceCommands(sounds, icons, overlays, overlayRuntime, dialogs),
@@ -3054,9 +3066,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         report(to, "config", mergeProblems);
 
-        LoadReport loaded = new ContentFolderLoader(registry,
-                compatibility == null ? null : compatibility.version())
-                .load(content, ContentSource.AUTHORED, merging.packs());
+        ContentFolderLoader loader = new ContentFolderLoader(registry,
+                compatibility == null ? null : compatibility.version());
+        LoadReport loaded = loader.load(content, ContentSource.AUTHORED, merging.packs());
         report(to, "content", loaded.diagnostics());
         // Before anything is given a number: what is stacked on the shared
         // bundle never moves the shared bundle's own.
@@ -3094,6 +3106,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             }
         }
         items.replace(withBlocks);
+        if (oldItems != null) {
+            oldItems.replace(loader.formerIds());
+        }
         // Numbers before anything asks for one, and all at once, so the
         // allocation order is the sorted id order rather than whatever order
         // the build happens to reach things in. On 1.21.4 and up this is a

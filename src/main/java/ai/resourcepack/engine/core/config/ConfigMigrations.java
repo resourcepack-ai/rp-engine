@@ -78,7 +78,9 @@ public final class ConfigMigrations {
             new Migration(13, "console.config.pack-fast-fonts-added",
                     ConfigMigrations::fastFonts),
             new Migration(14, "console.config.bundles-added",
-                    ConfigMigrations::bundles)
+                    ConfigMigrations::bundles),
+            new Migration(15, "console.config.items-convert-old-items-added",
+                    ConfigMigrations::convertOldItems)
     );
 
     /** The version a fully migrated file says it is at. */
@@ -563,6 +565,34 @@ public final class ConfigMigrations {
         }
         return (text.endsWith("\n") || text.isEmpty() ? text : text + "\n") + "\n" + section;
     }
+
+    /** 15: {@code items.convert-old-items}, on. */
+    static String convertOldItems(String text, YamlConfiguration parsed) {
+        if (parsed.contains("items.convert-old-items")) {
+            return text;
+        }
+        String block = String.join("\n", CONVERT_OLD_ITEMS);
+        Matcher items = Pattern.compile("(?m)^items:[ \t]*(#[^\n]*)?$").matcher(text);
+        if (!items.find()) {
+            String section = "\nitems:\n" + indent(block, "  ") + "\n";
+            return text.endsWith("\n") || text.isEmpty() ? text + section.substring(1) : text + section;
+        }
+        String indent = childIndent(text, items.end());
+        String rest = text.startsWith("\n", items.end()) ? text.substring(items.end() + 1) : text.substring(items.end());
+        return text.substring(0, items.end()) + "\n" + indent(block, indent) + "\n\n" + rest;
+    }
+
+    private static final String[] CONVERT_OLD_ITEMS = {
+            "# Turn the ItemsAdder, Nexo and Oraxen items players already own into the ones",
+            "# loaded from those plugins' files in content/: what they carry when they join,",
+            "# a chest when it is opened, an item when it is picked up. Amount, enchantments,",
+            "# wear, contents and a name given on an anvil are kept. An item is left alone",
+            "# while the plugin it came from is still on the server, or when no pack here has",
+            "# it. It cannot be undone, so back up the world and playerdata first.",
+            "# /rp convert does it now for everybody online, with this on or off.",
+            "# Minecraft 1.20.5 or newer.",
+            "convert-old-items: true"
+    };
 
     private static final String[] BUNDLES = {
             "# Bundles stacked on top of default-bundle, so everybody shares one pack and",

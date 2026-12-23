@@ -16,7 +16,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { PACK } from "./pack.mjs";
+import { OLD_PACKS, PACK } from "./pack.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -36,6 +36,7 @@ const MINECRAFT = "1.21.8";
  */
 const SCENARIOS = [
   { name: "dialogs" },
+  { name: "old-items" },
   { name: "first-boot", fresh: true },
   { name: "painting", pools: "old" },
   { name: "buckets" },
@@ -154,8 +155,10 @@ async function prepare(paperJar) {
     "",
   ].join("\n"));
 
-  for (const [name, body] of Object.entries(PACK)) {
-    const at = path.join(WORK, "plugins", "RPEngine", "content", "testpack", name);
+  const packs = { ...OLD_PACKS };
+  for (const [name, body] of Object.entries(PACK)) packs[`testpack/${name}`] = body;
+  for (const [name, body] of Object.entries(packs)) {
+    const at = path.join(WORK, "plugins", "RPEngine", "content", name);
     await fs.mkdir(path.dirname(at), { recursive: true });
     await fs.writeFile(at, body);
   }

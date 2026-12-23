@@ -267,6 +267,19 @@ class ConfigMigrationsTest {
     }
 
     @Test
+    void convertOldItemsIsAddedOnUnderItems() throws Exception {
+        YamlConfiguration after = yaml(ConfigMigrations.migrate(
+                "config-version: 14\nitems:\n  vanilla-recipes: true\n").text());
+        assertTrue(after.getBoolean("items.convert-old-items"));
+        assertTrue(after.getBoolean("items.vanilla-recipes"));
+        YamlConfiguration kept = yaml(ConfigMigrations.migrate(
+                "config-version: 14\nitems:\n  convert-old-items: false\n").text());
+        assertFalse(kept.getBoolean("items.convert-old-items"));
+        YamlConfiguration none = yaml(ConfigMigrations.migrate("config-version: 14\nhost:\n  mode: none\n").text());
+        assertTrue(none.getBoolean("items.convert-old-items"));
+    }
+
+    @Test
     void bundlesIsAddedEmptyAfterTheDefaultBundle() throws Exception {
         String text = ConfigMigrations.migrate(resource("/config-migrations/0.2.12.yml")).text();
         assertTrue(yaml(text).isConfigurationSection("bundles"));

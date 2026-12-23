@@ -5,6 +5,7 @@ import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.core.Messages;
+import ai.resourcepack.engine.core.migrate.OldItemSweep;
 import ai.resourcepack.engine.core.recipe.Recipes;
 import ai.resourcepack.engine.core.serve.PackHost;
 import org.bukkit.command.CommandSender;
@@ -37,11 +38,13 @@ public final class ContentCommands implements Area {
     private final Consumer<CommandSender> rebuild;
     private final Consumer<Player> push;
     private final Consumer<Player> menu;
+    /** Null below Minecraft 1.20.5, which cannot convert an item. */
+    private final OldItemSweep oldItems;
 
     public ContentCommands(Items items, Supplier<List<BuiltPack>> built, PackHost host,
                            Recipes recipes, Supplier<List<ContentId>> recipeIds,
                            Consumer<CommandSender> rebuild, Consumer<Player> push,
-                           Consumer<Player> menu) {
+                           Consumer<Player> menu, OldItemSweep oldItems) {
         this.items = items;
         this.built = built;
         this.host = host;
@@ -50,6 +53,7 @@ public final class ContentCommands implements Area {
         this.rebuild = rebuild;
         this.push = push;
         this.menu = menu;
+        this.oldItems = oldItems;
     }
 
     @Override
@@ -66,6 +70,7 @@ public final class ContentCommands implements Area {
                 Help.of("give", "<id> [n]", Messages.get("help.content.give-yourself-one")),
                 Help.of("tooltip", "<name> [value]", Messages.get("help.content.set-a-tooltip-value")),
                 Help.of("recipes", Messages.get("help.content.list-the-recipes")),
+                Help.of("convert", Messages.get("help.content.convert-old-items")),
                 Help.of("bundles", Messages.get("help.content.built-packs-and-their-sizes")),
                 Help.of("push", Messages.get("help.content.send-the-pack-to-yourself")));
     }
@@ -86,6 +91,8 @@ public final class ContentCommands implements Area {
                 return tooltip(sender, args);
             case "give":
                 return give(sender, args);
+            case "convert":
+                return convert(sender);
             case "recipes":
                 return recipes(sender);
             default:
@@ -188,6 +195,35 @@ public final class ContentCommands implements Area {
             said.append(" · ").append(Messages.get("commands.content.trigger", "count", item.actions().size()));
         }
         return said.toString();
+    }
+
+    /** How many ids nothing is loaded for are read out before "and more". */
+    private static final int UNKNOWN_SHOWN = 10;
+
+    /** {@code convert}: everybody online's ItemsAdder, Nexo and Oraxen items into the ones loaded here. */
+    private boolean convert(CommandSender sender) {
+        if (oldItems == null) {
+            Reply.to(sender, Messages.get("commands.content.convert-needs-a-newer-minecraft"));
+            return true;
+        }
+        if (oldItems.idle()) {
+            Reply.to(sender, Messages.get("commands.content.convert-nothing-loaded"));
+            return true;
+        }
+        oldItems.run((players, tally) -> {
+            Reply.to(sender, Messages.get("commands.content.converted",
+                    "count", tally.converted(), "players", players));
+            if (!tally.unknown().isEmpty()) {
+                List<String> shown = tally.unknown().stream().limit(UNKNOWN_SHOWN).toList();
+                int more = tally.unknown().size() - shown.size();
+                Reply.note(sender, more > 0
+                        ? Messages.get("commands.content.convert-not-loaded-and-more",
+                                "ids", String.join(", ", shown), "count", more)
+                        : Messages.get("commands.content.convert-not-loaded", "ids", String.join(", ", shown)));
+            }
+            Reply.note(sender, Messages.get("commands.content.convert-chests-later"));
+        });
+        return true;
     }
 
     private boolean give(CommandSender sender, String[] args) {

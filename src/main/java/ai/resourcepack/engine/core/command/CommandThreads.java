@@ -48,7 +48,7 @@ final class CommandThreads {
      * player themselves.
      */
     private static final Set<String> SERVER_WIDE = Set.of(
-            "reload", "sync", "distribute", "push", "edit");
+            "reload", "sync", "distribute", "push", "edit", "convert");
 
     /**
      * Runs {@code work} on the thread that owns what the command is about:

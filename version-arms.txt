@@ -35,3 +35,4 @@ ai/resourcepack/engine/core/vfx/VfxDisplays.java
 ai/resourcepack/engine/core/version/ModernSpawning.java
 ai/resourcepack/engine/core/entity/MobItems.java
 ai/resourcepack/engine/core/model/DisplayGlide.java
+ai/resourcepack/engine/core/migrate/OldItems.java
