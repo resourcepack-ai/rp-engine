@@ -74,6 +74,31 @@ public final class DialogClicks implements Listener {
         // Last: an answer may close the dialog, after which nothing above
         // would find it.
         dialogs.answerClick(event.getPlayer(), event.getMessage());
+        // The very last, since everything above knows the click as it was
+        // written: a drawn dialog says /rp, and that may be another plugin's.
+        if (clicked.isPresent()) {
+            event.setMessage(ours(event.getMessage(), DialogClicks::isOurs));
+        }
+    }
+
+    /**
+     * A click's command under the name that is always this plugin's. Drawn
+     * dialogs turn their pages and set their values with {@code /rp}, an alias
+     * another plugin (a roleplay one, say) may have on this server, and the
+     * click then went to that plugin and did nothing.
+     */
+    static String ours(String message, java.util.function.Predicate<String> isOurs) {
+        java.util.regex.Matcher written = ALIAS.matcher(message);
+        return written.find() && !isOurs.test(written.group(1).toLowerCase(java.util.Locale.ROOT))
+                ? "/rpengine:rpengine" + message.substring(written.end()) : message;
+    }
+
+    private static final java.util.regex.Pattern ALIAS =
+            java.util.regex.Pattern.compile("^/(rp|rpe|rpengine)(?= |$)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private static boolean isOurs(String label) {
+        org.bukkit.command.PluginCommand command = org.bukkit.Bukkit.getPluginCommand(label);
+        return command != null && command.getPlugin().getClass().getName().equals("ai.resourcepack.engine.RPEnginePlugin");
     }
 
     private static void play(Player player, DialogInfo.ClickSound sound) {
