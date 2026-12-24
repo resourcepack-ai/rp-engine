@@ -2,6 +2,7 @@ package ai.resourcepack.engine.core.serve;
 
 import ai.resourcepack.engine.api.BuiltPack;
 import ai.resourcepack.engine.core.Messages;
+import ai.resourcepack.common.scheduler.Tasks;
 
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -12,7 +13,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.logging.Logger;
 
@@ -53,6 +55,8 @@ public final class ProxyBridge implements PluginMessageListener {
     static final byte CHUNK = 3;
     static final byte STATUS = 4;
     private static final int CHUNK_SIZE = 256 * 1024;
+    /** Chunks sent a tick, which is 20 MB a second. */
+    private static final int CHUNKS_A_TICK = 4;
 
     private final Plugin plugin;
     private final PackLoads loads;
@@ -143,6 +147,10 @@ public final class ProxyBridge implements PluginMessageListener {
      * Sends the proxy a pack's bytes, in chunks, through {@code player}'s
      * connection. Only a pack this server offered: the request comes through
      * a connection, and it is not a way to read any file by naming its hash.
+     *
+     * <p>A few chunks a tick, and off the main thread. Reading a whole pack and
+     * queueing it in one go held a server up for seconds when the pack was a
+     * big one, and put all of it in front of everything else that player was due.
      */
     private void sendPack(Player player, String sha1) throws IOException {
         // Once per pack per stack this player was sent, which is all the proxy
@@ -158,13 +166,42 @@ public final class ProxyBridge implements PluginMessageListener {
                     "hash", sha1.substring(0, Math.min(8, sha1.length()))));
             return;
         }
-        long size = Files.size(file);
-        int total = (int) Math.max(1, (size + CHUNK_SIZE - 1) / CHUNK_SIZE);
-        try (InputStream in = Files.newInputStream(file)) {
-            for (int index = 0; index < total; index++) {
-                byte[] bytes = in.readNBytes(CHUNK_SIZE);
-                player.sendPluginMessage(plugin, CHANNEL, chunkMessage(sha1, index, total, bytes));
+        PackPieces pieces = new PackPieces(file, CHUNK_SIZE);
+        AtomicReference<Tasks.Handle> timer = new AtomicReference<>(Tasks.Handle.NONE);
+        AtomicBoolean busy = new AtomicBoolean();
+        timer.set(Tasks.asyncTimer(plugin, () -> {
+            // One at a time: an async timer does not wait for a slow disk.
+            if (!busy.compareAndSet(false, true)) {
+                return;
             }
+            if (sendSome(player, sha1, pieces)) {
+                busy.set(false);
+            } else {
+                // Left busy, so that a run already due does nothing.
+                timer.get().cancel();
+            }
+        }, 1, 1));
+    }
+
+    /** Sends the next few chunks. False when there is no more to send, or nobody to send it through. */
+    private boolean sendSome(Player player, String sha1, PackPieces pieces) {
+        try {
+            for (int i = 0; i < CHUNKS_A_TICK; i++) {
+                if (!player.isOnline()) {
+                    return false;
+                }
+                int index = pieces.index();
+                byte[] bytes = pieces.next();
+                if (bytes == null) {
+                    return false;
+                }
+                player.sendPluginMessage(plugin, CHANNEL, chunkMessage(sha1, index, pieces.total(), bytes));
+            }
+            return pieces.index() < pieces.total();
+        } catch (IOException e) {
+            logger.warning(Messages.get("console.hosting.could-not-read-a-pack-for-the-proxy",
+                    "error", e.getMessage()));
+            return false;
         }
     }
 

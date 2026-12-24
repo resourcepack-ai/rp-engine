@@ -1505,7 +1505,7 @@ console:
     game-could-not-download-said: "{player}'s game could not download {url} ({status}). {advice} Said once per restart."
     could-not-tell-which-address: "Could not tell which address a player used to reach this server, so they cannot be sent a link to its game port. Set host.mode to upload or own-port in config.yml."
     could-not-upload-to-the: "Could not upload {bundle} to the pack host ({reason}), so this server is serving it from {public-address} instead (host.fallback-on-download-failure)."
-    could-not-upload-to-the-pack: "Could not upload {bundle} to the pack host ({reason}), and this server is behind a proxy, so it cannot be served on the game port instead. Players will not be sent it until an upload works; to serve it yourself, set host.mode to own-port in config.yml."
+    could-not-upload-to-the-pack: "Could not upload {bundle} to the pack host ({reason}), and this server is behind a proxy, so it cannot be served on the game port instead. Players will not be sent it until an upload works, except through RPE Proxy, whose mode: serve needs no upload; to serve it yourself, set host.mode to own-port in config.yml."
     could-not-upload-to-the-pack-host: "Could not upload {bundle} to the pack host ({reason}), so this server is serving it on its game port instead. Players cannot download it from there if this server is behind a proxy (Velocity, BungeeCord): then set host.mode to own-port in config.yml."
     could-not-upload-to-the-pack-host-and: "Could not upload {bundle} to the pack host ({reason}), and could not serve it on the game port either, so players will not be sent it. Set host.mode to own-port in config.yml, with a port and an address players can reach."
     host-public-address-is-not: 'host.public-address "{address}" is not a URL. It should look like http://play.example.com:{port}.'
@@ -1515,6 +1515,7 @@ console:
     could-not-read-a-configuring: "Could not read a configuring connection"
     could-not-send-the-packs: "Could not send the packs before join (send.before-join): {error}. They are sent once the player is in, as with it off."
     unreadable-message-from-the-proxy: "Unreadable message from the proxy: {error}"
+    could-not-read-a-pack-for-the-proxy: "Could not read a pack for the proxy: {error}"
     proxy-asked-for-pack-which: "The proxy asked for pack {hash}, which this server no longer has. It is offered again on the next send."
     could-not-serve-packs-on: "Could not serve packs on the game port: this server's network listener was not found ({error})."
     could-not-serve-packs-on-the: "Could not serve packs on the game port: the server is not listening yet."
