@@ -143,7 +143,7 @@ dependencies {
     // The small library every ResourcePack AI plugin shades in (the update
     // check, for one). Relocated below like the rest, so two of our plugins
     // on one server each run their own copy.
-    implementation 'ai.resourcepack:common:0.11.0'
+    implementation 'ai.resourcepack:common:0.11.1'
 
     // MiniMessage, for the tags a legacy string cannot carry (a hover, a
     // click, <lang:>): core/AuthoredText. Shaded and relocated, because Spigot
