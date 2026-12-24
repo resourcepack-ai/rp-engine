@@ -19,7 +19,7 @@ import path from "node:path";
 import process from "node:process";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { PACK } from "../pack.mjs";
+import { PACK, WINDMILL } from "../pack.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -56,9 +56,12 @@ const FOLIA_PACK = {
       ] } },
     },
   }, null, 2),
+  // A model of its own: placing a vehicle's model parks the vehicle, and the
+  // windmill has to be placed as a windmill.
+  "assets/models/cart.bbmodel": WINDMILL,
   "vehicles/cars.yml": [
     "kart:",
-    "  model: testpack:windmill",
+    "  model: foliapack:cart",
     "  name: \"Kart\"",
     "  medium: land",
     "  speed: 12",

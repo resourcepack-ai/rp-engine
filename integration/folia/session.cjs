@@ -139,19 +139,29 @@ async function placeHeld(bot, itemName) {
     && e.position.distanceTo(far.entity.position) < 6);
   let rode = false;
   let moved = 0;
+  // The seat is moved every tick, and must stay on screen while it is: one
+  // taken away and put back leaves the driver's view behind it.
+  let respawned = 0;
+  const born = () => { respawned++; };
   if (seat) {
     far.activateEntityAt(seat, seat.position.offset(0, 0.5, 0));
     await wait(1000);
     rode = !!far.entity.vehicle;
-    const from = far.entity.position.clone();
+    // Where the seat is, not the player: a rider is wherever their client
+    // draws the seat, and mineflayer leaves its own position alone.
+    const at = () => (far.entity.vehicle || far.entity).position;
+    const from = at().clone();
     const go = { forward: true, backward: false, left: false, right: false, jump: false, shift: false, sprint: false };
     far._client.write("player_input", { inputs: go });
+    far._client.on("set_passengers", born);
     await wait(3000);
+    far._client.off("set_passengers", born);
     far._client.write("player_input", { inputs: { ...go, forward: false } });
-    moved = far.entity.position.distanceTo(from);
+    moved = at().distanceTo(from);
   }
   check("a player gets into a vehicle", rode);
   check(`the vehicle drives (${moved.toFixed(1)} blocks)`, moved > 3);
+  check(`the driver stays seated the whole way (mounted again ${respawned} times)`, rode && respawned < 5);
 
   // ---- a liquid pool -------------------------------------------------------
   near.chat("/rp liquid corner");

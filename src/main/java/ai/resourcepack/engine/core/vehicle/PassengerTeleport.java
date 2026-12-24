@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.vehicle;
 
+import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import org.bukkit.Location;
@@ -109,6 +110,12 @@ public final class PassengerTeleport {
      */
     public boolean move(Entity entity, Location target) {
         if (withFlags != null && Regions.folia()) {
+            // Within its own region the seat is slid along with its rider still
+            // on it. The teleport below takes the rider off and puts them back,
+            // which is only right for a jump into somebody else's region.
+            if (Tasks.slide(entity, target)) {
+                return true;
+            }
             try {
                 // Started, and answered later; see Regions.move.
                 withFlags.invoke(entity, target,
