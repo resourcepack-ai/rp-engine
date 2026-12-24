@@ -282,6 +282,9 @@ public final class DialogDatapack {
         return "/datapack enable \"file/" + PACK + "\"";
     }
 
+    /** What was said about each dialog left out, so the same thing is not said again. */
+    private final Map<ContentId, String> refused = new java.util.concurrent.ConcurrentHashMap<>();
+
     /**
      * Writes one file per dialog into the main world's datapack folder.
      *
@@ -305,10 +308,14 @@ public final class DialogDatapack {
         for (DialogInfo dialog : loaded) {
             String problem = DialogPackets.refusal(dialog.json());
             if (problem == null) {
+                refused.remove(dialog.id());
                 dialogs.add(dialog);
             } else {
-                log.warning(Messages.get("console.dialogs.leaving-out-of-the-dialog",
-                        "id", dialog.id(), "error", problem));
+                // Once per problem: a start writes this folder more than once.
+                if (!problem.equals(refused.put(dialog.id(), problem))) {
+                    log.warning(Messages.get("console.dialogs.leaving-out-of-the-dialog",
+                            "id", dialog.id(), "error", problem));
+                }
             }
         }
         // Absolute and normalized: DataPackFolder may answer .\world\..., and a file
