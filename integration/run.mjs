@@ -4,6 +4,7 @@
 //   node integration/run.mjs                  every scenario
 //   node integration/run.mjs buckets events   only these
 //   node integration/run.mjs --keep           leave the server folder behind
+//   node integration/run.mjs events --alone   not what comes before it either
 //
 // The server jar: --paper <path>, else RPENGINE_TEST_PAPER, else downloaded
 // once into integration/.cache and reused for ever after.
@@ -60,6 +61,7 @@ const OLD_POOLS = JSON.stringify({
 
 const args = process.argv.slice(2);
 const keep = args.includes("--keep");
+const alone = args.includes("--alone");
 const paperArg = valueOf("--paper");
 const only = args.filter((a) => !a.startsWith("--") && a !== paperArg);
 
@@ -277,7 +279,7 @@ async function main() {
     if (last === -1) {
       throw new Error(`No scenario called ${only.join(", ")}.`);
     }
-    steps = SCENARIOS.slice(0, last + 1);
+    steps = SCENARIOS.slice(0, last + 1).filter((s) => !alone || only.includes(s.name));
     const before = steps.filter((s) => !only.includes(s.name)).map((s) => s.name);
     if (before.length) {
       say(`Running ${before.join(", ")} first: ${only.join(", ")} needs what they leave behind.`);

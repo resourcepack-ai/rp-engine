@@ -185,15 +185,24 @@ public final class Harness extends JavaPlugin implements Listener {
                     System.out.println("RPTEST FAIL  no scenario named " + scenario);
             }
         } catch (Throwable t) {
-            failed++;
-            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException
-                    && t.getCause() != null ? t.getCause() : t;
-            System.out.println("RPTEST FAIL  harness threw: " + cause);
-            cause.printStackTrace(System.out);
+            threw(t);
         }
         if (!deferred) {
             finish();
         }
+    }
+
+    private void threw(Throwable t) {
+        failed++;
+        Throwable cause = t instanceof java.lang.reflect.InvocationTargetException
+                && t.getCause() != null ? t.getCause() : t;
+        System.out.println("RPTEST FAIL  harness threw: " + cause);
+        cause.printStackTrace(System.out);
+    }
+
+    /** The rest of a scenario, which may throw as its start may. */
+    private interface Rest {
+        void run() throws Exception;
     }
 
     /** Prints the tally and stops the server. Called once, whenever the last check is in. */
@@ -398,7 +407,7 @@ public final class Harness extends JavaPlugin implements Listener {
         sentAsComponents.clear();
         rpengine.getExecutor().onCommand(player, rpengine, "rp", new String[] {"give"});
         check("a usage line is clickable too",
-                clicks().stream().anyMatch(c -> c.getValue().startsWith("/rpengine give")));
+                clicks().stream().anyMatch(c -> c.getValue().startsWith("/rp give")));
         check("and is suggested rather than run, since it has a blank in it",
                 clicks().stream().anyMatch(c -> c.getAction() == ClickEvent.Action.SUGGEST_COMMAND));
 
@@ -435,13 +444,44 @@ public final class Harness extends JavaPlugin implements Listener {
 
         Files.write(yml.toPath(), original.getBytes(StandardCharsets.UTF_8));
         reload(engine);
-        check("a liquid taken out of the pack takes its biome with it",
-                !biome(packFolder(), "testpack_late").isFile());
+        // The packs of the reload above are still being written, off the main
+        // thread, so this one is queued behind it.
+        afterRebuild(engine, 200, () -> check("a liquid taken out of the pack takes its biome with it",
+                !biome(packFolder(), "testpack_late").isFile()));
+    }
+
+    /**
+     * The rest of a scenario, once no rebuild is running or waiting, or after
+     * {@code ticks} whatever is. Finishes the run unless the rest waits too.
+     */
+    private void afterRebuild(RPEnginePlugin engine, int ticks, Rest then) {
+        deferred = true;
+        boolean busy;
+        try {
+            busy = (boolean) field(engine, "building") || field(engine, "rebuildNextFor") != null;
+        } catch (Exception e) {
+            check("the engine says whether it is rebuilding: " + e, false);
+            busy = false;
+        }
+        if (busy && ticks > 0) {
+            Bukkit.getScheduler().runTaskLater(this, () -> afterRebuild(engine, ticks - 1, then), 1L);
+            return;
+        }
+        check("the reload finished", !busy);
+        deferred = false;
+        try {
+            then.run();
+        } catch (Throwable t) {
+            threw(t);
+        }
+        if (!deferred) {
+            finish();
+        }
     }
 
     /** Whether the two player commands are registered, per the config. */
     private void dialogs() throws Exception {
-        Class<?> bridge = Class.forName("ai.resourcepack.engine.core.dialog.DialogPackets");
+        Class<?> bridge = Class.forName("ai.resourcepack.engine.libs.dialogruntime.DialogPackets");
         Method decode = bridge.getMethod("decode", String.class);
         check("runtime exposes the direct-holder dialog sender",
                 Class.forName("net.minecraft.server.level.ServerPlayer")
@@ -507,6 +547,9 @@ public final class Harness extends JavaPlugin implements Listener {
         check("an item nothing is loaded for is left alone", gone.equals(chest.getItem(6)));
         check("a name that reads like an id is only a name", fake.equals(chest.getItem(7)));
 
+        check("ItemsAdder's DAMAGE_ALL is sharpness", items.create(id("oldgems:ruby_sword")).orElseThrow()
+                .getEnchantmentLevel(org.bukkit.enchantments.Enchantment.SHARPNESS) == 1);
+
         org.bukkit.inventory.ItemStack kept = chest.getItem(4);
         org.bukkit.inventory.meta.ItemMeta meta = kept.getItemMeta();
         note("the converted sword: " + meta.getAsComponentString());
@@ -558,7 +601,11 @@ public final class Harness extends JavaPlugin implements Listener {
         note("loads seen before the reload: " + loads.size()
                 + " (STARTUP fires before a plugin loading after RP Engine can listen)");
         reload(engine);
+        // Fired once the packs are written, which is off the main thread.
+        afterRebuild(engine, 200, () -> eventsOnceLoaded(engine));
+    }
 
+    private void eventsOnceLoaded(RPEnginePlugin engine) throws Exception {
         check("a reload fires ContentLoadEvent", !loads.isEmpty());
         ContentLoadEvent load = loads.get(loads.size() - 1);
         check("it says RELOAD", load.cause() == ContentLoadEvent.Cause.RELOAD);
@@ -802,18 +849,38 @@ public final class Harness extends JavaPlugin implements Listener {
         check("and ends it as STOPPED",
                 ends.size() == 1 && ends.get(0).cause() == ModelAnimationEndEvent.Cause.STOPPED);
 
-        // A one-shot, and then the wait. Its length is half a second, so a
-        // second and a half is plenty and still quick.
-        ends.clear();
-        check("a one-shot plays", rig.play("pop"));
         deferred = true;
+        oneShot(rig, 1);
+    }
+
+    /**
+     * A one-shot, and then the wait. Its length is half a second, so a second
+     * and a half is plenty and still quick.
+     *
+     * <p>Twice, an odd number of ticks apart: a placed model is posed every
+     * other tick, and the end used to go unsaid when it ran out on one of them.
+     */
+    private void oneShot(ai.resourcepack.engine.api.Placement rig, int round) {
+        ends.clear();
+        check("a one-shot plays, round " + round, rig.play("pop"));
         Bukkit.getScheduler().runTaskLater(this, () -> {
-            check("and ends on its own as FINISHED",
-                    ends.stream().anyMatch(end -> "pop".equals(end.animation())
-                            && end.cause() == ModelAnimationEndEvent.Cause.FINISHED));
-            rig.remove(false);
-            finish();
-        }, 30L);
+            check("and ends on its own as FINISHED, once, round " + round,
+                    ends.stream().filter(end -> "pop".equals(end.animation())
+                            && end.cause() == ModelAnimationEndEvent.Cause.FINISHED).count() == 1);
+            if (round < 2) {
+                oneShot(rig, round + 1);
+                return;
+            }
+            ends.clear();
+            rig.play("pop");
+            rig.stop();
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                check("one that was stopped does not finish as well", ends.stream().noneMatch(
+                        end -> end.cause() == ModelAnimationEndEvent.Cause.FINISHED));
+                rig.remove(false);
+                finish();
+            }, 31L);
+        }, 31L);
     }
 
     /** The model id on the part that names a yaw host, and so is garbage after a restart. */

@@ -7,6 +7,7 @@ with no player and no client.
 node integration/run.mjs                 # every scenario
 node integration/run.mjs buckets events  # only these
 node integration/run.mjs --keep          # leave the server folder behind
+node integration/run.mjs events --alone  # without the scenarios before it
 ```
 
 It builds both jars, fetches a Paper server (cached in `integration/.cache`,
