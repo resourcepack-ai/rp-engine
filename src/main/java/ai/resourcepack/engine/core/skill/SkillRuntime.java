@@ -297,6 +297,8 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
         int gen = generation;
         Tasks.onLater(plugin, body, () -> {
             if (gen == generation && body.isValid()) {
+                // Before anything it does: its first words carry its name.
+                host.mobs().info(id).ifPresent(info -> name(body, info, state));
                 fire(body, id, "spawn", null, null, 0);
                 fire(body, id, "spawnorload", null, null, 0);
             }
@@ -313,6 +315,9 @@ public final class SkillRuntime implements Listener, MobSkills, MobHooks {
         }
         if (!known) {
             // Not seen spawning: a chunk load, a restart, a reload.
+            if (info != null) {
+                name(body, info, state);
+            }
             fire(body, id, "load", null, null, 0);
             fire(body, id, "spawnorload", null, null, 0);
         }
