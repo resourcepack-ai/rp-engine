@@ -161,7 +161,8 @@ final class SkillCastImpl implements SkillCast {
     /** One field of an entity: the runtime's own (a level, a variable), else {@link SkillText#field}. */
     private String field(Entity entity, String field, String stance) {
         if (entity == null) {
-            return null;
+            // Nobody set it off (a mob that fell to its death): blank, as a loot command has it, and not the tag.
+            return "";
         }
         if (field.equals("level") || field.equals("lvl")) {
             return String.valueOf(runtime.host.level(entity));
