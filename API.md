@@ -15,6 +15,7 @@ engine.models();    // studio models, and the rigs standing in your worlds
 engine.blocks();    // custom blocks: which one stands somewhere, placing one
 engine.liquids();   // custom liquids, and which one a player is in
 engine.emotes();    // emotes and stances
+engine.puppets();   // player figures with nobody behind them
 engine.vehicles();  // vehicles, and the ones standing in your worlds
 engine.mobs();      // custom mobs: spawn one, animate one, give an egg
 engine.skills();    // mob skills: add a mechanic, condition or targeter; cast one
