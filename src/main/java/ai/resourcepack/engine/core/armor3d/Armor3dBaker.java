@@ -279,8 +279,10 @@ public final class Armor3dBaker {
                     if (isLegal(cube.rotation())) {
                         square.add(cube);
                     } else {
-                        turned.computeIfAbsent(key(cube.rotation()) + "|" + key(cube.origin()),
-                                k -> new ArrayList<>()).add(cube);
+                        // By the turn alone: cubes turned alike about different
+                        // points are one model, each moved to where turning it
+                        // about the first one's point puts it in the same place.
+                        turned.computeIfAbsent(key(cube.rotation()), k -> new ArrayList<>()).add(cube);
                     }
                 }
                 double[] pivot = BONES.get(bone).pivot();
@@ -303,7 +305,7 @@ public final class Armor3dBaker {
                     String model = piece.wire() + "." + bone + "." + n++;
                     List<Element> elements = new ArrayList<>();
                     for (Armor3dBlockbench.Cube cube : group) {
-                        elements.add(element(cube, origin, Turn.SQUARE));
+                        elements.add(turnedAbout(cube, origin));
                     }
                     double k = fitBounds(elements);
                     if (displays) {
@@ -527,6 +529,34 @@ public final class Armor3dBaker {
             }
         }
         return el;
+    }
+
+    /**
+     * A cube of a turned group, square, where the group's turn about {@code pivot}
+     * lands it exactly where its own turn about its own origin does.
+     */
+    static Element turnedAbout(Armor3dBlockbench.Cube cube, double[] pivot) {
+        Element el = element(cube, pivot, Turn.SQUARE);
+        double[] apart = sub(cube.origin(), pivot);
+        if (apart[0] == 0 && apart[1] == 0 && apart[2] == 0) {
+            return el;
+        }
+        // O + R(p - O) = P + R(p + d - P), so d = R'(O - P) - (O - P).
+        double[] move = sub(unrotate(apart, cube.rotation()), apart);
+        el.from = r4(add(el.from, move));
+        el.to = r4(add(el.to, move));
+        return el;
+    }
+
+    /** {@link #rotate} undone: a rotation's inverse is its transpose, read a column at a time. */
+    static double[] unrotate(double[] v, double[] deg) {
+        double[] x = rotate(new double[]{1, 0, 0}, deg);
+        double[] y = rotate(new double[]{0, 1, 0}, deg);
+        double[] z = rotate(new double[]{0, 0, 1}, deg);
+        return new double[]{
+                x[0] * v[0] + x[1] * v[1] + x[2] * v[2],
+                y[0] * v[0] + y[1] * v[1] + y[2] * v[2],
+                z[0] * v[0] + z[1] * v[1] + z[2] * v[2]};
     }
 
     /** Whether a turn is one the block model format can say as it is. */

@@ -117,6 +117,12 @@ public final class WornArmour implements Listener {
     /** How much of the way to the new lead each tick moves: {@code EmoteStance.LEAD_SMOOTHING}. */
     private static final double LEAD_SMOOTHING = 0.5;
 
+    /** Within this many blocks of somebody else a body is posed at the full rate. */
+    private static final double NEAR = 48;
+
+    /** Past this from everybody else, nobody is sent the displays: well over the furthest tracking range. */
+    private static final double UNSEEN = 256;
+
     /** Past this in one tick, a move is a teleport and is not glided or led. */
     private static final double SNAP_DISTANCE = 8;
 
@@ -143,6 +149,8 @@ public final class WornArmour implements Listener {
     /** Who asked to see their own. Session-only, and kept when they take it off and put it back on. */
     private final Set<UUID> showingSelf = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private volatile long tick;
+    /** Every protocol somebody online speaks: a set all of them draw themselves needs no displays. */
+    private volatile Set<Integer> speaking = Set.of();
     private Tasks.Handle task;
     /** Each wearer's part of the loop, on their own thread (their region's, on Folia). */
     private final Regions.Fanout<UUID> each;
@@ -222,6 +230,13 @@ public final class WornArmour implements Listener {
         boolean readEquipment = tick % EQUIPMENT_PERIOD == 0;
         boolean pose = tick % POSE_PERIOD == 0;
         boolean visibility = tick % VISIBILITY_PERIOD == 0;
+        if (readEquipment) {
+            Set<Integer> now = new HashSet<>();
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                now.add(protocol(player));
+            }
+            speaking = now;
+        }
         for (Player player : Bukkit.getOnlinePlayers()) {
             each.on(player.getUniqueId(), player, ignored -> tickOne(player, known, readEquipment, pose, visibility));
         }
@@ -260,12 +275,18 @@ public final class WornArmour implements Listener {
                     wearers.put(player.getUniqueId(), wearer);
                 }
                 wearer.wanted = wanted;
+                wearer.sharedWanted = displayed(wanted);
             }
             if (wearer == null) {
                 return;
             }
             wearer.step(player);
-            wearer.shared.sync(player, wearer.wanted, feet(player), false);
+            if (visibility || wearer.jumped) {
+                wearer.watch(player);
+            }
+            // With nobody to see it there is none, and not one left waiting
+            // where the wearer was: somebody else might walk past that.
+            wearer.shared.sync(player, wearer.gap == 0 ? Map.of() : wearer.sharedWanted, feet(player), false);
             // Their own copy is only the parts their client does not already
             // draw: a set their shaders draw is on their body with no lag at
             // all, and nothing here could improve on that.
@@ -306,6 +327,32 @@ public final class WornArmour implements Listener {
                         "player", player.getName()), e);
             }
         }
+    }
+
+    /**
+     * The parts of {@code wanted} that somebody online needs a display for.
+     *
+     * <p>A display costs the server a look at every player near it every tick
+     * even when it is hidden from all of them, and a set can be dozens: on a
+     * server where every client draws the set itself, that was all it did.
+     */
+    private Map<String, Placed> displayed(Map<String, Placed> wanted) {
+        Map<Armor3dSet, Boolean> needed = new HashMap<>();
+        Map<String, Placed> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Placed> entry : wanted.entrySet()) {
+            boolean need = needed.computeIfAbsent(entry.getValue().set(), set -> {
+                for (int protocol : speaking) {
+                    if (!set.drawnBy(protocol)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+            if (need) {
+                out.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return out;
     }
 
     /**
@@ -407,12 +454,7 @@ public final class WornArmour implements Listener {
             // not see a second suit for half a second.
             Player worn = Bukkit.getPlayer(wearer.id);
             if (worn != null) {
-                for (Map.Entry<String, ItemDisplay> entry : wearer.shared.displays.entrySet()) {
-                    Placed placed = wearer.shared.shown.get(entry.getKey());
-                    if (placed != null) {
-                        wearer.apply(joiner, worn, entry.getValue(), placed.set());
-                    }
-                }
+                wearer.applyAll(joiner, worn);
             }
         }
     }
@@ -462,9 +504,8 @@ public final class WornArmour implements Listener {
         // What they were hidden from goes with their session: a hide is per
         // client, and a rejoin inside the ten-tick sweep otherwise found its
         // key still here, so `apply` never hid the display from the new one.
-        String prefix = event.getPlayer().getUniqueId() + "|";
         for (Wearer other : wearers.values()) {
-            other.hidden.removeIf(key -> key.startsWith(prefix));
+            other.hidden.remove(event.getPlayer().getUniqueId());
         }
     }
 
@@ -474,12 +515,14 @@ public final class WornArmour implements Listener {
 
         final UUID id;
         Map<String, Placed> wanted = Map.of();
+        /** The part of it anybody needs displays for: see {@link #displayed}. */
+        Map<String, Placed> sharedWanted = Map.of();
         /** What everybody else sees. Never shown to the wearer. */
         final Copy shared = new Copy(false);
         /** What the wearer sees of themselves, when they asked to. Only ever shown to them. */
         Copy own;
-        /** "viewer|display" for every shared display currently hidden from a viewer. */
-        final Set<String> hidden = new HashSet<>();
+        /** The shared displays currently hidden from each viewer; no entry for one who sees them all. */
+        final Map<UUID, Set<UUID>> hidden = new java.util.concurrent.ConcurrentHashMap<>();
 
         /** {@code {position, speed}} — see {@link WornPose#walk}. */
         final float[] walk = new float[2];
@@ -497,6 +540,22 @@ public final class WornArmour implements Listener {
         long swingStart = Long.MIN_VALUE / 2;
         boolean swingLeft;
         boolean poseNow = true;
+
+        /** Pose periods between the shared copy's poses: 1 close up, 2 at a distance, 0 with nobody to see it. */
+        int gap = 1;
+
+        /** Reads how far off the nearest person who could be looking is. */
+        void watch(Player player) {
+            Location at = player.getLocation();
+            double nearest = Double.MAX_VALUE;
+            // Off Folia only: a region may not go reading where every player is.
+            for (Player other : Regions.folia() ? List.<Player>of() : at.getWorld().getPlayers()) {
+                if (!other.equals(player)) {
+                    nearest = Math.min(nearest, other.getLocation().distanceSquared(at));
+                }
+            }
+            gap = Regions.folia() || nearest <= NEAR * NEAR ? 1 : nearest <= UNSEEN * UNSEEN ? 2 : 0;
+        }
 
         Wearer(Player player) {
             this.id = player.getUniqueId();
@@ -571,7 +630,9 @@ public final class WornArmour implements Listener {
             // riptide spin. Chasing them is a second model of the renderer for
             // moments nobody stands still in.
             boolean hidden = stance != Pose.STANDING && stance != Pose.SNEAKING;
-            shared.pose(player, state(player, stance, 0, SWING_LEAD), bodyYaw, hidden);
+            if (gap != 0 && (tick / POSE_PERIOD) % gap == 0) {
+                shared.pose(player, state(player, stance, 0, SWING_LEAD), bodyYaw, hidden, POSE_PERIOD * gap);
+            }
             if (own != null) {
                 double ahead = Math.min(MAX_PING_TICKS, Math.max(0, player.getPing()) / 50.0) + POSE_PERIOD;
                 // The body turn, run forward on the movement it is making now:
@@ -582,7 +643,7 @@ public final class WornArmour implements Listener {
                         yaw = WornPose.bodyYaw(yaw, player.getLocation().getYaw(), dx, dz, swinging(i));
                     }
                 }
-                own.pose(player, state(player, stance, (float) ahead, (float) ahead), yaw, hidden);
+                own.pose(player, state(player, stance, (float) ahead, (float) ahead), yaw, hidden, POSE_PERIOD);
             }
         }
 
@@ -652,34 +713,50 @@ public final class WornArmour implements Listener {
                 if (viewer.equals(wearer)) {
                     continue;
                 }
-                for (Map.Entry<String, ItemDisplay> entry : shared.displays.entrySet()) {
-                    Placed placed = shared.shown.get(entry.getKey());
-                    if (placed != null) {
-                        apply(viewer, wearer, entry.getValue(), placed.set());
-                    }
-                }
+                applyAll(viewer, wearer);
             }
             // And entries for displays that are gone: every respawn (a world
             // change, a piece swapped) makes new display ids, and the old
             // ones would otherwise sit here for as long as the wearer does.
-            Set<String> live = new HashSet<>();
-            for (ItemDisplay display : shared.displays.values()) {
-                live.add(display.getUniqueId().toString());
+            if (hidden.isEmpty()) {
+                return;
             }
-            hidden.removeIf(key -> {
-                int bar = key.indexOf('|');
-                return !live.contains(key.substring(bar + 1))
-                        || Bukkit.getPlayer(UUID.fromString(key.substring(0, bar))) == null;
+            Set<UUID> live = new HashSet<>();
+            for (ItemDisplay display : shared.displays.values()) {
+                live.add(display.getUniqueId());
+            }
+            hidden.entrySet().removeIf(entry -> {
+                entry.getValue().retainAll(live);
+                return entry.getValue().isEmpty() || Bukkit.getPlayer(entry.getKey()) == null;
             });
         }
 
+        /** One viewer, every shared display: whether they see each set is asked once a set, not once a part. */
+        void applyAll(Player viewer, Player wearer) {
+            Map<Armor3dSet, Boolean> shows = new HashMap<>();
+            for (Map.Entry<String, ItemDisplay> entry : shared.displays.entrySet()) {
+                Placed placed = shared.shown.get(entry.getKey());
+                if (placed != null) {
+                    apply(viewer, entry.getValue(),
+                            shows.computeIfAbsent(placed.set(), set -> shows(viewer, wearer, set)));
+                }
+            }
+        }
+
         /** One viewer, one display: shown or hidden as {@link #shows} says. */
-        void apply(Player viewer, Player wearer, ItemDisplay display, Armor3dSet set) {
-            String key = viewer.getUniqueId() + "|" + display.getUniqueId();
-            boolean show = shows(viewer, wearer, set);
-            if (show && hidden.remove(key)) {
-                viewer.showEntity(plugin, display);
-            } else if (!show && hidden.add(key)) {
+        void apply(Player viewer, ItemDisplay display, boolean show) {
+            Set<UUID> from = hidden.get(viewer.getUniqueId());
+            if (show) {
+                if (from != null && from.remove(display.getUniqueId())) {
+                    viewer.showEntity(plugin, display);
+                }
+                return;
+            }
+            if (from == null) {
+                from = java.util.concurrent.ConcurrentHashMap.newKeySet();
+                hidden.put(viewer.getUniqueId(), from);
+            }
+            if (from.add(display.getUniqueId())) {
                 viewer.hideEntity(plugin, display);
             }
         }
@@ -700,6 +777,8 @@ public final class WornArmour implements Listener {
         final Map<String, ItemDisplay> displays = new HashMap<>();
         final Map<String, Placed> shown = new HashMap<>();
         boolean fresh;
+        /** Where they all stand, so standing still is free. Null when some may not. */
+        private Location stood;
 
         Copy(boolean own) {
             this.own = own;
@@ -709,13 +788,14 @@ public final class WornArmour implements Listener {
         void sync(Player player, Map<String, Placed> wanted, Location at, boolean jumped) {
             World world = player.getWorld();
             boolean moved = jumped;
-            for (Map.Entry<String, ItemDisplay> entry : List.copyOf(displays.entrySet())) {
+            for (java.util.Iterator<Map.Entry<String, ItemDisplay>> it = displays.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<String, ItemDisplay> entry = it.next();
                 ItemDisplay display = entry.getValue();
                 Placed part = wanted.get(entry.getKey());
                 if (part == null || !display.isValid() || display.getWorld() != world
                         || !part.part().model().equals(shown.get(entry.getKey()).part().model())) {
                     Regions.remove(plugin, display);
-                    displays.remove(entry.getKey());
+                    it.remove();
                     shown.remove(entry.getKey());
                 }
             }
@@ -726,7 +806,12 @@ public final class WornArmour implements Listener {
                 displays.put(entry.getKey(), spawn(player, at, entry.getValue()));
                 shown.put(entry.getKey(), entry.getValue());
                 fresh = true;
+                stood = null;
             }
+            if (!moved && at.equals(stood)) {
+                return;
+            }
+            stood = at.clone();
             DisplayCarry carry = own ? ownGlide : glide;
             for (ItemDisplay display : displays.values()) {
                 if (moved || display.getLocation().distanceSquared(at) > SNAP_DISTANCE * SNAP_DISTANCE) {
@@ -741,6 +826,7 @@ public final class WornArmour implements Listener {
 
         /** Every display to {@code at} at once, with no glide: a teleport. */
         void jumpTo(Location at) {
+            stood = null;
             DisplayCarry carry = own ? ownGlide : glide;
             for (ItemDisplay display : displays.values()) {
                 if (!display.isValid()) {
@@ -783,7 +869,7 @@ public final class WornArmour implements Listener {
                 if (wearer != null) {
                     for (Player viewer : Bukkit.getOnlinePlayers()) {
                         if (!viewer.equals(player)) {
-                            wearer.apply(viewer, player, display, placed.set());
+                            wearer.apply(viewer, display, shows(viewer, player, placed.set()));
                         }
                     }
                 }
@@ -791,7 +877,7 @@ public final class WornArmour implements Listener {
             return display;
         }
 
-        void pose(Player player, WornPose.State state, float bodyYaw, boolean hidden) {
+        void pose(Player player, WornPose.State state, float bodyYaw, boolean hidden, int over) {
             if (displays.isEmpty()) {
                 return;
             }
@@ -819,7 +905,7 @@ public final class WornArmour implements Listener {
                 // long past and snaps. RigAnimator carries the long version.
                 display.setInterpolationDelay(1);
                 display.setInterpolationDelay(0);
-                display.setInterpolationDuration(fresh ? 0 : POSE_PERIOD);
+                display.setInterpolationDuration(fresh ? 0 : over);
                 display.setTransformation(next);
             }
             fresh = false;
