@@ -1146,6 +1146,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // Smithing results and anvil recipes are decided in events; see
         // RecipeStations. Registered once, holding whatever the last load gave.
         getServer().getPluginManager().registerEvents(recipes.stations(), this);
+        recipes.watchReloads();
         // /rp item menu's chest: cancels every click that would take from it
         // or put into it. See ItemMenu.
         itemMenu = new ai.resourcepack.engine.core.item.ItemMenu(this, items);

@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.recipe;
 
+import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.Feature;
 import ai.resourcepack.engine.api.Items;
@@ -10,9 +11,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.BlastingRecipe;
 import org.bukkit.inventory.CampfireRecipe;
+import org.bukkit.inventory.CookingRecipe;
 import org.bukkit.inventory.FurnaceRecipe;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
@@ -42,8 +46,14 @@ import java.util.Optional;
  * in the server's own registry, not in ours, so a reload that only added would
  * leave every previous version of every recipe behind — and a recipe deleted
  * from a content pack would keep working for ever, which is a bug nobody can
- * fix without restarting. Everything registered is remembered and dropped
- * before the next load.
+ * fix without restarting. Everything registered is remembered, and dropped by
+ * the next load that does not have it.
+ *
+ * <p><strong>One the next load does have is left standing</strong>
+ * ({@link #register}). The server works its whole recipe book out again for
+ * every recipe added or removed, and sends it to everybody online, so taking
+ * sixty away and putting the same sixty back froze it for over a second a
+ * reload.
  *
  * <p>Ingredients are resolved late, after every pack has loaded, so a recipe
  * may name an item from a pack that had not been read when it was parsed.
@@ -69,9 +79,15 @@ public final class Recipes {
     private final Compatibility compatibility;
     private final RecipeStations stations;
     private final VanillaRecipeGuard guard;
-    private final List<NamespacedKey> registered = new ArrayList<>();
+    /** Every recipe standing in the server's registry, and what it was made of. */
+    private final Map<NamespacedKey, List<Object>> registered = new LinkedHashMap<>();
+    /** The last load's, while the next one is being registered over it. */
+    private Map<NamespacedKey, List<Object>> standing = Map.of();
+    private Map<NamespacedKey, Recipe> taken = Map.of();
     private final List<NamespacedKey> brewing = new ArrayList<>();
     private final Map<NamespacedKey, Recipe> replaced = new LinkedHashMap<>();
+    /** What the last load gave, for {@link #watchReloads}. */
+    private Map<ContentId, RecipeInfo> last = Map.of();
     private Optional<PaperBrewing> brewer;
     private int anvilCount;
 
@@ -116,11 +132,17 @@ public final class Recipes {
      * @return what could not be registered, as sentences a console can print
      */
     public List<String> replace(Map<ContentId, RecipeInfo> recipes) {
-        clear();
         List<String> problems = new ArrayList<>();
         if (recipes == null) {
+            clear();
             return problems;
         }
+        last = recipes;
+        standing = new LinkedHashMap<>(registered);
+        taken = new LinkedHashMap<>(replaced);
+        registered.clear();
+        replaced.clear();
+        clearBrewing();
         Map<NamespacedKey, RecipeStations.Smithing> smithing = new LinkedHashMap<>();
         List<RecipeStations.Anvil> anvil = new ArrayList<>();
         int unbrewed = 0;
@@ -144,16 +166,13 @@ public final class Recipes {
                     case SMITHING:
                     case SMITHING_TRIM:
                         smithing(info, problems).ifPresent(resolved -> {
-                            NamespacedKey key = keyOf(info.id());
-                            registered.add(key);
-                            smithing.put(key, resolved);
+                            smithing.put(keyOf(info.id()), resolved);
                             takeOver(info, problems);
                         });
                         break;
                     default:
                         build(info, problems).ifPresent(recipe -> {
-                            Bukkit.addRecipe(recipe);
-                            registered.add(keyOf(info.id()));
+                            register(info, recipe);
                             takeOver(info, problems);
                         });
                 }
@@ -166,18 +185,101 @@ public final class Recipes {
         if (unbrewed > 0) {
             problems.add(Messages.get("console.recipes.brewing-recipe-was-not-registered", "count", unbrewed));
         }
+        for (NamespacedKey key : standing.keySet()) {
+            Bukkit.removeRecipe(key);
+        }
+        taken.keySet().removeAll(replaced.keySet());
+        putBack(taken);
+        standing = Map.of();
+        taken = Map.of();
         anvilCount = anvil.size();
         stations.replace(smithing, anvil);
         return problems;
     }
 
-    /** Removes every recipe this engine registered, and puts back every one it replaced. */
-    public void clear() {
-        for (NamespacedKey key : registered) {
+    /**
+     * Puts the recipes back after a datapack reload ({@code /minecraft:reload},
+     * {@code /datapack enable}), which reads the server's own from disk again
+     * and drops every one a plugin added. Paper says when, and Spigot does
+     * not; there, {@code /rp reload} brings them back.
+     */
+    public void watchReloads() {
+        Class<? extends Event> reloaded;
+        try {
+            reloaded = Class.forName("io.papermc.paper.event.server.ServerResourcesReloadedEvent")
+                    .asSubclass(Event.class);
+        } catch (ClassNotFoundException | ClassCastException e) {
+            return;
+        }
+        Bukkit.getPluginManager().registerEvent(reloaded, stations, EventPriority.MONITOR,
+                (listener, event) -> Tasks.global(plugin, () -> replace(last)), plugin);
+    }
+
+    /** Puts a recipe in the server's registry, unless the same one is standing there from the last load. */
+    private void register(RecipeInfo info, Recipe recipe) {
+        NamespacedKey key = keyOf(info.id());
+        List<Object> made = madeOf(info, recipe);
+        List<Object> had = standing.remove(key);
+        if (had != null) {
+            // Asked of the server too: a datapack reload empties its registry.
+            if (had.equals(made) && Bukkit.getRecipe(key) != null) {
+                registered.put(key, made);
+                return;
+            }
             Bukkit.removeRecipe(key);
         }
+        Bukkit.addRecipe(recipe);
+        registered.put(key, made);
+    }
+
+    /** Everything about a recipe the server was given, to tell one from the next load's. */
+    static List<Object> madeOf(RecipeInfo info, Recipe recipe) {
+        List<Object> made = new ArrayList<>();
+        made.add(info.type());
+        made.add(info.pattern());
+        made.add(recipe.getResult());
+        if (recipe instanceof ShapedRecipe) {
+            made.add(List.of(((ShapedRecipe) recipe).getShape()));
+            made.add(((ShapedRecipe) recipe).getChoiceMap());
+        } else if (recipe instanceof ShapelessRecipe) {
+            made.add(((ShapelessRecipe) recipe).getChoiceList());
+        } else if (recipe instanceof CookingRecipe) {
+            made.add(((CookingRecipe<?>) recipe).getInputChoice());
+            made.add(((CookingRecipe<?>) recipe).getExperience());
+            made.add(((CookingRecipe<?>) recipe).getCookingTime());
+        } else if (recipe instanceof StonecuttingRecipe) {
+            made.add(((StonecuttingRecipe) recipe).getInputChoice());
+        } else if (recipe instanceof SmithingRecipe) {
+            made.add(((SmithingRecipe) recipe).getBase());
+            made.add(((SmithingRecipe) recipe).getAddition());
+            if (recipe instanceof SmithingTransformRecipe) {
+                made.add(((SmithingTransformRecipe) recipe).getTemplate());
+            } else if (recipe instanceof SmithingTrimRecipe) {
+                made.add(((SmithingTrimRecipe) recipe).getTemplate());
+            }
+        } else {
+            // A kind nobody told this about: never the same as the last one.
+            made.add(new Object());
+        }
+        return made;
+    }
+
+    /** Removes every recipe this engine registered, and puts back every one it replaced. */
+    public void clear() {
+        for (NamespacedKey key : registered.keySet()) {
+            Bukkit.removeRecipe(key);
+        }
+        last = Map.of();
         registered.clear();
-        for (Map.Entry<NamespacedKey, Recipe> entry : replaced.entrySet()) {
+        putBack(replaced);
+        replaced.clear();
+        clearBrewing();
+        anvilCount = 0;
+        stations.clear();
+    }
+
+    private void putBack(Map<NamespacedKey, Recipe> originals) {
+        for (Map.Entry<NamespacedKey, Recipe> entry : originals.entrySet()) {
             try {
                 if (Bukkit.getRecipe(entry.getKey()) == null) {
                     Bukkit.addRecipe(entry.getValue());
@@ -187,13 +289,13 @@ public final class Recipes {
                         "key", entry.getKey(), "error", e.getMessage()));
             }
         }
-        replaced.clear();
+    }
+
+    private void clearBrewing() {
         if (!brewing.isEmpty() && brewer != null) {
             brewer.ifPresent(paper -> brewing.forEach(paper::remove));
         }
         brewing.clear();
-        anvilCount = 0;
-        stations.clear();
     }
 
     /** How many are currently registered, anvil recipes included. */
@@ -223,6 +325,11 @@ public final class Recipes {
                 continue;
             }
             Recipe original = Bukkit.getRecipe(key);
+            if (original == null && taken.containsKey(key)) {
+                // Taken away by the last load, and still gone.
+                replaced.put(key, taken.get(key));
+                continue;
+            }
             if (original == null) {
                 problems.add(Messages.get("console.recipes.replaces-and-this-server-has",
                         "id", info.id(), "value", written));
@@ -368,7 +475,7 @@ public final class Recipes {
             if (trim.isEmpty()) {
                 return Optional.empty();
             }
-            Bukkit.addRecipe(trim.get());
+            register(info, trim.get());
             return Optional.of(new RecipeStations.Smithing(info, template.get(), base.get(), addition.get(), null));
         }
 
@@ -382,7 +489,7 @@ public final class Recipes {
                 template.get().loose(), base.get().loose(), addition.get().loose())
                 // The old two-slot table: the same upgrade, without a template.
                 : legacySmithing(key, made, base.get(), addition.get());
-        Bukkit.addRecipe(recipe);
+        register(info, recipe);
         return Optional.of(new RecipeStations.Smithing(info, template.get(), base.get(), addition.get(),
                 result.get()));
     }
