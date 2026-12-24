@@ -16,6 +16,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
@@ -74,6 +75,9 @@ public final class MusicRuntime implements Music, Listener {
     private final Map<UUID, ContentId> started = new ConcurrentHashMap<>();
     /** The place music a player stopped, which stays quiet until they leave it. */
     private final Map<UUID, ContentId> hushed = new ConcurrentHashMap<>();
+
+    /** Players whose game has loaded a pack since their last turn, which silenced it. */
+    private final Set<UUID> reloaded = ConcurrentHashMap.newKeySet();
 
     private List<String> vanillaMusic;
     private Tasks.Handle task;
@@ -196,6 +200,21 @@ public final class MusicRuntime implements Music, Listener {
         playing.remove(id);
         started.remove(id);
         hushed.remove(id);
+        reloaded.remove(id);
+    }
+
+    /**
+     * Loading a pack stops every sound in the player's game, and music that
+     * started as they joined, before the pack holding it had loaded, was never
+     * heard at all. Taken up at their next turn, so several packs loading
+     * together start it once.
+     */
+    @EventHandler
+    public void onPackLoaded(PlayerResourcePackStatusEvent event) {
+        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED
+                && playing.containsKey(event.getPlayer().getUniqueId())) {
+            reloaded.add(event.getPlayer().getUniqueId());
+        }
     }
 
     private void tick() {
@@ -217,8 +236,10 @@ public final class MusicRuntime implements Music, Listener {
         if (wanted == null && playback == null) {
             return;
         }
+        boolean again = reloaded.remove(player.getUniqueId()) && playback != null && playback.music() == wanted;
         playback = playback(player);
-        apply(player, wanted, playback.advance(wanted, now, this::length, random));
+        apply(player, wanted, again ? playback.again(now, this::length)
+                : playback.advance(wanted, now, this::length, random));
         if (playback.music() == null) {
             playing.remove(player.getUniqueId());
         } else if (sweep && !wanted.vanilla() && playback.track() != null) {

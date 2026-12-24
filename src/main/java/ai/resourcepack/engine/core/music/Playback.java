@@ -81,6 +81,22 @@ final class Playback {
         return new Step(stopping, next.play());
     }
 
+    /**
+     * The track playing, from the top: a game that has just loaded a pack has
+     * stopped every sound, and one that had no pack yet never found this one.
+     */
+    Step again(long now, ToDoubleFunction<ContentId> length) {
+        if (track == null) {
+            return Step.NOTHING;
+        }
+        due = due(now, length.applyAsDouble(track));
+        return new Step(track, track);
+    }
+
+    private long due(long now, double seconds) {
+        return seconds > 0 ? now + ticks(seconds) + ticks(music.gap()) : NEVER;
+    }
+
     /** Stops whatever is playing and forgets the piece. */
     Step silence() {
         ContentId stopping = track;
@@ -113,7 +129,7 @@ final class Playback {
                 continue;
             }
             track = candidate;
-            due = seconds > 0 ? now + ticks(seconds) + ticks(music.gap()) : NEVER;
+            due = due(now, seconds);
             return new Step(null, candidate);
         }
         track = null;

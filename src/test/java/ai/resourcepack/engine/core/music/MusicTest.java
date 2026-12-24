@@ -59,6 +59,19 @@ class MusicTest {
     }
 
     @Test
+    void aTrackAPackSilencedStartsAgainFromTheTop() {
+        MusicInfo lobby = music("lobby", false, true, "p:a", "p:b");
+        Playback playback = new Playback();
+        Random random = new Random(1);
+        assertEquals(Playback.Step.NOTHING, playback.again(0, TEN));
+
+        playback.advance(lobby, 0, TEN, random);
+        assertEquals(new Playback.Step(id("p:a"), id("p:a")), playback.again(100, TEN));
+        assertEquals(Playback.Step.NOTHING, playback.advance(lobby, 310, TEN, random));
+        assertEquals(id("p:b"), playback.advance(lobby, 320, TEN, random).play());
+    }
+
+    @Test
     void withoutLoopItFallsSilentAfterTheLastTrack() {
         MusicInfo once = music("once", false, false, "p:a");
         Playback playback = new Playback();
