@@ -362,7 +362,7 @@ public final class ObjectCommands implements Area {
 
     private static double number(String typed, double fallback) {
         try {
-            return Double.parseDouble(typed.trim());
+            return Args.finite(typed);
         } catch (NumberFormatException e) {
             return fallback;
         }

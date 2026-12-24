@@ -514,9 +514,9 @@ public final class ModelCommands implements Area {
             String word = args[from + i];
             try {
                 if (word.startsWith("~")) {
-                    out[i] = origin[i] + (word.length() > 1 ? Double.parseDouble(word.substring(1)) : 0);
+                    out[i] = origin[i] + (word.length() > 1 ? Args.finite(word.substring(1)) : 0);
                 } else {
-                    out[i] = Double.parseDouble(word);
+                    out[i] = Args.finite(word);
                 }
             } catch (NumberFormatException e) {
                 return null;

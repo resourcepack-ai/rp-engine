@@ -167,8 +167,8 @@ public final class SpawnerCommands implements Area {
                             : sender instanceof BlockCommandSender ? ((BlockCommandSender) sender).getBlock().getWorld()
                             : Bukkit.getWorlds().get(0);
                 }
-                at = new Location(world, Double.parseDouble(args[4]), Double.parseDouble(args[5]),
-                        Double.parseDouble(args[6]));
+                at = new Location(world, Args.finite(args[4]), Args.finite(args[5]),
+                        Args.finite(args[6]));
             } catch (NumberFormatException e) {
                 Reply.to(sender, Messages.get("commands.spawners.place-is-three-numbers-x"));
                 return true;
