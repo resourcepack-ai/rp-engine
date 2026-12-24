@@ -282,6 +282,9 @@ public final class DialogDatapack {
         return "/datapack enable \"file/" + PACK + "\"";
     }
 
+    /** A placeholder in what the game would not read: a value it is only given as it opens. */
+    private static final java.util.regex.Pattern UNFILLED = java.util.regex.Pattern.compile("\\{[A-Za-z0-9_.:%-]+}");
+
     /** What was said about each dialog left out, so the same thing is not said again. */
     private final Map<ContentId, String> refused = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -310,6 +313,10 @@ public final class DialogDatapack {
             if (problem == null) {
                 refused.remove(dialog.id());
                 dialogs.add(dialog);
+            } else if (UNFILLED.matcher(problem).find()) {
+                // A colour that is a placeholder, say. It opens as it should,
+                // with its values in it; it is only no use as a file.
+                log.fine("Leaving " + dialog.id() + " out of the dialog datapack: " + problem);
             } else {
                 // Once per problem: a start writes this folder more than once.
                 if (!problem.equals(refused.put(dialog.id(), problem))) {
