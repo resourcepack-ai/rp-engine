@@ -306,6 +306,7 @@ public final class PackBuilder {
                 Messages.get("console.packs.minecraft-refuses-capital-letters-in",
                         "files", String.join(", ", files)))));
         // Last, so it sees every model the contributors wrote as well.
+        FacelessCubes.drop(zip);
         ModelAtlas.complete(zip);
         if (shaders != null) {
             warnOfShaderClashes(bundle, zip, writtenBy, shaders, diagnostics);
