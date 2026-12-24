@@ -1813,18 +1813,35 @@ public final class VehicleRuntime implements Listener {
         }
         Location where = ride.at;
         double reach = ride.impactReach();
+        if (!Regions.folia()) {
+            // Every vehicle there is, by its own position: a subtraction each.
+            // Asking the world instead answers with every part of every one
+            // near by, two dozen displays a kart, to find the one chassis.
+            for (Ride other : live.values()) {
+                if (other != ride && other.collidable() && other.world.equals(ride.world)
+                        && Math.abs(other.at.getX() - where.getX()) <= reach
+                        && Math.abs(other.at.getZ() - where.getZ()) <= reach
+                        && Math.abs(other.at.getY() - where.getY()) <= reach) {
+                    impact(ride, other);
+                }
+            }
+            return;
+        }
         for (Entity nearby : where.getWorld().getNearbyEntities(where, reach, reach, reach)) {
             Ride other = live.get(nearby.getUniqueId());
-            if (other == null || other == ride || !other.collidable()) {
-                continue;
+            if (other != null && other != ride) {
+                impact(ride, other);
             }
-            // The other side will take this pair if it ticked too and
-            // sorts first. Two parked vehicles are a pair nobody takes.
-            if (other.ticked() && other.chassisId.compareTo(ride.chassisId) < 0) {
-                continue;
-            }
-            ride.collideWith(other);
         }
+    }
+
+    private static void impact(Ride ride, Ride other) {
+        // The other side will take this pair if it ticked too and
+        // sorts first. Two parked vehicles are a pair nobody takes.
+        if (!other.collidable() || other.ticked() && other.chassisId.compareTo(ride.chassisId) < 0) {
+            return;
+        }
+        ride.collideWith(other);
     }
 
     /**
