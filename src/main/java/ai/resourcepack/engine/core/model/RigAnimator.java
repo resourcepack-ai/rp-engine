@@ -335,6 +335,8 @@ public final class RigAnimator implements Listener {
         }
     }
     private Tasks.Handle task;
+    /** What is booked to say a placement's one-shot has finished, by its hitbox. */
+    private final Map<UUID, Tasks.Handle> endings = new ConcurrentHashMap<>();
     /** Each part's pose and each hitbox's range scan, on the thread that owns it (its region's, on Folia). */
     private Regions.Fanout<ItemDisplay> posing;
     private Regions.Fanout<Interaction> scanning;
@@ -1330,10 +1332,11 @@ public final class RigAnimator implements Listener {
             }
         }
 
+        // Booked before anybody is told, since a listener may start another.
+        scheduleEnd(hitbox, animation, start, now);
         if (placements != null && replaced != null && !replaced.equals(animation.name)) {
             end(hitbox, replaced, ModelAnimationEndEvent.Cause.REPLACED);
         }
-        scheduleEnd(hitbox, animation, animationIndex, start, now);
         // Bedrock viewers play the same keyframes natively: the Bedrock pack
         // carries them as a client animation under the same name.
         bedrock.animationStarted(hitbox.getUniqueId(), modelIdOf(hitbox), animation.name);
@@ -1597,6 +1600,7 @@ public final class RigAnimator implements Listener {
     boolean stop(Interaction hitbox) {
         if (hitbox == null || !hitbox.isValid()) return false;
         String was = playingOn(hitbox);
+        callOffEnd(hitbox);
         clearOverlays(displaysOf(hitbox));
         boolean wasPlaying = false;
         for (ItemDisplay display : displaysOf(hitbox)) {
@@ -1634,15 +1638,19 @@ public final class RigAnimator implements Listener {
      * which of eleven displays speaks for the model, every tick, for something
      * that happens once.
      *
-     * <p>The task re-reads the placement when it fires and says nothing unless
-     * the same animation is still the one running from the same start, so an
-     * animation replaced, stopped or removed in the meantime does not also
-     * report finishing. A loop and a hold are never booked: neither runs out.
+     * <p>One booking per placement, in {@link #endings}: starting anything else
+     * or stopping calls the old one off, so an animation replaced or stopped in
+     * the meantime does not also report finishing. It is not told by reading the
+     * placement's marks when the time comes, because {@link #pose} takes those
+     * off as the animation runs out, and whether it had got there first turned
+     * on which of every {@link #PERIOD_TICKS} ticks the animation began: half of
+     * all one-shots ended without a word. A loop and a hold are never booked:
+     * neither runs out.
      * Nothing is booked across a restart either — the placement resumes from
      * its own clock, but the task that was going to speak for it is gone.
      */
-    private void scheduleEnd(Interaction hitbox, RigStore.Animation animation, int index,
-                             long startedAt, long now) {
+    private void scheduleEnd(Interaction hitbox, RigStore.Animation animation, long startedAt, long now) {
+        callOffEnd(hitbox);
         if (placements == null || RigAnimations.loops(animation) || RigAnimations.holds(animation)) return;
         double speed = RigAnimations.speedOf(animation);
         if (speed <= 0 || animation.length <= 0) return;
@@ -1650,10 +1658,16 @@ public final class RigAnimator implements Listener {
         long totalTicks = Math.max(1L, Math.round(animation.length / speed * 20.0));
         long ticks = Math.max(1L, totalTicks - Math.max(0L, now - startedAt));
         String name = animation.name;
-        Tasks.onLater(host.plugin(), hitbox, () -> {
-            if (!hitbox.isValid() || !stillRunning(hitbox, index, startedAt)) return;
-            end(hitbox, name, ModelAnimationEndEvent.Cause.FINISHED);
-        }, ticks + 1);
+        UUID id = hitbox.getUniqueId();
+        endings.put(id, Tasks.onLater(host.plugin(), hitbox, () -> {
+            endings.remove(id);
+            if (hitbox.isValid()) end(hitbox, name, ModelAnimationEndEvent.Cause.FINISHED);
+        }, () -> endings.remove(id), ticks + 1));
+    }
+
+    private void callOffEnd(Interaction hitbox) {
+        Tasks.Handle booked = endings.remove(hitbox.getUniqueId());
+        if (booked != null) booked.cancel();
     }
 
     /**
@@ -1675,7 +1689,19 @@ public final class RigAnimator implements Listener {
      */
     boolean seek(Interaction hitbox, double seconds) {
         if (hitbox == null || !hitbox.isValid() || !Double.isFinite(seconds)) return false;
-        return seekParts(displaysOf(hitbox), rigOf(hitbox), seconds);
+        List<ItemDisplay> displays = displaysOf(hitbox);
+        RigStore.Rig rig = rigOf(hitbox);
+        if (!seekParts(displays, rig, seconds)) return false;
+        // What it moved to ends at another moment than the one booked.
+        for (ItemDisplay display : displays) {
+            PersistentDataContainer pdc = display.getPersistentDataContainer();
+            RigStore.Animation animation = RigAnimations.animationAt(rig, pdc.get(activeAnimationKey, PersistentDataType.INTEGER));
+            Long start = pdc.get(animationStartKey, PersistentDataType.LONG);
+            if (!pdc.has(partKey, PersistentDataType.INTEGER) || animation == null || start == null) continue;
+            scheduleEnd(hitbox, animation, start, display.getWorld().getGameTime());
+            break;
+        }
+        return true;
     }
 
     /** {@link #seek}, for the part displays of any rig: a placed one's or a bound one's. */
@@ -1721,18 +1747,6 @@ public final class RigAnimator implements Listener {
         }
         RigStore.Animation animation = RigAnimations.animationAt(rig, activeIndex);
         return animation == null ? null : at[0] / RigAnimations.speedOf(animation);
-    }
-
-    /** Whether the placement is still on the same animation from the same moment. */
-    private boolean stillRunning(Interaction hitbox, int index, long startedAt) {
-        for (ItemDisplay display : displaysOf(hitbox)) {
-            PersistentDataContainer pdc = display.getPersistentDataContainer();
-            if (!pdc.has(partKey, PersistentDataType.INTEGER)) continue;
-            Integer active = pdc.get(activeAnimationKey, PersistentDataType.INTEGER);
-            Long started = pdc.get(animationStartKey, PersistentDataType.LONG);
-            return active != null && active == index && started != null && started == startedAt;
-        }
-        return false;
     }
 
     /**
