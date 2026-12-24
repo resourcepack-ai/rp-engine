@@ -226,6 +226,10 @@ public final class ScoreboardRuntime implements Scoreboards, Listener {
     }
 
     private void tick(Player player) {
+        if (values.waiting(player)) {
+            // Still loading the pack its pictures are in: looked at again next time.
+            return;
+        }
         View view = views.computeIfAbsent(player.getUniqueId(), key -> new View());
         ScoreboardDefinitions.Board wanted = unsupported ? null : wanted(player);
         if (wanted == null) {

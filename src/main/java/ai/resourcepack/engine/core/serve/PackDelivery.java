@@ -368,6 +368,11 @@ public final class PackDelivery {
         }
     }
 
+    /** Whether {@code player} is to be sent packs that are still on their way to the pack host. */
+    public boolean awaitingHost(java.util.UUID player) {
+        return waiting.containsKey(player);
+    }
+
     /** Whether a client here can hold more than one pack, which a pack stacked on top of another needs. */
     public boolean stacks() {
         return sending.stacks();

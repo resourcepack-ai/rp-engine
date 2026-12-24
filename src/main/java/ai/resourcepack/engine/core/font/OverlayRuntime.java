@@ -125,8 +125,25 @@ public final class OverlayRuntime {
     private Regions.Fanout<UUID> triggering;
     private Regions.Fanout<UUID> flushing;
 
+    /** Whose screen has to wait for the pack it is drawn with. */
+    private volatile java.util.function.Predicate<Player> waiting = viewer -> false;
+
     public OverlayRuntime(Overlays overlays) {
         this.overlays = overlays;
+    }
+
+    /** Sets who is still loading the packs of their join, and is drawn nothing until they have. */
+    public void waitFor(java.util.function.Predicate<Player> waiting) {
+        this.waiting = waiting;
+    }
+
+    /**
+     * Whether {@code viewer} has yet to load the packs their join sends: every
+     * glyph is a missing-glyph box until then, so a HUD, a scoreboard and a
+     * boss bar all wait for it.
+     */
+    public boolean waiting(Player viewer) {
+        return waiting.test(viewer);
     }
 
     /**
@@ -355,7 +372,7 @@ public final class OverlayRuntime {
      */
     public void draw(Player viewer) {
         Set<ContentId> set = worn.get(viewer.getUniqueId());
-        if (set == null || set.isEmpty()) {
+        if (set == null || set.isEmpty() || waiting(viewer)) {
             return;
         }
         List<ContentId> ids;

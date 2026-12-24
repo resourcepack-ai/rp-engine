@@ -547,6 +547,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
     private PackHost packHost;
     private PackDelivery delivery;
+    /** Whose HUD, scoreboard and boss bars wait for the packs their join sends. */
+    private final ai.resourcepack.engine.core.serve.FirstPacks firstPacks =
+            new ai.resourcepack.engine.core.serve.FirstPacks(
+                    id -> holdingPacks.contains(id) || delivery != null && delivery.awaitingHost(id),
+                    id -> delivery != null && delivery.loads().waiting(id));
     private volatile List<BuiltPack> built = List.of();
     private volatile String defaultBundle = "";
     /** {@code bundles:}: what is stacked on the default bundle, and for whom. */
@@ -1064,6 +1069,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 ai.resourcepack.engine.core.font.OverlayRuntime.DEFAULT_PERIOD_TICKS));
         overlayRuntime.triggerPeriod(getConfig().getLong("overlays.trigger-ticks",
                 ai.resourcepack.engine.core.font.OverlayRuntime.DEFAULT_TRIGGER_TICKS));
+        overlayRuntime.waitFor(player -> firstPacks.waiting(player.getUniqueId(), System.currentTimeMillis()));
         overlayRuntime.start(this);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(placements, this);
@@ -4222,6 +4228,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             announcePresence(joined, true);
         } else {
             sendAtJoin(joined);
+            // Not behind RPE Proxy: on a server switch they hold the packs already, and nothing says so here.
+            if (!bedrock.isBedrock(joined.getUniqueId()) && !awaitingProxy.contains(joined.getUniqueId())
+                    && !delivery.viaProxy(joined)) {
+                firstPacks.joined(joined.getUniqueId(), System.currentTimeMillis());
+            }
         }
         // Their Studio sync, if they had one when they left (or before a
         // restart): the group back, and the code relinked if the socket to
@@ -4233,13 +4244,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 }
             });
         }
-        // JOIN-triggered overlays, a tick later. The pack is still being
-        // applied at this moment — `delivery.apply` above is what starts it —
-        // and an overlay drawn before the client has the font is a run of
-        // missing-glyph boxes. One tick is enough to be after the join and is
-        // not a guess about download time: the redraw loop puts it right on its
-        // next pass either way, so the worst case here is that it appears a
-        // second late rather than wrong.
+        // JOIN-triggered overlays, a tick later, to be after the join. The pack
+        // is still being applied at this moment (`sendAtJoin` above is what
+        // starts it), and an overlay drawn before the client has the font is a
+        // run of missing-glyph boxes: `firstPacks` keeps it off the screen
+        // until the client says it has loaded.
         Tasks.on(this, event.getPlayer(), () -> {
             if (event.getPlayer().isOnline()) {
                 overlayRuntime.onJoin(event.getPlayer());
@@ -4358,9 +4367,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         switch (event.getStatus().name()) {
             case "SUCCESSFULLY_LOADED":
                 delivery.loads().confirmed(player, pack);
+                drawAfterLoad(event.getPlayer());
                 break;
             case "DECLINED":
                 delivery.loads().declined(player, pack);
+                drawAfterLoad(event.getPlayer());
                 break;
             case "FAILED_DOWNLOAD":
             case "INVALID_URL":
@@ -4368,10 +4379,23 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 // saw it fail, and without this the console stays silent.
                 if (!fellBack) {
                     delivery.failed(event.getPlayer(), pack, event.getStatus().name());
+                    firstPacks.done(player);
                 }
                 break;
+            case "FAILED_RELOAD":
+            case "DISCARDED":
+                firstPacks.done(player);
+                break;
             default:
-                // Progress, or a failure - neither settles anything.
+                // Progress - settles nothing.
+                firstPacks.heard(player, System.currentTimeMillis());
+        }
+    }
+
+    /** Draws a HUD the moment the last pack of a join has loaded; the scoreboard and boss bars look every tick or two. */
+    private void drawAfterLoad(Player player) {
+        if (!overlayRuntime.waiting(player)) {
+            overlayRuntime.draw(player);
         }
     }
 
@@ -4386,6 +4410,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             return;
         }
         joinedAt.remove(event.getPlayer().getUniqueId());
+        firstPacks.done(event.getPlayer().getUniqueId());
         raisedOver.remove(event.getPlayer().getUniqueId());
         announcePresence(event.getPlayer(), false);
         overlays.clear(event.getPlayer());
