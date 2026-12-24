@@ -792,7 +792,7 @@ public final class PackBuilder {
                 }
                 continue;
             }
-            if (previous != null) {
+            if (previous != null && !same(file, zip.get(path))) {
                 // Only reachable through overrides/ or a resource pack folder,
                 // since everything else is namespaced. Later-sorted wins, which is stable; the warning
                 // is what makes it findable.
@@ -804,6 +804,19 @@ public final class PackBuilder {
                                 "bundle", bundle.name())));
             }
             readInto(file, path, namespace, zip, writtenBy, diagnostics);
+        }
+    }
+
+    /**
+     * Whether a file is what the bundle already holds at its path, which is
+     * nothing to warn about: every addon with a Studio HUD ships one and the
+     * same text shader, on purpose.
+     */
+    private static boolean same(Path file, byte[] had) {
+        try {
+            return had != null && Files.size(file) == had.length && java.util.Arrays.equals(Files.readAllBytes(file), had);
+        } catch (IOException e) {
+            return false;
         }
     }
 
