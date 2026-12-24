@@ -56,7 +56,42 @@ public final class IconsImpl implements Icons {
     private volatile Map<ContentId, IconInfo> icons = Map.of();
 
     /** Every frame of every icon, which is what {@link #whiten} looks for. */
-    private volatile Set<Integer> codepoints = Set.of();
+    private volatile Known known = Known.of(Set.of());
+
+    /**
+     * The characters {@link #whiten} looks for, asked about every character of
+     * every scoreboard line, boss bar and overlay a server keeps on screen: a
+     * bit each, and nothing at all below the first of them, which is where
+     * every letter is.
+     */
+    private record Known(int first, java.util.BitSet bits) {
+
+        static Known of(Set<Integer> codepoints) {
+            int first = codepoints.stream().mapToInt(Integer::intValue).min().orElse(Integer.MAX_VALUE);
+            java.util.BitSet bits = new java.util.BitSet();
+            for (int codepoint : codepoints) {
+                bits.set(codepoint - first);
+            }
+            return new Known(first, bits);
+        }
+
+        boolean contains(int codepoint) {
+            return codepoint >= first && bits.get(codepoint - first);
+        }
+
+        /** Whether {@code text} holds any, so that a line with none is handed straight back. */
+        boolean anyIn(String text) {
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                if (c >= first || Character.isHighSurrogate(c)) {
+                    if (contains(text.codePointAt(i))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
 
     private static volatile IconsImpl installed;
 
@@ -83,7 +118,7 @@ public final class IconsImpl implements Icons {
             }
         }
         this.shortcuts = ChatShortcuts.of(next.values());
-        this.codepoints = Set.copyOf(all);
+        this.known = Known.of(all);
         this.icons = next;
     }
 
@@ -203,8 +238,8 @@ public final class IconsImpl implements Icons {
      * very end needs nothing after it.
      */
     String whiten(String text) {
-        Set<Integer> known = codepoints;
-        if (text == null || text.isEmpty() || known.isEmpty()) {
+        Known known = this.known;
+        if (text == null || !known.anyIn(text)) {
             return text == null ? "" : text;
         }
         StringBuilder out = null;
