@@ -359,7 +359,19 @@ public enum Feature {
     BOSS_BAR_WITHOUT_BAR(
             McVersion.of(1, 20, 2),
             "A boss bar's text with no bar under it",
-            "A boss bar with bar: false keeps its bar, white and empty. Its text is unchanged.");
+            "A boss bar with bar: false keeps its bar, white and empty. Its text is unchanged."),
+
+    /**
+     * The boxes behind a boss bar's words.
+     *
+     * <p>1.19.4 draws the glyphs that share a font's sheet furthest from the
+     * corner of the screen first, whatever order the text has them in, so
+     * the right half of every box landed on top of the words it is behind.
+     */
+    BOSS_BAR_BACKGROUNDS(
+            McVersion.of(1, 20, 0),
+            "The boxes behind a boss bar's words",
+            "A boss bar's words are shown with no box behind them, spaced apart as they were.");
 
     private final McVersion since;
     private final String label;

@@ -4442,6 +4442,8 @@ only). `padding` is 5 at the sides, and 3 above and below the letters, or 2
 when the bar is drawn, which starts right under them. The top boss bar has
 three pixels above its letters before the edge of the screen. The box is part
 of the pack, so a player without it sees missing characters, as with an icon.
+On a 1.19.4 server the words are sent with no box, which that game drew over
+them.
 
 **`boxes:` is several side by side**, in place of `text:`, `gap:` pixels apart
 (4). Each is text, or `text:` with its own `background:` and `if:`. One with no

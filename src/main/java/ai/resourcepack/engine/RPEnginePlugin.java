@@ -542,7 +542,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     /** Boss bars: text at the top of the screen, each player's filled in for them. */
     private final ai.resourcepack.engine.core.bossbar.BossBarRuntime bossBars =
             new ai.resourcepack.engine.core.bossbar.BossBarRuntime(this, icons, overlayRuntime, overlays,
-                    id -> bedrock.isBedrock(id));
+                    id -> bedrock.isBedrock(id) || compatibility != null
+                            && !compatibility.has(ai.resourcepack.engine.api.Feature.BOSS_BAR_BACKGROUNDS));
 
     private PackHost packHost;
     private PackDelivery delivery;

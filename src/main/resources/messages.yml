@@ -1482,6 +1482,8 @@ console:
     scoreboard-backgrounds-without: "A scoreboard is shown in the game's own grey box, with the red numbers down its right. Its title, lines, icons and placeholders are unchanged."
     boss-bar-without-bar: "A boss bar's text with no bar under it"
     boss-bar-without-bar-without: "A boss bar with bar: false keeps its bar, white and empty. Its text is unchanged."
+    boss-bar-backgrounds: "The boxes behind a boss bar's words"
+    boss-bar-backgrounds-without: "A boss bar's words are shown with no box behind them, spaced apart as they were."
 
   # Other plugins
   hooks:
