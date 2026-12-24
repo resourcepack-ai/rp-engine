@@ -517,7 +517,7 @@ final class NexoOraxen {
                         "name", name)));
                 continue;
             }
-            String vanilla = name.toLowerCase(Locale.ROOT);
+            String vanilla = BukkitEnchantments.vanilla(name);
             out.put(vanilla.substring(vanilla.lastIndexOf(':') + 1), level.get());
         }
         return out.isEmpty() ? Optional.empty() : Optional.of(out);

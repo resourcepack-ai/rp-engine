@@ -135,7 +135,7 @@ class ItemsAdderPackTest {
         assertEquals(16, ruby.maxStack().orElseThrow());
         assertEquals("item/ruby", ruby.texture());
         assertEquals(200, ruby.stats().maxDamage().orElseThrow());
-        assertEquals(1, ruby.stats().enchantments().get("arrow_fire"));
+        assertEquals(1, ruby.stats().enchantments().get("flame"));
     }
 
     @Test

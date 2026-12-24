@@ -943,7 +943,7 @@ final class ItemsAdder {
             if (colon <= 0) {
                 continue;
             }
-            String name = each.substring(0, colon).toLowerCase(Locale.ROOT);
+            String name = BukkitEnchantments.vanilla(each.substring(0, colon).trim());
             // A namespaced custom enchant belongs to whatever plugin owns it,
             // and its name is not a vanilla one; the last segment is what a
             // vanilla lookup would want.
