@@ -12,6 +12,7 @@ import ai.resourcepack.engine.core.animation.RigMath;
 
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -138,6 +139,8 @@ public final class RigAnimator implements Listener {
      */
     private static final float HALF_BLOCK = 0.5f;
     private static final int RANGE_SCAN_INTERVAL = 5;
+    /** How often a playhead somebody drives every tick is also written down. See {@link #seekParts}. */
+    private static final int SEEK_WRITE_TICKS = 20;
 
     private final Host host;
     private final RigStore rigs;
@@ -184,7 +187,8 @@ public final class RigAnimator implements Listener {
 
     /**
      * Playheads set by {@link #seek}, per part display: how far into the
-     * animation it is in seconds, and the tick that was said on.
+     * animation it is in seconds, the tick that was said on, the animation it
+     * was said of, and the tick it was last written down.
      *
      * <p><strong>In memory because a tick is not fine enough.</strong> The
      * clock every other animation runs on is a start TICK in persistent data,
@@ -211,6 +215,40 @@ public final class RigAnimator implements Listener {
      * anything else.
      */
     private final Map<UUID, Posed> posed = new ConcurrentHashMap<>();
+
+    /** How often each part nothing carries is posed, by how far off the nearest player is. See {@link #due}. */
+    private final Map<UUID, Reach> reaches = new ConcurrentHashMap<>();
+    /** Where everybody is, a row of {@code x, y, z} per player by world, as of {@link #crowdAt}. */
+    private final Map<UUID, double[]> crowds = new HashMap<>();
+    private long crowdAt = Long.MIN_VALUE;
+
+    /** The ids in a hitbox's list of displays, by the list as written: asked for every tick of a driven rig. */
+    private final Map<String, UUID[]> idLists = new ConcurrentHashMap<>();
+    private static final int ID_LISTS_KEPT = 4096;
+
+    /**
+     * Within this many blocks of somebody (times the rig's own scale) a part
+     * is posed every pass; past it every second one, and past
+     * {@link #REMOTE} every fourth, each tweened over the whole of the longer
+     * gap. A client draws a display to 64 blocks at the game's own setting.
+     */
+    private static final double NEAR = 48;
+    private static final double REMOTE = 80;
+    /** Passes between poses where nobody is near enough to be sent the part at all: housekeeping only. */
+    private static final int UNSEEN_PASSES = 20;
+    /** Ticks before a part's distance is measured again. Short, so one somebody teleports to is awake at once. */
+    private static final int REACH_TICKS = 10;
+
+    /** See {@link #reaches}. */
+    private static final class Reach {
+        int passes = 1;
+        long until;
+
+        /** What the client is given to reach each pose: the gap to the next. */
+        int glide() {
+            return passes >= UNSEEN_PASSES ? PERIOD_TICKS : PERIOD_TICKS * passes;
+        }
+    }
 
     /**
      * The body attitude of each CARRIED rig, keyed by its yaw host: pitch
@@ -300,6 +338,17 @@ public final class RigAnimator implements Listener {
          * persistent data. Learned on the first full pass — see {@link #tick}.
          */
         boolean carried;
+        /** A carried part's yaw host, and the text it was read from: parsed once. */
+        String hostText;
+        UUID host;
+        /**
+         * What a carried part's last finished pose was made from. Nothing of
+         * it having changed, the pose has not either: a parked vehicle.
+         */
+        RigStore.Rig madeOf;
+        double madeAt;
+        float[] madeTilt;
+        Steering madeSteering;
         /** Per program step, or null at rest. */
         float[][] values;
         /**
@@ -415,6 +464,9 @@ public final class RigAnimator implements Listener {
         driven.clear();
         posed.clear();
         carrierPoses.clear();
+        reaches.clear();
+        idLists.clear();
+        crowds.clear();
     }
 
     /**
@@ -500,12 +552,8 @@ public final class RigAnimator implements Listener {
      * host unloaded with its chunk takes the part with it, so it never gets
      * here.
      */
-    private boolean orphaned(ItemDisplay display, PersistentDataContainer pdc) {
-        if (display.getVehicle() != null || pdc.has(dyingKey, PersistentDataType.BYTE)) {
-            return false;
-        }
-        String bound = pdc.get(boundKey, PersistentDataType.STRING);
-        if (bound == null) {
+    private boolean orphaned(ItemDisplay display, PersistentDataContainer pdc, String bound) {
+        if (bound == null || display.getVehicle() != null || pdc.has(dyingKey, PersistentDataType.BYTE)) {
             return false;
         }
         Entity host;
@@ -520,6 +568,7 @@ public final class RigAnimator implements Listener {
         tracked.remove(display.getUniqueId());
         fades.remove(display.getUniqueId());
         posed.remove(display.getUniqueId());
+        reaches.remove(display.getUniqueId());
         display.remove();
         return true;
     }
@@ -631,16 +680,6 @@ public final class RigAnimator implements Listener {
         }
     }
 
-    private Steering steeringOf(PersistentDataContainer pdc) {
-        String host = pdc.get(yawHostKey, PersistentDataType.STRING);
-        if (host == null || steers.isEmpty()) return null;
-        try {
-            return steers.get(UUID.fromString(host));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
     /**
      * The steering animation's pose for this part, as a matrix to compose
      * outside everything else, or null when it does not move the part.
@@ -694,22 +733,12 @@ public final class RigAnimator implements Listener {
         return RigAnimations.hasAnimationProgram(rig.parts.get(partIndex));
     }
 
-    /** The tilt of the rig carrying this part, or null for level. */
-    private float[] tiltOf(PersistentDataContainer pdc) {
-        String host = pdc.get(yawHostKey, PersistentDataType.STRING);
-        if (host == null || tilts.isEmpty()) return null;
-        try {
-            return tilts.get(UUID.fromString(host));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
     void untrack(UUID id) {
         tracked.remove(id);
         fades.remove(id);
         driven.remove(id);
         posed.remove(id);
+        reaches.remove(id);
         carrierPoses.remove(id);
     }
 
@@ -821,6 +850,8 @@ public final class RigAnimator implements Listener {
                 // rigs load and unload all day would grow two maps for ever.
                 fades.remove(display.getUniqueId());
                 posed.remove(display.getUniqueId());
+                reaches.remove(display.getUniqueId());
+                driven.remove(display.getUniqueId());
                 continue;
             }
             if (!everyone) {
@@ -829,6 +860,8 @@ public final class RigAnimator implements Listener {
                 // it learns what it is.
                 Posed was = posed.get(display.getUniqueId());
                 if (was == null || !was.carried) continue;
+            } else if (!due(display)) {
+                continue;
             }
             posing.on(display, display, d -> pose(d, false));
         }
@@ -838,9 +871,98 @@ public final class RigAnimator implements Listener {
         }
     }
 
+    /**
+     * Whether this pass poses the part, by how far away the nearest player is.
+     *
+     * <p>Every pose of a part is a packet to everybody it is tracked by, and a
+     * server's models are mostly far from any one player: a tracked display is
+     * sent to 128 blocks and drawn to 64. So the far ones are sent less often
+     * and tweened over longer, and one nobody is sent is only looked in on.
+     * A carried part is always due, for the reason {@link #tick} gives.
+     */
+    private boolean due(ItemDisplay display) {
+        // Off Folia only: a region may not go reading where every player is.
+        if (Regions.folia()) return true;
+        UUID id = display.getUniqueId();
+        Posed was = posed.get(id);
+        if (was != null && was.carried) return true;
+        Reach reach = reaches.get(id);
+        if (reach == null) {
+            reach = new Reach();
+            reaches.put(id, reach);
+        }
+        if (clock >= reach.until) {
+            reach.until = clock + REACH_TICKS;
+            reach.passes = passes(display);
+        }
+        return (clock >> 1) % reach.passes == 0;
+    }
+
+    private int passes(ItemDisplay display) {
+        if (clock >= crowdAt + REACH_TICKS || clock < crowdAt) {
+            crowdAt = clock;
+            crowds.clear();
+            for (World world : Bukkit.getWorlds()) {
+                List<Player> players = world.getPlayers();
+                if (players.isEmpty()) continue;
+                double[] at = new double[players.size() * 3];
+                int i = 0;
+                for (Player player : players) {
+                    Location where = player.getLocation();
+                    at[i++] = where.getX();
+                    at[i++] = where.getY();
+                    at[i++] = where.getZ();
+                }
+                crowds.put(world.getUID(), at);
+            }
+        }
+        World world = display.getWorld();
+        double[] crowd = crowds.get(world.getUID());
+        if (crowd == null) return UNSEEN_PASSES;
+        Location at = display.getLocation();
+        double nearest = Double.MAX_VALUE;
+        for (int i = 0; i < crowd.length; i += 3) {
+            double dx = crowd[i] - at.getX();
+            double dy = crowd[i + 1] - at.getY();
+            double dz = crowd[i + 2] - at.getZ();
+            nearest = Math.min(nearest, dx * dx + dy * dy + dz * dz);
+        }
+        Float scale = display.getPersistentDataContainer().get(scaleKey, PersistentDataType.FLOAT);
+        return passes(Math.sqrt(nearest), scale == null ? 1 : scale, (world.getViewDistance() + 2) * 16);
+    }
+
+    /** Passes between poses for a part this far from anybody, {@code sent} being as far as a chunk ever is. */
+    static int passes(double nearest, double scale, double sent) {
+        double size = Double.isFinite(scale) && scale > 1 ? scale : 1;
+        if (nearest <= NEAR * size) return 1;
+        // Past what a client can be sent, and never nearer than the furthest tracking range.
+        if (nearest > Math.max(sent, 192)) return UNSEEN_PASSES;
+        return nearest <= REMOTE * size ? 2 : 4;
+    }
+
+    private int glideOf(ItemDisplay display) {
+        Reach reach = reaches.get(display.getUniqueId());
+        return reach == null ? PERIOD_TICKS : reach.glide();
+    }
+
+    /** The yaw host a carried part names, parsed once per part. */
+    private static UUID hostOf(Posed was, String text) {
+        if (!text.equals(was.hostText)) {
+            was.hostText = text;
+            try {
+                was.host = UUID.fromString(text);
+            } catch (IllegalArgumentException e) {
+                was.host = null;
+            }
+        }
+        return was.host;
+    }
+
     private void pose(ItemDisplay display, boolean forceRestPose) {
         PersistentDataContainer pdc = display.getPersistentDataContainer();
-        if (orphaned(display, pdc)) {
+        String boundTo = pdc.get(boundKey, PersistentDataType.STRING);
+        boolean bound = boundTo != null;
+        if (orphaned(display, pdc, boundTo)) {
             return;
         }
         String modelId = pdc.get(modelKey, PersistentDataType.STRING);
@@ -854,7 +976,7 @@ public final class RigAnimator implements Listener {
             // back to rest; it stays tracked and resumes if the rig returns.
             // A worn one is a still model on a mob (it has no rig at all) and
             // goes on following its host.
-            if (pdc.has(boundKey, PersistentDataType.STRING)) {
+            if (bound) {
                 poseWornStill(display, pdc);
             } else {
                 applyRestPose(display, pdc);
@@ -863,7 +985,7 @@ public final class RigAnimator implements Listener {
         }
         RigStore.Part part = rig.parts.get(partIndex);
         if (!RigAnimations.hasAnimationProgram(part)) {
-            if (pdc.has(boundKey, PersistentDataType.STRING)) {
+            if (bound) {
                 poseWornStill(display, pdc);
                 return;
             }
@@ -871,7 +993,10 @@ public final class RigAnimator implements Listener {
             tracked.remove(display.getUniqueId());
             return;
         }
-        Float yaw = yawOf(display, pdc);
+        String carrier = pdc.get(yawHostKey, PersistentDataType.STRING);
+        boolean carried = carrier != null;
+        // A CARRIED part is turned by its entity, so its matrix has no yaw: see yawOf.
+        Float yaw = carried ? Float.valueOf(0f) : yawOf(display, pdc, bound);
         Long animationStart = pdc.get(animationStartKey, PersistentDataType.LONG);
 
         Integer activeIndex = pdc.get(activeAnimationKey, PersistentDataType.INTEGER);
@@ -888,16 +1013,28 @@ public final class RigAnimator implements Listener {
         // animations can both claim `loop`.
         // A carried rig is DRIVEN: whatever carries it decides what plays, so
         // it has no resting loop of its own to fall back to. See the overload.
-        boolean carried = pdc.has(yawHostKey, PersistentDataType.STRING);
-        float[] tilt = carried ? tiltOf(pdc) : null;
-        Matrix4f carrierPose = carried ? carrierPoseOf(pdc) : null;
-        Matrix4f steering = carried ? steeringPose(rig, part, steeringOf(pdc)) : null;
+        UUID id = display.getUniqueId();
+        Posed was = posed.get(id);
+        UUID carrying = !carried ? null : was == null ? hostOf(new Posed(), carrier) : hostOf(was, carrier);
+        float[] tilt = carrying == null ? null : tilts.get(carrying);
+        Matrix4f carrierPose = carrying == null ? null : carrierPoses.get(carrying);
+        Steering steered = carrying == null ? null : steers.get(carrying);
         int playbackIndex = RigAnimations.playbackAnimationIndex(
             rig, activeIndex, elapsed, pdc.get(animationKey, PersistentDataType.STRING), !carried);
 
         long tick = display.getWorld().getGameTime();
-        UUID id = display.getUniqueId();
         RigStore.Animation animation = RigAnimations.animationAt(rig, playbackIndex);
+        boolean overlaid = pdc.has(overlayKey, PersistentDataType.STRING);
+        // A parked vehicle: everything its pose is made of is what the last one was made of.
+        boolean settled = carried && !forceRestPose && !overlaid && carrierPose == null
+                && (animation == null || drivenAt != null) && !fades.containsKey(id);
+        double madeAt = animation == null ? 0 : elapsed;
+        if (settled && was != null && was.madeOf == rig && was.index == playbackIndex && was.madeAt == madeAt
+                && java.util.Arrays.equals(was.madeTilt, tilt) && java.util.Objects.equals(was.madeSteering, steered)) {
+            return;
+        }
+        if (was != null) was.madeOf = null;
+        Matrix4f steering = steeringPose(rig, part, steered);
 
         // The pose the base animation asks for this tick, as the values each
         // program step composes from — or null, which is rest. Kept as values
@@ -928,7 +1065,6 @@ public final class RigAnimator implements Listener {
         // turn its biggest-moving bone round in steps of FADE_DEGREES_PER_SEND
         // — see there. A placed rig fades over the `blend` its author set, and
         // cuts by default, as FORMAT.md documents.
-        Posed was = posed.get(id);
         Fade fade = fades.get(id);
         if (was == null) {
             was = new Posed();
@@ -966,7 +1102,6 @@ public final class RigAnimator implements Listener {
 
         // An overlay plays over a base that may itself be at rest, so
         // "nothing is animating" is not a reason to stop sending frames.
-        boolean overlaid = pdc.has(overlayKey, PersistentDataType.STRING);
         // Event-only rigs are dormant between triggers. Resending the resting
         // transform every tick restarts the client's interpolation, which
         // looks like the animation is stuck leaving its first frame.
@@ -979,7 +1114,6 @@ public final class RigAnimator implements Listener {
         // matrix holds only the animation and a dormant one genuinely has
         // nothing to re-send. Its rotation arrives with the per-tick teleport
         // that already carries its position.
-        boolean bound = pdc.has(boundKey, PersistentDataType.STRING);
         // A fade has to keep sending frames even where nothing else would:
         // the animation is not changing, the pose on the way to it is.
         // A tilted carried part is exempt too: the body under it is moving
@@ -1049,7 +1183,13 @@ public final class RigAnimator implements Listener {
                 : new Matrix4f(carrierPose).mul(animationTransform);
         m.mul(RigMath.toItemDisplaySpace(posedTransform));
         applyRigScale(m, pdc);
-        applyGroundLift(m, display, pdc);
+        if (bound) applyGroundLift(m, display, pdc);
+        if (settled && fade == null) {
+            was.madeOf = rig;
+            was.madeAt = madeAt;
+            was.madeTilt = tilt;
+            was.madeSteering = steered;
+        }
 
         Transformation next = RigMath.toTransformation(m);
         // Keyframe holds sample to an identical transform - nothing to send,
@@ -1078,7 +1218,8 @@ public final class RigAnimator implements Listener {
         // distance from the entity's origin, for a half turn. That was every
         // visible artifact this transition ever had, and FADE_DEGREES_PER_SEND
         // is what bounds it now.
-        display.setInterpolationDuration(animation == null && !carried && forceRestPose ? 0 : carried ? CARRIED_GLIDE_TICKS : PERIOD_TICKS);
+        display.setInterpolationDuration(animation == null && !carried && forceRestPose ? 0
+                : carried ? CARRIED_GLIDE_TICKS : glideOf(display));
         display.setTransformation(next);
     }
 
@@ -1104,6 +1245,10 @@ public final class RigAnimator implements Listener {
      * anyway.
      */
     private Float yawOf(ItemDisplay display, PersistentDataContainer pdc) {
+        return yawOf(display, pdc, pdc.has(boundKey, PersistentDataType.STRING));
+    }
+
+    private Float yawOf(ItemDisplay display, PersistentDataContainer pdc, boolean bound) {
         // A CARRIED part is turned by its ENTITY yaw, not by this matrix, so
         // there is no rotation to bake and baking one would apply it twice.
         //
@@ -1122,7 +1267,7 @@ public final class RigAnimator implements Listener {
         if (pdc.has(yawHostKey, PersistentDataType.STRING)) {
             return 0f;
         }
-        if (pdc.has(boundKey, PersistentDataType.STRING)) {
+        if (bound) {
             Entity host = display.getVehicle();
             if (host == null) {
                 // Its host is gone, or the chunk holding it is. The last
@@ -1188,7 +1333,7 @@ public final class RigAnimator implements Listener {
         if (next.equals(display.getTransformation())) return;
         display.setInterpolationDelay(1);
         display.setInterpolationDelay(0);
-        display.setInterpolationDuration(PERIOD_TICKS);
+        display.setInterpolationDuration(glideOf(display));
         display.setTransformation(next);
     }
 
@@ -1715,12 +1860,22 @@ public final class RigAnimator implements Listener {
             Integer active = pdc.get(activeAnimationKey, PersistentDataType.INTEGER);
             RigStore.Animation animation = RigAnimations.animationAt(rig, active);
             if (animation == null) continue;
+            double[] said = driven.get(display.getUniqueId());
+            if (said != null && said[1] >= now - 1 && said[2] == active && now - said[3] < SEEK_WRITE_TICKS) {
+                // Driven tick after tick, by a vehicle. The tick in persistent
+                // data is for a restart, which starts the caller off again, so
+                // it is not worth a write a part a tick.
+                said[0] = Math.max(0, seconds);
+                said[1] = now;
+                moved = true;
+                continue;
+            }
             long start = now - Math.round(Math.max(0, seconds)
                     / RigAnimations.speedOf(animation) * 20.0);
             pdc.set(animationStartKey, PersistentDataType.LONG, start);
             // And the exact number beside it: the tick is what survives a
             // restart, this is what the next pose actually uses. See `driven`.
-            driven.put(display.getUniqueId(), new double[] {Math.max(0, seconds), now});
+            driven.put(display.getUniqueId(), new double[] {Math.max(0, seconds), now, active, now});
             moved = true;
         }
         return moved;
@@ -1909,19 +2064,33 @@ public final class RigAnimator implements Listener {
         return false;
     }
 
+    private UUID[] idsIn(String joined) {
+        UUID[] known = idLists.get(joined);
+        if (known != null) return known;
+        List<UUID> ids = new ArrayList<>();
+        for (String raw : joined.split(",")) {
+            try {
+                ids.add(UUID.fromString(raw));
+            } catch (IllegalArgumentException ignored) {
+                // Ignore a malformed/stale id and keep the rest of the rig usable.
+            }
+        }
+        // Rigs come and go for as long as the server is up, and nothing says when a list is done with.
+        if (idLists.size() >= ID_LISTS_KEPT) idLists.clear();
+        UUID[] read = ids.toArray(new UUID[0]);
+        idLists.put(joined, read);
+        return read;
+    }
+
     private List<ItemDisplay> displaysOf(Interaction hitbox) {
         PersistentDataContainer pdc = hitbox.getPersistentDataContainer();
         String joined = pdc.get(displaysKey, PersistentDataType.STRING);
         if (joined == null) joined = pdc.get(displayKey, PersistentDataType.STRING);
         List<ItemDisplay> displays = new java.util.ArrayList<>();
         if (joined == null || joined.isEmpty()) return displays;
-        for (String raw : joined.split(",")) {
-            try {
-                Entity entity = Bukkit.getEntity(UUID.fromString(raw));
-                if (entity instanceof ItemDisplay) displays.add((ItemDisplay) entity);
-            } catch (IllegalArgumentException ignored) {
-                // Ignore a malformed/stale id and keep the rest of the rig usable.
-            }
+        for (UUID id : idsIn(joined)) {
+            Entity entity = Bukkit.getEntity(id);
+            if (entity instanceof ItemDisplay) displays.add((ItemDisplay) entity);
         }
         return displays;
     }

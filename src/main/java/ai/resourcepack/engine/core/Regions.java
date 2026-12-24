@@ -5,7 +5,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
@@ -79,6 +81,12 @@ public final class Regions {
      */
     public static boolean move(Entity entity, Location to) {
         if (!Tasks.folia()) {
+            // A display or a click box already standing there: a parked
+            // vehicle's seats, a rider at a stop. Nothing would be sent and
+            // the server would still do all the work of a teleport.
+            if ((entity instanceof Display || entity instanceof Interaction) && entity.getLocation().equals(to)) {
+                return true;
+            }
             return entity.teleport(to);
         }
         Tasks.teleport(entity, to);
