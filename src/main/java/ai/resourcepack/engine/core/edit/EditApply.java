@@ -49,6 +49,8 @@ final class EditApply {
     static final class Applied {
         final List<String> written = new ArrayList<>();
         final List<String> deleted = new ArrayList<>();
+        /** Commands an edit made the console run that it did not before. */
+        final List<String> consoleCommands = new ArrayList<>();
 
         int touched() {
             return written.size() + deleted.size();
@@ -62,6 +64,10 @@ final class EditApply {
         Map<String, byte[]> files = decode(pull);
         Applied applied = new Applied();
 
+        if (target.dialogFile != null) {
+            EditDialogs.apply(target, pull, files, applied);
+            return applied;
+        }
         if (target.request.model != null) {
             model(target, files, applied);
         }
@@ -231,7 +237,7 @@ final class EditApply {
      * truncated model where a working one was, and on a content folder that is
      * somebody's own work rather than a cache.
      */
-    private static void writeAbsolute(Path file, byte[] bytes) throws EditException {
+    static void writeAbsolute(Path file, byte[] bytes) throws EditException {
         Path scratch = file.resolveSibling(file.getFileName() + "." + System.nanoTime() + ".part");
         try {
             Path parent = file.getParent();

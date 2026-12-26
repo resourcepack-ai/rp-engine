@@ -280,6 +280,11 @@ public final class PackBuilder {
                     namespace, bundle, zip, writtenBy, diagnostics);
             copyOverlays(packFolder.resolve(RESOURCE_PACK), RESOURCE_PACK + "/pack.mcmeta",
                     namespace, bundle, zip, writtenBy, overlays, sections, diagnostics);
+            for (Path drawing : dialogDrawings(packFolder)) {
+                copyTree(drawing.resolve(ASSETS), ASSETS, namespace, bundle, zip, writtenBy, diagnostics);
+                copyOverlays(drawing, packFolder.relativize(drawing).toString().replace('\\', '/') + "/pack.mcmeta",
+                        namespace, bundle, zip, writtenBy, overlays, sections, diagnostics);
+            }
             addIcon(packFolder.resolve(ICON), namespace, bundle, zip, writtenBy, diagnostics);
         }
 
@@ -764,6 +769,31 @@ public final class PackBuilder {
             return;
         }
         readInto(icon, ICON, namespace, zip, writtenBy, diagnostics);
+    }
+
+    /** What {@code /rp edit} calls the folder it keeps a dialog's drawing in: {@code dialogs/shop.studio}. */
+    public static final String DRAWING_SUFFIX = ".studio";
+
+    /**
+     * What draws each dialog {@code /rp edit} wrote: a whole resource pack in
+     * {@code dialogs/<name>.studio/pack}, copied as {@code resourcepack/} is.
+     * One each, rather than one shared tree, so sending a dialog again replaces
+     * its own files and nobody else's.
+     */
+    private static List<Path> dialogDrawings(Path packFolder) {
+        Path dialogs = packFolder.resolve("dialogs");
+        if (!Files.isDirectory(dialogs)) {
+            return List.of();
+        }
+        try (Stream<Path> children = Files.list(dialogs)) {
+            return children.filter(path -> path.getFileName().toString().endsWith(DRAWING_SUFFIX))
+                    .map(path -> path.resolve("pack"))
+                    .filter(Files::isDirectory)
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            return List.of();
+        }
     }
 
     private void copyTree(Path from, String toPrefix, String namespace, Bundle bundle,

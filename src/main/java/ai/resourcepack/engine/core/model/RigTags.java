@@ -47,21 +47,6 @@ public interface RigTags {
     void write(ItemMeta meta, List<String> tags);
 
     /**
-     * A paper stack carrying {@code tags}, named {@code name} the way a
-     * {@code /give} with {@code item_name} names one, where the server has that
-     * component. Without it the stack carries the tags and no name.
-     */
-    default ItemStack carrier(List<String> tags, String name) {
-        ItemStack item = new ItemStack(org.bukkit.Material.PAPER);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            write(meta, tags);
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
-    /**
      * Reads nothing and writes nothing.
      *
      * <p>The value the static holders start on, so that a stack inspected

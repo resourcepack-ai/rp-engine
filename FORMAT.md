@@ -4522,6 +4522,13 @@ welcome:
 
 `/rp dialogs` lists them and `/rp dialog mypack:welcome` opens one.
 
+**`/rp edit mypack:welcome`** (0.3.22+) opens one in Studio's dialog editor,
+laid out from what is written here. What you send back is kept in
+`dialogs/welcome.studio/`: the editor's document, each page's JSON and, in
+`pack/`, the art, which is added to your pack. The entry becomes a `json:` one
+pointing there, with what you wrote kept above it as comments. The folder is
+replaced on every send, so change it in the editor rather than by hand.
+
 The title, the body, and a button's label and tooltip take MiniMessage
 (0.3.19+): `title: "<gradient:#9055FF:#13E2DA>Welcome, {player}</gradient>"`, or
 a body line with a `<click:>` and a `<hover:>` in it.

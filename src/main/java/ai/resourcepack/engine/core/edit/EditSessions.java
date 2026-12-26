@@ -3,6 +3,7 @@ package ai.resourcepack.engine.core.edit;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
+import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.VehicleInfo;
 import ai.resourcepack.engine.core.Chat;
@@ -192,6 +193,11 @@ public final class EditSessions {
         async(who, () -> EditTargets.vehicle(contentRoot, vehicle, model, client.client(), version()));
     }
 
+    /** One of a content folder's dialogs, in the dialog editor. */
+    public void editDialog(CommandSender who, ContentId dialog) {
+        async(who, () -> EditTargets.dialog(contentRoot, dialog, client.client(), version()));
+    }
+
     /**
      * Resolves a target and opens a session, off the main thread.
      *
@@ -312,6 +318,13 @@ public final class EditSessions {
                 reload.accept(Bukkit.getConsoleSender());
                 tell(session, Messages.get("commands.editor.saved-and-the-content-folder",
                         "id", session.target.id, "details", describe(applied)));
+                // Said out loud: the link was handed out, and whoever holds it
+                // can write a command the console runs.
+                for (String command : applied.consoleCommands) {
+                    tell(session, Messages.get("commands.editor.dialog-now-runs", "command", command));
+                    plugin.getLogger().info(Messages.get("console.editor.dialog-now-runs",
+                            "id", session.target.id, "command", command));
+                }
             });
         } catch (EditException e) {
             // The revision is NOT recorded, so pressing Send again retries.

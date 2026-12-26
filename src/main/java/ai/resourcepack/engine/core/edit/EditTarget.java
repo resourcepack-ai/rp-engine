@@ -67,6 +67,23 @@ final class EditTarget {
      */
     final String vehicleModel;
 
+    /** For a dialog: the YAML file holding its entry. Null otherwise. */
+    final Path dialogFile;
+
+    /** A dialog session: everything it needs is its entry and its name. */
+    EditTarget(ContentId id, Path packDir, EditWire.Open request, Path dialogFile) {
+        this.id = id;
+        this.packDir = packDir;
+        this.namespace = id.namespace();
+        this.request = request;
+        this.project = null;
+        this.refPaths = Map.of();
+        this.vehicleFile = null;
+        this.vehicleKey = null;
+        this.vehicleModel = null;
+        this.dialogFile = dialogFile;
+    }
+
     EditTarget(ContentId id, Path packDir, String namespace, EditWire.Open request,
                byte[] project, Map<String, String> refPaths,
                Path vehicleFile, String vehicleKey, String vehicleModel) {
@@ -79,6 +96,7 @@ final class EditTarget {
         this.vehicleFile = vehicleFile;
         this.vehicleKey = vehicleKey;
         this.vehicleModel = vehicleModel;
+        this.dialogFile = null;
     }
 
     /** Whether the model this session carries is a Blockbench project. */

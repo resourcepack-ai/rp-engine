@@ -114,6 +114,17 @@ final class YamlBlocks {
         return out.toString();
     }
 
+    /** {@code text} without the entry named by {@code key}, or as it was when there is no such entry. */
+    static String remove(String text, String key) {
+        int[] range = find(text, key);
+        if (range == null) {
+            return text;
+        }
+        List<String> lines = new java.util.ArrayList<>(List.of(text.split("\n", -1)));
+        lines.subList(range[0], range[1]).clear();
+        return String.join("\n", lines);
+    }
+
     /**
      * The key a line declares, or null if it declares none.
      *

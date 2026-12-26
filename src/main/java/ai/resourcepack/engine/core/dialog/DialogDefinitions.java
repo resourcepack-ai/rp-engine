@@ -266,7 +266,7 @@ public final class DialogDefinitions {
      *   label: "Server menu"           # what the key's list calls it
      * </pre>
      */
-    static DialogInfo.QuickAction quickAction(DefinitionNode body, String origin, String where, List<Diagnostic> diagnostics) {
+    public static DialogInfo.QuickAction quickAction(DefinitionNode body, String origin, String where, List<Diagnostic> diagnostics) {
         String mode;
         String label = null;
         Optional<DefinitionNode> section = body.node("quick-action");
@@ -539,7 +539,8 @@ public final class DialogDefinitions {
         }
     }
 
-    private static String after(String value) {
+    /** What {@code after:} says, as one of its four words; anything else is close. */
+    public static String after(String value) {
         String lower = value.trim().toLowerCase(Locale.ROOT);
         return lower.equals("none") || lower.equals("wait_for_response") || lower.equals("seamless") ? lower : "close";
     }

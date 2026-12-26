@@ -136,6 +136,13 @@ final class EditTargets {
                 file, vehicle.id().path(), vehicle.model().map(ContentId::toString).orElse(null));
     }
 
+    /** A dialog, in Studio's dialog editor. See {@link EditDialogs}. */
+    static EditTarget dialog(Path contentRoot, ContentId id, String client, String version) throws EditException {
+        Path packDir = packDir(contentRoot, id);
+        ContentId dialog = EditDialogs.dialogOf(packDir, id);
+        return EditDialogs.open(packDir, dialog, base("dialog", dialog, client, version));
+    }
+
     // ---- the shared half: a model and the art it names ----------------------
 
     /**

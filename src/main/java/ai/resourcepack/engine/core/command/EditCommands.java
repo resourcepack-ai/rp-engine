@@ -4,6 +4,7 @@ import ai.resourcepack.engine.api.ContentEntry;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.ContentKind;
 import ai.resourcepack.engine.api.ContentRegistry;
+import ai.resourcepack.engine.api.Dialogs;
 import ai.resourcepack.engine.api.ItemInfo;
 import ai.resourcepack.engine.api.Items;
 import ai.resourcepack.engine.api.VehicleInfo;
@@ -48,18 +49,20 @@ public final class EditCommands implements Area {
     private final ContentRegistry registry;
     private final Items items;
     private final VehicleRuntime vehicles;
+    private final Dialogs dialogs;
     private final boolean enabled;
     private final String studioUrl;
     /** The Studio pack this server publishes, by its slug, or null when it publishes none. */
     private final java.util.function.Supplier<String> publishedPack;
 
     public EditCommands(EditSessions sessions, ContentRegistry registry, Items items,
-                        VehicleRuntime vehicles, boolean enabled, String studioUrl,
+                        VehicleRuntime vehicles, Dialogs dialogs, boolean enabled, String studioUrl,
                         java.util.function.Supplier<String> publishedPack) {
         this.sessions = sessions;
         this.registry = registry;
         this.items = items;
         this.vehicles = vehicles;
+        this.dialogs = dialogs;
         this.enabled = enabled;
         this.studioUrl = studioUrl.endsWith("/") ? studioUrl.substring(0, studioUrl.length() - 1) : studioUrl;
         this.publishedPack = publishedPack;
@@ -131,6 +134,8 @@ public final class EditCommands implements Area {
         // be refused is worse than completing nothing: it reads as an offer.
         List<ContentId> editable = new ArrayList<>(items.ids());
         editable.addAll(vehicles.ids());
+        // A Studio pack's dialogs are changed in Studio (see #studio).
+        dialogs.ids().stream().filter(id -> !id.namespace().equals("studio")).forEach(editable::add);
         List<String> options = new ArrayList<>(Completions.matchingIds(args[1], editable));
         options.addAll(Completions.matching(args[1], "close"));
         return options;
@@ -158,6 +163,12 @@ public final class EditCommands implements Area {
                 return item(sender, id);
             case VEHICLE:
                 return vehicle(sender, id);
+            case DIALOG:
+                // Not asked whether it loaded: a dialog that did not is read
+                // from its file, and the editor is a way to mend it.
+                sessions.editDialog(sender, id);
+                Reply.to(sender, Messages.get("commands.editor.opening", "id", id));
+                return true;
             default:
                 Reply.error(sender, Messages.get("commands.editor.and-there-is-no-editor",
                         "id", id, "article", article(kind)));

@@ -47,7 +47,7 @@ final class EditWire {
     static final class Open {
         /** {@code RPEngine/<version>}. The far end refuses an unknown client. */
         String client;
-        /** {@code model}, {@code texture} or {@code vehicle}. */
+        /** {@code model}, {@code texture}, {@code vehicle} or {@code dialog}. */
         String kind;
         /** The content id, for the editor's header: {@code mypack:chair}. */
         String label;
@@ -58,6 +58,7 @@ final class EditWire {
         /** Where a texture created in the editor should be written. */
         String texturePrefix;
         Vehicle vehicle;
+        Dialog dialog;
     }
 
     static final class Model {
@@ -88,6 +89,44 @@ final class EditWire {
         Boolean primary;
     }
 
+    /** A dialog: where its drawing is kept, its name, Studio's document, and (on a pull) every page as built. */
+    static final class Dialog {
+        /** Relative to the content pack: {@code dialogs/shop.studio}. */
+        String path;
+        String key;
+        com.google.gson.JsonObject spec;
+        List<com.google.gson.JsonObject> built;
+        /** What a dialog written by hand says, when Studio has never drawn it. */
+        WrittenDialog written;
+    }
+
+    /** A dialog as its YAML says it, its words with {@code &} colour codes. */
+    static final class WrittenDialog {
+        String title;
+        List<String> body;
+        List<WrittenButton> buttons;
+        Integer columns;
+        Boolean canCloseWithEscape;
+        String after;
+        Boolean hideButton;
+        String command;
+        String permission;
+        WrittenQuickAction quickAction;
+    }
+
+    static final class WrittenQuickAction {
+        Boolean launcher;
+        String label;
+    }
+
+    static final class WrittenButton {
+        String label;
+        String tooltip;
+        Integer width;
+        String action;
+        String value;
+    }
+
     /** What comes back when a session is opened. */
     static final class Opened {
         String id;
@@ -116,6 +155,7 @@ final class EditWire {
         int revision;
         List<File> files;
         Vehicle vehicle;
+        Dialog dialog;
         /** Paths whose texture was deleted in the editor. */
         List<String> removed;
     }
