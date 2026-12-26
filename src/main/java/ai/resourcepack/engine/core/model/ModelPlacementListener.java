@@ -126,6 +126,7 @@ public final class ModelPlacementListener implements Listener {
         this.lightKey = new NamespacedKey(plugin, "model-light");
         this.stateKey = new NamespacedKey(plugin, "model-state");
         this.placedAtKey = new NamespacedKey(plugin, "model-placed");
+        this.placedItemKey = new NamespacedKey(plugin, "placed-item");
         this.rigs = rigs;
         this.animator = animator;
         this.spawns = new RigSpawn(host, animator);
@@ -617,6 +618,11 @@ public final class ModelPlacementListener implements Listener {
             }
             if (carried != null) {
                 i.getPersistentDataContainer().set(storages.contentsKey(), PersistentDataType.BYTE_ARRAY, carried);
+            }
+            if (partIds != null) {
+                // An animated piece's displays hold parts, so the stack it was
+                // placed from is kept here for the break to give back.
+                PlacedItem.keep(i.getPersistentDataContainer(), placedItemKey, shown);
             }
             // When it went down, on every piece and not only the ones that
             // grow: a pack that gives a piece `grow:` later then counts from
@@ -1632,13 +1638,17 @@ public final class ModelPlacementListener implements Listener {
             // Drops what it was placed holding, so a renamed or enchanted
             // piece comes back as itself rather than as a fresh one — but
             // never a PART, which is a sub-model with no inventory form. An
-            // animated piece falls through to items.create below.
+            // animated piece kept its stack on the hitbox instead, and one
+            // placed before that was kept falls through to items.create.
             if (drop == null && !display.getPersistentDataContainer().has(partKey, PersistentDataType.INTEGER)) {
                 drop = ((ItemDisplay) display).getItemStack();
             }
             display.remove();
         }
         animator.untrackHitbox(hitbox.getUniqueId());
+        if (drop == null) {
+            drop = PlacedItem.read(hitbox.getPersistentDataContainer(), placedItemKey);
+        }
         if (drop != null && info != null && changesLook(info)) {
             // The display may be wearing a lamp's lit model or a gramophone's
             // playing one. What goes back in a hand is the piece as it is
@@ -1680,7 +1690,7 @@ public final class ModelPlacementListener implements Listener {
     /** What taking a piece apart left over, for the caller to give back or spill. */
     private static final class Dismantled {
 
-        /** What its display was holding, back in its own model; null for a rig. */
+        /** What it was placed from, back in its own model; null for a rig placed before that was kept. */
         final ItemStack shown;
         /** What was in it, for a container whose contents were its own. */
         final List<ItemStack> contents;
@@ -1698,6 +1708,9 @@ public final class ModelPlacementListener implements Listener {
 
     /** When a piece was put down, in the game's own tick count, on its hitbox. */
     private final NamespacedKey placedAtKey;
+
+    /** The stack an animated piece was placed from, on its hitbox. See {@link PlacedItem}. */
+    private final NamespacedKey placedItemKey;
 
     /** Keeps the set of pieces that can grow. Null until wired. */
     private ModelGrowth growth;

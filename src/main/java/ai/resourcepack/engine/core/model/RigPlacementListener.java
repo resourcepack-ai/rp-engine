@@ -107,6 +107,13 @@ public final class RigPlacementListener implements Listener {
     private final NamespacedKey itemScaleKey;
 
     /**
+     * The stack an animated rig was placed from, on the hitbox. A still model's
+     * display holds its stack; a rig's displays hold parts, so without this a
+     * broken rig came back as a new, unnamed paper item. See {@link PlacedItem}.
+     */
+    private final NamespacedKey placedItemKey;
+
+    /**
      * What a placed copy of a pushed model does for a player.
      *
      * @param solid whether players collide with it
@@ -149,6 +156,7 @@ public final class RigPlacementListener implements Listener {
         this.placedYawKey = host.key("model-yaw");
         this.bedrockSlotKey = host.key("bedrock-slot");
         this.itemScaleKey = host.key("rig-item-scale");
+        this.placedItemKey = host.key("placed-item");
         this.placedBlocks = new PlacedBlocks(host.key("rig-barriers"), host.key("rig-light"), host.key("rig-placed"));
     }
 
@@ -489,8 +497,9 @@ public final class RigPlacementListener implements Listener {
     Interaction spawn(Block target, String modelId, ItemStack sourceItem, float yaw,
             String animation, float scale, Player placer) {
         RigStore.Rig rig = rigs.get(modelId);
+        boolean animated = rig != null && rig.parts != null && !rig.parts.isEmpty();
         List<String> displayIds =
-            rig != null && rig.parts != null && !rig.parts.isEmpty()
+            animated
                 ? spawnAnimatedRig(target, modelId, rig, yaw, animation, scale)
                 : Collections.singletonList(
                     spawnStaticDisplay(target, modelId, sourceItem, yaw, scale).getUniqueId().toString());
@@ -524,6 +533,9 @@ public final class RigPlacementListener implements Listener {
             // back an item Geyser still maps. See itemWithModelData.
             String slot = sourceItem == null ? null : bedrockSlotOf(sourceItem);
             if (slot != null) i.getPersistentDataContainer().set(bedrockSlotKey, PersistentDataType.STRING, slot);
+            // A rig's displays hold parts, so the stack itself is kept here
+            // for the break to give back, name and all.
+            if (animated) PlacedItem.keep(i.getPersistentDataContainer(), placedItemKey, sourceItem);
         });
         animator.track(hitbox);
         // Before the trigger, so the place animation reaches the Bedrock copy.
@@ -707,9 +719,9 @@ public final class RigPlacementListener implements Listener {
                 hitbox.getWorld().dropItemNaturally(spillAt, stack);
             }
         }
-        // Prefer the exact item a static display holds. Animated rigs rebuild
-        // from the model id: their displays hold part items, which aren't a
-        // valid inventory form.
+        // The exact item it was placed from: a static display holds it, and an
+        // animated rig, whose displays hold part items, keeps it on the hitbox.
+        // Only a rig placed before that was kept is rebuilt from its model id.
         ItemStack drop = null;
         for (String raw : displayIdsOf(hitbox)) {
             Entity display;
@@ -729,6 +741,7 @@ public final class RigPlacementListener implements Listener {
             }
             display.remove();
         }
+        if (drop == null) drop = PlacedItem.read(hitbox.getPersistentDataContainer(), placedItemKey);
         // The rebuild has to carry the animation choice, or breaking and
         // replacing a model resets it to the rig's first animation.
         String animation = hitbox.getPersistentDataContainer().get(animationKey, PersistentDataType.STRING);
@@ -748,7 +761,31 @@ public final class RigPlacementListener implements Listener {
         hitbox.remove();
 
         if (!dropItem) return;
-        world.dropItemNaturally(where, drop != null ? drop : itemWithModelData(modelId, slot, animation, scale));
+        world.dropItemNaturally(where, drop != null ? drop : carrierItem(modelId, slot, animation, scale));
+    }
+
+    /**
+     * The item a model is given as, rebuilt from its id for a rig placed before
+     * its own stack was kept: the tags of {@link #itemWithModelData} and the
+     * name Studio gives it, so it reads as the model and not as "Paper".
+     */
+    static ItemStack carrierItem(String modelId, String bedrockSlot, String animation, float scale) {
+        return tags.carrier(tagsOf(modelId, bedrockSlot, animation, scale), carrierName(modelId));
+    }
+
+    /**
+     * A model id as the name Studio gives its item: "claw_machine" is
+     * "Claw Machine". The same rule as Studio's, so a rebuilt item and a given
+     * one carry the same name.
+     */
+    static String carrierName(String modelId) {
+        StringBuilder name = new StringBuilder();
+        for (String word : (modelId == null ? "" : modelId).split("[_\\s]+")) {
+            if (word.isEmpty()) continue;
+            if (name.length() > 0) name.append(' ');
+            name.append(word.substring(0, 1).toUpperCase(java.util.Locale.ROOT)).append(word.substring(1));
+        }
+        return name.toString();
     }
 
     /** Who to tell when a rig comes or goes, for players the displays do not reach. */
@@ -809,21 +846,26 @@ public final class RigPlacementListener implements Listener {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            List<String> values = new ArrayList<>(4);
-            values.add(modelData);
-            if (bedrockSlot != null) values.add(bedrockSlot);
-            // The animation marker is found by prefix, not position, so it
-            // survives with or without the slot before it.
-            if (animation != null) values.add(ANIMATION_MARKER + animation);
-            // And the size, for the same reason: breaking a 4x statue and
-            // putting it back down must not quietly return it to 1x.
-            if (scale != 1f) values.add(SCALE_MARKER + trimFloat(scale));
             // Where these end up is the server's version, not this method's
             // business — see RigTags.
-            tags.write(meta, values);
+            tags.write(meta, tagsOf(modelData, bedrockSlot, animation, scale));
             item.setItemMeta(meta);
         }
         return item;
+    }
+
+    /** The tags a model's item carries, in the order Studio's own give writes them. */
+    private static List<String> tagsOf(String modelData, String bedrockSlot, String animation, float scale) {
+        List<String> values = new ArrayList<>(4);
+        values.add(modelData);
+        if (bedrockSlot != null) values.add(bedrockSlot);
+        // The animation marker is found by prefix, not position, so it
+        // survives with or without the slot before it.
+        if (animation != null) values.add(ANIMATION_MARKER + animation);
+        // And the size, for the same reason: breaking a 4x statue and
+        // putting it back down must not quietly return it to 1x.
+        if (scale != 1f) values.add(SCALE_MARKER + trimFloat(scale));
+        return values;
     }
 
     /**
