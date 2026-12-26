@@ -1643,6 +1643,10 @@ public final class ModelPlacementListener implements Listener {
             if (drop == null && !display.getPersistentDataContainer().has(partKey, PersistentDataType.INTEGER)) {
                 drop = ((ItemDisplay) display).getItemStack();
             }
+            // A bone's hitbox or name tag rides the display as a passenger,
+            // and removing a vehicle only dismounts what it carries: left to
+            // that, an invisible hitbox stays behind where the piece stood.
+            animator.bones().detach((ItemDisplay) display);
             display.remove();
         }
         animator.untrackHitbox(hitbox.getUniqueId());

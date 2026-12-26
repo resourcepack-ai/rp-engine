@@ -739,6 +739,10 @@ public final class RigPlacementListener implements Listener {
                     drop.setAmount(1);
                 }
             }
+            // A bone's hitbox rides the display as a passenger, and removing
+            // a vehicle only dismounts it: without this an invisible hitbox
+            // stays where the model stood.
+            animator.bones().detach((ItemDisplay) display);
             display.remove();
         }
         if (drop == null) drop = PlacedItem.read(hitbox.getPersistentDataContainer(), placedItemKey);
