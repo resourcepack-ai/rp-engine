@@ -1,5 +1,7 @@
 package ai.resourcepack.engine.core.model;
 
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
@@ -45,5 +47,46 @@ final class StringRigTags implements RigTags {
         CustomModelDataComponent component = meta.getCustomModelDataComponent();
         component.setStrings(tags);
         meta.setCustomModelDataComponent(component);
+    }
+
+    /**
+     * Built by the server's own item parser from the text a {@code /give}
+     * would be typed as, so the stack is the same as a given one, component for
+     * component, and the two stack together. Setting the name through the meta
+     * writes it as a different (if equal-looking) text component, and they
+     * would not.
+     */
+    @Override
+    public ItemStack carrier(List<String> tags, String name) {
+        if (name != null && !name.isEmpty()) {
+            StringBuilder strings = new StringBuilder();
+            for (String tag : tags) {
+                if (strings.length() > 0) {
+                    strings.append(',');
+                }
+                strings.append(quoted(tag));
+            }
+            try {
+                return Bukkit.getItemFactory().createItemStack("minecraft:paper[minecraft:custom_model_data={strings:["
+                        + strings + "]},minecraft:item_name=" + quoted(name) + "]");
+            } catch (RuntimeException unparsed) {
+                // Falls through to a stack named through its meta.
+            }
+        }
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            write(meta, tags);
+            if (name != null && !name.isEmpty()) {
+                meta.setItemName(name);
+            }
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    /** A string as the item parser reads one: in double quotes, with quotes and backslashes escaped. */
+    static String quoted(String value) {
+        return '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 }
