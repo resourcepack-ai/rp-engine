@@ -61,15 +61,16 @@ public final class ChatStyle {
      * for a plugin to stop talking, and the wrong shade of grey is a thing
      * somebody can see and fix.
      *
-     * @param name     the word inside the brackets, uncoloured
+     * @param name     the word inside the brackets, uncoloured. Empty is no tag
+     *                 at all, brackets included; null is the default name
      * @param brackets the colour of the brackets around it
      */
     public static ChatStyle of(String name, String prefixColour, String brackets, String body,
                                String accent, String error, String success) {
-        String tag = name == null || name.isBlank() ? "RPEngine" : name.trim();
+        String tag = name == null ? "RPEngine" : name.trim();
         String bracket = colour(brackets, LEGACY_DARK_GREY);
         return new ChatStyle(
-                bracket + "[" + colour(prefixColour, BRAND) + tag + bracket + "] "
+                (tag.isEmpty() ? "" : bracket + "[" + colour(prefixColour, BRAND) + tag + bracket + "] ")
                         + colour(body, LEGACY_GREY),
                 colour(body, LEGACY_GREY),
                 colour(accent, BRAND),
@@ -78,7 +79,7 @@ public final class ChatStyle {
                 colour(WHITE, WHITE));
     }
 
-    /** The whole tag, coloured, ending in the body colour. */
+    /** The whole tag, coloured, ending in the body colour: only that colour when there is no tag. */
     public String prefix() {
         return prefix;
     }

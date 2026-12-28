@@ -1710,7 +1710,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         for (ai.resourcepack.engine.core.textfx.TextEffectDefinitions.Authored effect : parsed.effects().values()) {
             Integer index = indices.get(effect.id());
             if (index == null) {
-                Chat.send(to, Messages.get("commands.general.text-effects-was-left-out",
+                EngineCommand.say(to, Messages.get("commands.general.text-effects-was-left-out",
                         "id", effect.id(), "max-effects", shaders.maxEffects()));
                 continue;
             }
@@ -3043,7 +3043,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             Files.createDirectories(output);
             Files.writeString(output.resolve("README.txt"), OUTPUT_README);
         } catch (IOException e) {
-            Chat.send(to, Messages.get("commands.general.could-not-prepare",
+            EngineCommand.say(to, Messages.get("commands.general.could-not-prepare",
                     "data-folder", getDataFolder(), "error", e.getMessage()));
             return;
         }
@@ -3439,7 +3439,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             if (banner != null && to instanceof ConsoleCommandSender) {
                 banner.ok("Content", summary);
             } else {
-                to.sendMessage("[RPEngine] " + summary + ".");
+                EngineCommand.say(to, summary + ".");
             }
 
             // Before the send below, so a listener's Packs.markExternal is
@@ -3519,7 +3519,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     if (problem != null) {
                         getLogger().log(java.util.logging.Level.SEVERE,
                                 Messages.get("console.general.building-the-packs-failed"), problem);
-                        Chat.send(to, Messages.get("commands.general.building-the-packs-failed-players",
+                        EngineCommand.say(to, Messages.get("commands.general.building-the-packs-failed-players",
                                 "error", problem));
                     } else {
                         finish.accept(zips);

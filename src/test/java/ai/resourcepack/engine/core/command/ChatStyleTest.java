@@ -55,9 +55,17 @@ class ChatStyleTest {
     }
 
     @Test
-    void anEmptyNameKeepsTheDefaultRatherThanEmptyBrackets() {
+    void anEmptyNameIsNoTagAtAll() {
+        ChatStyle style = ChatStyle.of("", null, null, null, null, null, null);
+        assertEquals("", plain(style.prefix()));
+        assertEquals(style.body(), style.prefix(), "the line lost its body colour with the tag");
+        assertEquals("", plain(ChatStyle.of("  ", null, null, null, null, null, null).prefix()));
+    }
+
+    @Test
+    void aMissingNameIsTheDefault() {
         assertEquals("[RPEngine] ",
-                plain(ChatStyle.of("  ", null, null, null, null, null, null).prefix()));
+                plain(ChatStyle.of(null, null, null, null, null, null, null).prefix()));
     }
 
     @Test

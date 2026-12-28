@@ -573,6 +573,7 @@ chat:
   # typed. https://resourcepack.ai/docs/rp-engine/text-effects
   text-effects: true
   # The word inside the brackets, in front of everything this plugin says.
+  # "" for no prefix at all, brackets included.
   prefix: "RPEngine"
 
   colour:
