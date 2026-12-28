@@ -10,6 +10,7 @@ import ai.resourcepack.engine.api.ModelInfo;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.armor3d.Armor3dSet;
 import ai.resourcepack.engine.core.model.ModelDefinitions;
+import ai.resourcepack.engine.core.model.ModelFit;
 import ai.resourcepack.engine.core.model.ModelRigs;
 import ai.resourcepack.engine.core.pack.PackContributor;
 
@@ -1002,7 +1003,6 @@ public final class ItemAssets implements PackContributor {
             into.add(modelPath, headBase(model.get().json()));
             return;
         }
-        into.add(modelPath, model.get().json());
         // A model file can carry animations too, and for a long time only the
         // .bbmodel branch above looked. Studio EXPORTS a Java model with an
         // `animations` array beside the elements — which is the shape
@@ -1010,7 +1010,7 @@ public final class ItemAssets implements PackContributor {
         // drove as one still lump: a skateboard whose wheels were animated,
         // in a file that said so, standing still. A model with no animations
         // costs one parse and nothing else, because compute() answers empty.
-        writeRigIfAnimated(item, namespace, model.get().json(), into);
+        into.add(modelPath, writeRigIfAnimated(item, namespace, model.get().json(), into));
         for (String texture : model.get().textures()) {
             String textureNamespace = texture.substring(0, texture.indexOf(':'));
             // Only textures a pack in this bundle is supposed to ship. A model
@@ -1186,9 +1186,23 @@ public final class ItemAssets implements PackContributor {
         if (model.isEmpty()) {
             return false;
         }
-        into.add(modelPath, model.get().toString().getBytes(StandardCharsets.UTF_8));
-        writeRig(item, namespace, model.get(), into);
+        boolean rigged = writeRig(item, namespace, model.get(), into);
+        into.add(modelPath, inHand(model.get(), rigged).toString().getBytes(StandardCharsets.UTF_8));
         return true;
+    }
+
+    /**
+     * The whole model as the item draws it in a hand or a chest.
+     *
+     * <p>A rigged model is placed as its parts, each inside the range a block
+     * model allows, so it may be bigger than one file can hold. Written whole
+     * as it stands, the client refuses that file and logs an error for every
+     * such model, so it is fitted instead; see {@link ModelFit}. A model with
+     * no rig is placed as this very file, and fitting it would change the size
+     * it is placed at, so it is left as drawn.
+     */
+    private static JsonObject inHand(JsonObject model, boolean rigged) {
+        return rigged ? ModelFit.fitted(model) : model;
     }
 
     /**
@@ -1236,17 +1250,26 @@ public final class ItemAssets implements PackContributor {
      * <p>Silent when the file will not parse: it has already been read once by
      * {@link Geometry#read}, so getting here with something unreadable is not
      * possible, and a second error about it would say nothing new.
+     *
+     * @return the model to write as the item's own: {@code json} itself, or a
+     *         fitted copy when it has a rig and is too big for one file; see
+     *         {@link #inHand}
      */
-    private void writeRigIfAnimated(ItemInfo item, String namespace, byte[] json,
-                                    Contribution into) {
+    private byte[] writeRigIfAnimated(ItemInfo item, String namespace, byte[] json,
+                                      Contribution into) {
         try {
             JsonElement parsed = JsonParser.parseString(new String(json, StandardCharsets.UTF_8));
             if (parsed.isJsonObject()) {
-                writeRig(item, namespace, parsed.getAsJsonObject(), into);
+                JsonObject model = parsed.getAsJsonObject();
+                JsonObject drawn = inHand(model, writeRig(item, namespace, model, into));
+                if (drawn != model) {
+                    return drawn.toString().getBytes(StandardCharsets.UTF_8);
+                }
             }
         } catch (RuntimeException ignored) {
             // Read once already; see the note above.
         }
+        return json;
     }
 
     /**
@@ -1260,11 +1283,13 @@ public final class ItemAssets implements PackContributor {
      *
      * <p>The whole model is still written and still what the item looks like
      * in a hand or a chest. Only what is PUT DOWN is split.
+     *
+     * @return whether the model has a rig
      */
-    private void writeRig(ItemInfo item, String namespace, JsonObject model, Contribution into) {
+    private boolean writeRig(ItemInfo item, String namespace, JsonObject model, Contribution into) {
         Optional<ModelRigs.Rig> rig = ModelRigs.compute(item.id().toString(), model);
         if (rig.isEmpty()) {
-            return;
+            return false;
         }
         for (ModelRigs.Part part : rig.get().parts()) {
             // The part item id is the model id with a suffix, so its path
@@ -1297,6 +1322,7 @@ public final class ItemAssets implements PackContributor {
                             "unknown", unknown));
         }
         rigs.put(item.id().toString(), rig.get());
+        return true;
     }
 
     /**

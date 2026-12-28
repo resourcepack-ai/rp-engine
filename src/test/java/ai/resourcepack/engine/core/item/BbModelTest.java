@@ -7,7 +7,9 @@ import ai.resourcepack.engine.api.LoadReport;
 import ai.resourcepack.engine.core.content.ContentFolderLoader;
 import ai.resourcepack.engine.core.pack.PackBuilder;
 import ai.resourcepack.engine.core.registry.ContentRegistryImpl;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -489,5 +491,78 @@ class BbModelTest {
         // And the whole model stays: it is what the item looks like in a hand
         // or a chest. Only what is PUT DOWN is split.
         assertTrue(entries.containsKey("assets/mypack/models/item/golem.json"));
+    }
+
+    // ---- bigger than one file ------------------------------------------
+
+    /** Two arms reaching past both ends of the range, each on a bone of its own. */
+    private static String wide(String animations) {
+        return "{\"meta\": {\"format_version\": \"4.10\", \"model_format\": \"free\"},"
+                + "\"resolution\": {\"width\": 16, \"height\": 16},"
+                + "\"textures\": [{\"name\": \"skin\", \"uuid\": \"tex-1\","
+                + " \"source\": \"data:image/png;base64," + PNG_BASE64 + "\"}],"
+                + "\"elements\": ["
+                + "{\"name\": \"left\", \"uuid\": \"cube-1\", \"from\": [-20, 0, 4], \"to\": [4, 16, 12],"
+                + " \"faces\": {\"north\": {\"uv\": [0, 0, 16, 16], \"texture\": 0}}},"
+                + "{\"name\": \"right\", \"uuid\": \"cube-2\", \"from\": [20, 0, 4], \"to\": [40, 16, 12],"
+                + " \"faces\": {\"north\": {\"uv\": [0, 0, 16, 16], \"texture\": 0}}}],"
+                + "\"outliner\": ["
+                + "{\"name\": \"left\", \"uuid\": \"bone-1\", \"origin\": [-12, 8, 8], \"children\": [\"cube-1\"]},"
+                + "{\"name\": \"right\", \"uuid\": \"bone-2\", \"origin\": [28, 8, 8], \"children\": [\"cube-2\"]}]"
+                + animations
+                + "}";
+    }
+
+    private static final String BOTH_TURN = ",\"animations\": [{\"name\": \"turn\", \"length\": 1, \"loop\": \"loop\","
+            + " \"animators\": {"
+            + "\"bone-1\": {\"keyframes\": [{\"channel\": \"rotation\", \"time\": 1,"
+            + " \"data_points\": [{\"x\": 0, \"y\": 90, \"z\": 0}]}]},"
+            + "\"bone-2\": {\"keyframes\": [{\"channel\": \"rotation\", \"time\": 1,"
+            + " \"data_points\": [{\"x\": 0, \"y\": 90, \"z\": 0}]}]}}}]";
+
+    private static void assertLoads(String json) {
+        for (JsonElement element : JsonParser.parseString(json).getAsJsonObject().getAsJsonArray("elements")) {
+            for (String key : new String[]{"from", "to"}) {
+                for (JsonElement value : element.getAsJsonObject().getAsJsonArray(key)) {
+                    assertTrue(value.getAsDouble() >= -16 && value.getAsDouble() <= 32,
+                            "the client refuses a model with a cube outside -16 to 32: " + element);
+                }
+            }
+        }
+    }
+
+    @Test
+    void anAnimatedModelTooBigForOneFileStillLoadsAsAnItem() throws IOException {
+        write("mypack/items/a.yml", "gate:\n  material: PAPER\n  model: gate\n");
+        write("mypack/assets/models/gate.bbmodel", wide(BOTH_TURN));
+
+        Map<String, byte[]> entries = zip();
+
+        // Each part was already inside the range, which is why it placed.
+        assertLoads(text(entries, "assets/mypack/models/item/gate__part0.json"));
+        assertLoads(text(entries, "assets/mypack/models/item/gate__part1.json"));
+        // The whole model, which is what a hand or a chest draws, was not.
+        String whole = text(entries, "assets/mypack/models/item/gate.json");
+        assertLoads(whole);
+        JsonObject model = JsonParser.parseString(whole).getAsJsonObject();
+        // 40 is 32 from the middle of the block and may be 24: three quarters.
+        assertEquals("[-13,2,5]", model.getAsJsonArray("elements").get(0).getAsJsonObject().get("from").toString());
+        assertEquals("[1.3333,1.3333,1.3333]",
+                model.getAsJsonObject("display").getAsJsonObject("gui").get("scale").toString(),
+                "scaled back up where it is drawn, so it looks as it was made");
+    }
+
+    @Test
+    void aStillModelIsWrittenAsDrawnHoweverBigItIs() throws IOException {
+        write("mypack/items/a.yml", "gate:\n  material: PAPER\n  model: gate\n");
+        write("mypack/assets/models/gate.bbmodel", wide(""));
+
+        // Placed as this very file, so shrinking it would change its size in
+        // the world.
+        JsonObject model = JsonParser.parseString(text(zip(), "assets/mypack/models/item/gate.json"))
+                .getAsJsonObject();
+        assertEquals("[-20.0,0.0,4.0]",
+                model.getAsJsonArray("elements").get(0).getAsJsonObject().get("from").toString());
+        assertFalse(model.has("display"));
     }
 }
