@@ -7,6 +7,11 @@
 //   node run.mjs --folia <jar>        a Folia jar of your own
 //   node run.mjs --jar <jar>          an RP Engine jar other than this checkout's
 //   node run.mjs --keep               leave build/folia behind
+//   node run.mjs --session dialogs    dialogs.cjs instead: a plugin holding on to
+//                                     dialogs (probe/), one player, a minute
+//
+// A Paper jar passed as --folia runs the same session on Paper, in build/paper
+// on a port of its own, so the two can run at once.
 //
 // The Folia jar: --folia <path>, else RPENGINE_TEST_FOLIA, else downloaded once
 // into integration/.cache. Java: $JAVA_HOME/bin/java when it is set, so a JDK
@@ -23,9 +28,13 @@ import { PACK, WINDMILL } from "../pack.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
-const WORK = path.join(ROOT, "build", "folia");
+const args = process.argv.slice(2);
+const foliaArg = valueOf("--folia");
+const SESSION = valueOf("--session") || "session";
+const KIND = (/paper/i.test(path.basename(foliaArg || "")) ? "paper" : "folia") + (SESSION === "session" ? "" : `-${SESSION}`);
+const WORK = path.join(ROOT, "build", KIND);
 const CACHE = path.join(HERE, "..", ".cache");
-const PORT = 25778;
+const PORT = 25778 + (KIND.startsWith("paper") ? 20 : 0) + (SESSION === "session" ? 0 : 10);
 
 /** The Minecraft this is pinned to: the newest Folia mineflayer speaks well. */
 const MINECRAFT = "1.21.8";
@@ -85,7 +94,70 @@ const FOLIA_PACK = {
     "      console: say console-button {player}",
     "",
   ].join("\n"),
+  // What dialogs.cjs clicks through: Studio's shape, written by hand so what
+  // it says can be read. A dropdown's open list is a page of its own.
+  "dialogs/panel.yml": [
+    "panel:",
+    "  json: foliapack/dialogs/panel.json",
+    "  vars: {sort: [name, price]}",
+    "panel.main-sort:",
+    "  json: foliapack/dialogs/panel-list.json",
+    "  vars: {sort: [name, price]}",
+    "seamless:",
+    "  json: foliapack/dialogs/panel.json",
+    "  close-after-click: true",
+    "  vars: {sort: [name, price]}",
+    "",
+  ].join("\n"),
+  "dialogs/panel.json": panel([
+    ["price", "rp var sort price"], ["name", "rp var sort name"],
+    ["list", "rp page foliapack:panel.main-sort"], ["first", "rp page foliapack:panel"], ["buy", "buy {item}"],
+  ]),
+  "dialogs/panel-list.json": panel([
+    ["price", "rp var sort price foliapack:panel"], ["name", "rp var sort name foliapack:panel"],
+    ["shut", "rp page foliapack:panel"],
+  ]),
 };
+
+function panel(clicks) {
+  return JSON.stringify({
+    type: "minecraft:notice", title: "Panel", after_action: "none", pause: false,
+    body: [{ type: "minecraft:plain_message", contents: {
+      text: "SORT={sort} ITEM={item}",
+      extra: clicks.map(([text, command]) => ({ text, click_event: { action: "run_command", command } })),
+    } }],
+    action: { label: "Close", action: { type: "minecraft:run_command", command: "rp page close" } },
+  });
+}
+
+/** The spigot-api jar Gradle already has, which the probe compiles against. */
+async function spigotApi() {
+  const base = path.join(process.env.USERPROFILE || process.env.HOME || "", ".gradle", "caches", "modules-2",
+    "files-2.1", "org.spigotmc", "spigot-api");
+  for (const version of (await fs.readdir(base).catch(() => [])).filter((v) => v.startsWith("1.21"))) {
+    for (const hash of await fs.readdir(path.join(base, version))) {
+      for (const file of await fs.readdir(path.join(base, version, hash))) {
+        if (/^spigot-api-.*\.jar$/.test(file) && !/sources|javadoc/.test(file)) return path.join(base, version, hash, file);
+      }
+    }
+  }
+  throw new Error(`No spigot-api 1.21 in ${base}: build RP Engine once with Gradle first.`);
+}
+
+/** Compiles probe/DialogProbe.java into plugins/DialogProbe.jar, against the RP Engine jar under test. */
+async function probe() {
+  const bin = (name) => process.env.JAVA_HOME
+    ? path.join(process.env.JAVA_HOME, "bin", process.platform === "win32" ? `${name}.exe` : name)
+    : name;
+  const classes = path.join(WORK, "probe-classes");
+  await fs.mkdir(classes, { recursive: true });
+  const cp = [await spigotApi(), path.join(WORK, "plugins", "RPEngine.jar")].join(path.delimiter);
+  const javac = spawnSync(bin("javac"), ["-nowarn", "-d", classes, "-cp", cp, path.join(HERE, "probe", "DialogProbe.java")], { stdio: "inherit" });
+  if (javac.status !== 0) throw new Error("The dialog probe did not compile.");
+  await fs.copyFile(path.join(HERE, "probe", "plugin.yml"), path.join(classes, "plugin.yml"));
+  const jar = spawnSync(bin("jar"), ["cf", path.join(WORK, "plugins", "DialogProbe.jar"), "-C", classes, "."], { stdio: "inherit" });
+  if (jar.status !== 0) throw new Error("The dialog probe did not package.");
+}
 
 /**
  * What in the server's log means the engine went wrong. Any stack trace at all
@@ -99,10 +171,8 @@ const FAULTS = [
   /\[RPEngine\].*(stopped: |failed a tick|failed to settle|tick failed|Could not tidy up)/,
 ];
 
-const args = process.argv.slice(2);
 const keep = args.includes("--keep");
 const noBuild = args.includes("--no-build");
-const foliaArg = valueOf("--folia");
 const jarArg = valueOf("--jar");
 
 function valueOf(flag) {
@@ -197,6 +267,7 @@ async function prepare(jar) {
   ].join("\n"));
   await writePack("testpack", PACK);
   await writePack("foliapack", FOLIA_PACK);
+  if (SESSION === "dialogs") await probe();
 }
 
 /** Boots the server, runs the session against it, stops it, and hands back the log. */
@@ -216,10 +287,11 @@ function play() {
 
     const watch = (chunk) => {
       log.write(chunk);
+      if (session) session.stdin.write(chunk);
       if (!started && /Done \(/.test(chunk.toString())) {
         started = true;
-        say("Folia is up. Two players join…");
-        session = spawn(process.execPath, [path.join(HERE, "session.cjs"), String(PORT)], { cwd: HERE });
+        say(`${KIND} is up. Players join…`);
+        session = spawn(process.execPath, [path.join(HERE, `${SESSION}.cjs`), String(PORT)], { cwd: HERE });
         readline.createInterface({ input: session.stdout }).on("line", (line) => {
           const console_ = line.match(/^CONSOLE (.*)$/);
           if (console_) {
@@ -235,8 +307,10 @@ function play() {
           if (process.env.VERBOSE) say(`   ${line}`);
         });
         session.stderr.on("data", (d) => process.stderr.write(d));
+        session.stdin.on("error", () => {});
         session.on("close", (code) => {
           if (code !== 0) checks.failed++;
+          session = null;
           server.stdin.write("stop\n");
         });
       }
@@ -272,7 +346,7 @@ async function main() {
     }
   }
   say(`\n${failed ? "FAILED" : "OK"}: ${checks.passed} checks passed, ${checks.failed} failed, `
-    + `${faults.length} faults in the log (build/folia/server.log)`);
+    + `${faults.length} faults in the log (build/${KIND}/server.log)`);
   process.exit(failed ? 1 : 0);
 }
 

@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.api.event;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.api.DialogOpening;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.HandlerList;
@@ -29,13 +30,27 @@ public final class DialogOpenEvent extends PlayerEvent implements Cancellable {
     private final ContentId dialog;
     private final Map<String, String> values;
     private final boolean followed;
+    private final DialogOpening opening;
     private boolean cancelled;
 
     public DialogOpenEvent(Player player, ContentId dialog, Map<String, String> values, boolean followed) {
+        this(player, dialog, values, followed, null);
+    }
+
+    public DialogOpenEvent(Player player, ContentId dialog, Map<String, String> values, boolean followed, DialogOpening opening) {
         super(player);
         this.dialog = dialog;
         this.values = values == null ? Map.of() : Map.copyOf(values);
         this.followed = followed;
+        this.opening = opening;
+    }
+
+    /**
+     * The opening this is: a new one, not current until the dialog is on the
+     * screen, or (when {@link #followed}) usually the one the player is in.
+     */
+    public DialogOpening opening() {
+        return opening;
     }
 
     /** The dialog. A page of a paged dialog is a dialog of its own: {@code shop.2}. */

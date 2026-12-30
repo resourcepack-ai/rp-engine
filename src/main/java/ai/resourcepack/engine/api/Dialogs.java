@@ -157,6 +157,16 @@ public interface Dialogs {
         return Optional.empty();
     }
 
+    /**
+     * This player's dialog as one particular opening of it: what to keep while
+     * something is fetched for it, so the answer never lands on a dialog opened
+     * since. Empty when they have none, under the same limits as
+     * {@link #showing}. See {@link DialogOpening}.
+     */
+    default Optional<DialogOpening> opening(Player viewer) {
+        return Optional.empty();
+    }
+
     /** Closes whatever dialog a player has open. */
     void close(Player viewer);
 

@@ -1,5 +1,6 @@
 package ai.resourcepack.engine.core.dialog;
 
+import ai.resourcepack.dialogruntime.DialogStamps;
 import ai.resourcepack.engine.api.DialogInfo;
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.Player;
@@ -46,10 +47,22 @@ public final class DialogClicks implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onCommand(PlayerCommandPreprocessEvent event) {
-        // First: a click on the player's own copy of a quick action, which the
+        // Which drawing it came from, taken off before anything reads the
+        // command. A click made in a dialog that another was opened over while
+        // it was on its way is not a click on the new one.
+        DialogStamps.Click stamped = DialogStamps.read(event.getMessage());
+        if (stamped.stamped()) {
+            event.setMessage(stamped.command());
+            if (dialogs.fromAnotherOpening(event.getPlayer(), stamped)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        // Then: a click on the player's own copy of a quick action, which the
         // key opened without telling us, makes that the dialog they were shown.
         dialogs.adoptQuick(event.getPlayer(), event.getMessage());
         dialogs.noteCommand(event.getPlayer(), event.getMessage());
+        dialogs.noteClick(event.getPlayer(), stamped);
         // A server's own rules about a click: the API's event, once the
         // engine knows which page the click was on. A refused click runs
         // nothing, here or in any other plugin.
@@ -57,7 +70,8 @@ public final class DialogClicks implements Listener {
         if (clicked.isPresent()) {
             String command = event.getMessage().startsWith("/") ? event.getMessage().substring(1) : event.getMessage();
             ai.resourcepack.engine.api.event.DialogClickEvent click = new ai.resourcepack.engine.api.event.DialogClickEvent(
-                    event.getPlayer(), clicked.get().id(), clicked.get().values(), command);
+                    event.getPlayer(), clicked.get().id(), clicked.get().values(), command,
+                    dialogs.opening(event.getPlayer()).orElse(null), dialogs.clickedOutdated(event.getPlayer(), event.getMessage()));
             org.bukkit.Bukkit.getPluginManager().callEvent(click);
             if (click.isCancelled()) {
                 event.setCancelled(true);

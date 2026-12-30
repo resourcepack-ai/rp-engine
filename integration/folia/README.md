@@ -11,6 +11,8 @@ node run.mjs                # build, boot Folia, play, check
 node run.mjs --no-build     # the jar already in build/libs
 node run.mjs --jar <jar>    # any RP Engine jar
 node run.mjs --keep         # leave build/folia behind
+node run.mjs --folia <jar>  # another server jar (a Paper one runs the same session on Paper)
+node run.mjs --session dialogs   # the dialog API instead: see below
 ```
 
 It downloads a Folia build (cached in `integration/.cache`, gitignored), boots
@@ -34,6 +36,17 @@ Every `CHECK` line it prints is one thing a player saw. **The run also fails on
 any stack trace in the server's log**, because on Folia a thread mistake is an
 exception wherever it happens, including ones the engine catches and carries on
 from. Pass `VERBOSE=1` to see the players' chat as it goes.
+
+## The dialogs session
+
+`--session dialogs` runs `dialogs.cjs` with `probe/DialogProbe.java`, a plugin
+compiled against the jar under test that logs every dialog event and holds on to
+`DialogOpening`s the way a plugin waiting for a database would. It checks that a
+late answer only reaches the opening it was for (the same dialog opened twice
+included), page, dropdown and revision, a control answered by the plugin, a pick
+from an open dropdown, a refused page turn, clicks from an earlier opening being
+dropped, and that each event arrives on the player's own thread. Each server and
+session has its own port and folder, so Paper and Folia can run at once.
 
 ## Why it is not part of `run.mjs`
 

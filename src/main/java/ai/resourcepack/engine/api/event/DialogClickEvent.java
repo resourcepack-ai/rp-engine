@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.api.event;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.api.DialogOpening;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.HandlerList;
@@ -29,13 +30,38 @@ public final class DialogClickEvent extends PlayerEvent implements Cancellable {
     private final ContentId dialog;
     private final Map<String, String> values;
     private final String command;
+    private final DialogOpening opening;
+    private final boolean outdated;
     private boolean cancelled;
 
     public DialogClickEvent(Player player, ContentId dialog, Map<String, String> values, String command) {
+        this(player, dialog, values, command, null, false);
+    }
+
+    public DialogClickEvent(Player player, ContentId dialog, Map<String, String> values, String command,
+                            DialogOpening opening, boolean outdated) {
         super(player);
         this.dialog = dialog;
         this.values = values == null ? Map.of() : Map.copyOf(values);
         this.command = command;
+        this.opening = opening;
+        this.outdated = outdated;
+    }
+
+    /** The opening that is on the player's screen, which the click counts as being in. */
+    public DialogOpening opening() {
+        return opening;
+    }
+
+    /**
+     * Whether the click was made on something drawn before what the player was
+     * last sent: it crossed a refresh, or the same dialog opened about
+     * something else, on its way here. {@link #command} is still what they
+     * clicked, with the values it was drawn with; {@link #values} are the
+     * dialog's now. Cancel it to turn such a click away.
+     */
+    public boolean outdated() {
+        return outdated;
     }
 
     /** The dialog that was clicked in. */

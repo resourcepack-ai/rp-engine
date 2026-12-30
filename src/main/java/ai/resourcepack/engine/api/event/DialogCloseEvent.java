@@ -1,6 +1,7 @@
 package ai.resourcepack.engine.api.event;
 
 import ai.resourcepack.engine.api.ContentId;
+import ai.resourcepack.engine.api.DialogOpening;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.player.PlayerEvent;
@@ -46,15 +47,27 @@ public final class DialogCloseEvent extends PlayerEvent {
     private final Map<String, String> settings;
     private final Reason reason;
     private final ContentId next;
+    private final DialogOpening opening;
 
     public DialogCloseEvent(Player player, ContentId dialog, Map<String, String> values, Map<String, String> settings,
                             Reason reason, ContentId next) {
+        this(player, dialog, values, settings, reason, next, null);
+    }
+
+    public DialogCloseEvent(Player player, ContentId dialog, Map<String, String> values, Map<String, String> settings,
+                            Reason reason, ContentId next, DialogOpening opening) {
         super(player);
         this.dialog = dialog;
         this.values = values == null ? Map.of() : Map.copyOf(values);
         this.settings = settings == null ? Map.of() : Map.copyOf(settings);
         this.reason = reason;
         this.next = next;
+        this.opening = opening;
+    }
+
+    /** The opening that ended. It is not current any more, so this is for telling which one it was. */
+    public DialogOpening opening() {
+        return opening;
     }
 
     /** The dialog that closed: for a paged dialog, the page that was showing. */

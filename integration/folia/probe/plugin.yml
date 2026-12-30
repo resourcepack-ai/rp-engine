@@ -1,0 +1,11 @@
+name: DialogProbe
+version: '1'
+main: probe.DialogProbe
+api-version: '1.21'
+folia-supported: true
+depend: [RPEngine]
+commands:
+  probe:
+    description: Openings a plugin holds on to
+  buy:
+    description: Another plugin's command, which a dialog's button runs

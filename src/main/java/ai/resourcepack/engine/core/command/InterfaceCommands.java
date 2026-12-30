@@ -263,16 +263,16 @@ public final class InterfaceCommands implements Area {
         }
         // A player's own click: a plugin may refuse it, and then the dialog is
         // drawn again as it was, moving the control the client already moved back.
-        if (own && ai.resourcepack.engine.api.event.DialogSettingChangeEvent.getHandlerList().getRegisteredListeners().length > 0) {
-            String old = impl.variables().get(target, name).orElse(null);
-            if (!value.equals(old)) {
-                ai.resourcepack.engine.api.event.DialogSettingChangeEvent event = new ai.resourcepack.engine.api.event.DialogSettingChangeEvent(
-                        target, impl.lastShown(target).map(ai.resourcepack.engine.core.dialog.DialogsImpl.Shown::id).orElse(null), name, old, value);
-                org.bukkit.Bukkit.getPluginManager().callEvent(event);
-                if (event.isCancelled()) {
+        // Or answer it itself, and then nothing here is done at all.
+        if (own) {
+            switch (impl.control(target, name, value, null)) {
+                case HANDLED:
+                    return true;
+                case REFUSED:
                     impl.reopen(target);
                     return true;
-                }
+                default:
+                    break;
             }
         }
         if (!impl.variables().set(target, name, value)) {
@@ -319,7 +319,12 @@ public final class InterfaceCommands implements Area {
             Reply.to(sender, Messages.get("commands.interface.dialog-you-were-shown-has-no-such"));
             return true;
         }
-        if (!impl.variables().set(player, name, value)) {
+        ai.resourcepack.engine.core.dialog.DialogsImpl.Control answer = impl.control(player, name, value, parsed.get());
+        if (answer == ai.resourcepack.engine.core.dialog.DialogsImpl.Control.HANDLED) {
+            return true;
+        }
+        // Refused, the list still closes: back to the page, showing the old value.
+        if (answer == ai.resourcepack.engine.core.dialog.DialogsImpl.Control.APPLY && !impl.variables().set(player, name, value)) {
             Reply.to(sender, Messages.get("commands.interface.that-setting-could-not-be-saved"));
             return true;
         }
@@ -409,6 +414,9 @@ public final class InterfaceCommands implements Area {
             return true;
         }
         ContentId id = parsed.get();
+        if (!impl.mayTurn(player, id)) {
+            return true;
+        }
         java.util.Map<String, String> values = impl.lastShown(player)
                 .map(ai.resourcepack.engine.core.dialog.DialogsImpl.Shown::values)
                 .orElse(java.util.Map.of());

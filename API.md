@@ -1056,6 +1056,7 @@ engine.dialogs().ids();                    // what this server has
 engine.dialogs().info(id);                 // what a pack said one is
 engine.dialogs().canShow(player, id);      // would show get as far as the client?
 engine.dialogs().showing(player);          // the dialog they were last shown, if it still counts
+engine.dialogs().opening(player);          // this one time it was opened: see Openings, below
 engine.dialogs().info(id).flatMap(DialogInfo::command);   // "shop" when players open it with /shop
 ```
 
@@ -1093,6 +1094,71 @@ command, recognised because the dialog the player was shown holds exactly it. A
 click the client answers by itself (a URL, a copy, a page it already holds, a
 plain Close) never reaches the server and has no event. A refused click on a
 dialog the client is waiting on closes that dialog; any other stays as it was.
+`outdated()` (0.3.23) is true for a click made on an earlier drawing than the
+one last sent, such as the second of two quick clicks.
+
+`DialogPageChangeEvent` (0.3.23) is a click about to turn a paged dialog's page
+or open a dropdown's list: `from()`, `to()`, and cancelling stays on the page.
+After a restart the client can turn some pages by itself; while any plugin
+listens to this event, every turn goes through the server so that it is heard.
+
+### Openings: an answer that comes back late
+
+A plugin that fetches a price and then calls `reopen` can put it on the wrong
+screen: by the time it arrives the player may have closed the dialog, or opened
+the same one about something else. `DialogOpening` (0.3.23) is one time a dialog
+was opened for one player, and it only ever draws on that screen:
+
+```java
+engine.dialogs().show(player, "shop:item", Map.of("item", id));
+DialogOpening opening = engine.dialogs().opening(player).orElseThrow();
+prices.fetch(id).thenAccept(price ->
+        opening.refresh(Map.of("price", price)));   // false, and nothing drawn, if they moved on
+```
+
+Opening the same dialog again is a new opening. Turning a page, opening a
+dropdown, changing a setting, `reopen` and `refresh` stay in the same one, and
+each adds one to `revision()`.
+
+| | |
+|---|---|
+| `isCurrent()` | Whether it is still what the player has open |
+| `page()`, `openDropdown()` | The page on the screen, and the dropdown whose list is open, if one is |
+| `refresh(changes)` | Draws it again where it is, with some values changed |
+| `turnTo(page, changes)` | The same, on another of its pages |
+| `replace(dialog, values)` | Opens another dialog in its place, as a new opening |
+| `close()` | Closes it, and nothing else the player may have open |
+
+Every method is safe from any thread, and the last four do nothing and answer
+false once the opening is over. The dialog events carry it as `opening()`.
+
+The engine applies the same rule to its own clicks: a page turn, setting or
+item move clicked in an earlier opening is dropped, even when the new one is the
+same dialog.
+
+### Answering a control yourself
+
+A click on a switch, slider, stepper or dropdown fires `DialogControlEvent`
+(0.3.23) before the engine does anything, the option already picked included:
+`name()`, `previous()`, `selected()`, `repeated()`, `nextPage()`. Leave it alone
+and the value is kept as the player's setting. Call `setHandled(true)` and the
+engine keeps nothing, turns no page and draws nothing; the dialog stays up until
+you answer:
+
+```java
+engine.dialogs().show(player, "shop:list", Map.of("sort", "price"));
+
+@EventHandler
+public void onControl(DialogControlEvent event) {
+    if (!event.name().equals("sort")) return;
+    event.setHandled(true);
+    // nextPage() is the page under the dropdown's list, so this closes the list too
+    event.opening().turnTo(event.nextPage(), Map.of("sort", event.selected()));
+}
+```
+
+A control shows the value the dialog was opened with before the player's own
+setting, which is why handing it back in `turnTo` is all it takes to move it.
 
 A dialog may name a command players open it with themselves (`command:` in
 its file, or set in Studio); the engine registers it on the server and takes it
@@ -1237,8 +1303,8 @@ that exists only in the pack that was pushed, so `show` answers false for a
 player who is not holding it — the same rule an overlay follows, and for the
 same reason.
 
-`set` and `value` are safe from any thread. Everything else here touches a
-player and is main thread only.
+`set`, `value` and everything on a `DialogOpening` are safe from any thread.
+Everything else here touches a player and is main thread only.
 
 ### Your own container in a dialog
 
@@ -1615,6 +1681,8 @@ All cancellable unless the row says otherwise.
 | `DialogClickEvent` | A player clicked something in a dialog that runs a command: `dialog()`, `values()` and `command()` (no leading slash). Cancelling stops the command running. A click the client answers by itself (a URL, a copy, a page it already holds, a plain Close) never reaches the server |
 | `DialogCloseEvent` | A dialog the engine showed has left the player's screen (0.3.8+). `dialog()`, `values()`, `settings()`, `reason()` (`EXIT` for its Close or Escape, `BUTTON` when a click closed it, `REPLACED` by `next()`, `PLUGIN`, `QUIT`). A close the client makes without a command (a link, Escape with no button) never reaches the server. Not cancellable |
 | `DialogSettingChangeEvent` | A player's own click on a switch, slider or dropdown is about to change a setting (0.3.8+). `dialog()`, `name()`, `oldValue()` (null if never set), `newValue()`. Cancelling keeps the old value and draws the dialog again |
+| `DialogControlEvent` | A player clicked a switch, slider, stepper or dropdown, the option already picked included (0.3.23+). `opening()`, `dialog()`, `name()`, `previous()`, `selected()`, `repeated()`, `nextPage()`, `turnsPage()`, `outdated()`. Fires before `DialogSettingChangeEvent`. `setHandled(true)` leaves it to you: no setting kept, no page turned, nothing drawn |
+| `DialogPageChangeEvent` | A player's click is about to turn a dialog's page, or open or shut a dropdown's list (0.3.23+). `opening()`, `from()`, `to()`. Cancelling stays on the page |
 | `DialogSlotMoveEvent` | A player is about to move a stack in a dialog whose items move — from one slot (`inv/5`, `ender/3`, `api.bank/0`) to another, onto an empty slot, the same item or a different one. Cancelling leaves both where they are |
 
 **The engine decides whether something can physically happen, never whether it

@@ -9,12 +9,14 @@ import ai.resourcepack.dialogruntime.DialogRows;
 import ai.resourcepack.dialogruntime.DialogSlots;
 import ai.resourcepack.dialogruntime.DialogSnbt;
 import ai.resourcepack.dialogruntime.DialogSorts;
+import ai.resourcepack.dialogruntime.DialogStamps;
 import ai.resourcepack.dialogruntime.DialogVariables;
 import ai.resourcepack.engine.core.Messages;
 import ai.resourcepack.engine.core.Regions;
 import ai.resourcepack.common.scheduler.Tasks;
 import ai.resourcepack.engine.api.ContentId;
 import ai.resourcepack.engine.api.DialogInfo;
+import ai.resourcepack.engine.api.DialogOpening;
 import ai.resourcepack.engine.api.Dialogs;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -122,7 +124,277 @@ public final class DialogsImpl implements Dialogs {
      * opened, and those of the dialog it was followed from. A player who loses
      * one of them loses the dialog too.
      */
-    private record Entry(Shown shown, long at, Set<String> gates) {
+    private record Entry(Shown shown, long at, Set<String> gates, Opening opening) {
+    }
+
+    /** Numbers every {@link Opening}. */
+    private final java.util.concurrent.atomic.AtomicLong openings = new java.util.concurrent.atomic.AtomicLong();
+
+    /**
+     * One opening of a dialog: the API's {@link DialogOpening}. Current for as
+     * long as the player's {@link Entry} holds it, which every redraw that
+     * FOLLOWS from the dialog carries on and every dialog opened afresh
+     * replaces. Weak on the player, since the entries' map is.
+     */
+    final class Opening implements DialogOpening {
+        private final long id = openings.incrementAndGet();
+        private final java.util.UUID playerId;
+        private final java.lang.ref.WeakReference<Player> player;
+        private final ContentId dialog;
+        private volatile long revision;
+        private volatile Map<String, String> values = Map.of();
+        /** The page last sent and its JSON as the player holds it, stamps left out: what {@link #clickedOutdated} reads. */
+        private volatile ContentId sentPage;
+        private volatile String sent;
+        /** The drawing the click now being answered came from; -1 for one that does not say. */
+        private volatile long clicked = -1;
+        /** A plugin is answering the last click, so the engine is not to close the dialog over it. */
+        private volatile boolean kept;
+
+        private Opening(Player player, ContentId dialog) {
+            this.playerId = player.getUniqueId();
+            this.player = new java.lang.ref.WeakReference<>(player);
+            this.dialog = dialog;
+        }
+
+        private Entry entry() {
+            Player viewer = player.get();
+            Entry entry = viewer == null ? null : currentEntry(viewer);
+            return entry != null && entry.opening() == this ? entry : null;
+        }
+
+        @Override
+        public long id() {
+            return id;
+        }
+
+        @Override
+        public java.util.UUID playerId() {
+            return playerId;
+        }
+
+        @Override
+        public ContentId dialog() {
+            return dialog;
+        }
+
+        @Override
+        public boolean isCurrent() {
+            return entry() != null;
+        }
+
+        @Override
+        public long revision() {
+            return revision;
+        }
+
+        @Override
+        public Optional<ContentId> page() {
+            Entry entry = entry();
+            return entry == null ? Optional.empty() : Optional.of(entry.shown().id());
+        }
+
+        @Override
+        public Optional<String> openDropdown() {
+            Player viewer = player.get();
+            return page().flatMap(page -> info(viewer, page).map(info ->
+                    DialogStamps.openDropdown(page.toString(), info.variables()::containsKey)));
+        }
+
+        @Override
+        public Map<String, String> values() {
+            return values;
+        }
+
+        @Override
+        public boolean refresh(Map<String, String> changes) {
+            return onThread((viewer, entry) -> redraw(viewer, entry, entry.shown().id(), changes));
+        }
+
+        @Override
+        public boolean turnTo(ContentId page, Map<String, String> changes) {
+            Player viewer = player.get();
+            return viewer != null && page != null && info(viewer, page).isPresent()
+                    && onThread((on, entry) -> redraw(on, entry, page, changes));
+        }
+
+        private boolean redraw(Player viewer, Entry entry, ContentId page, Map<String, String> changes) {
+            return open(viewer, page, changed(entry.shown().values(), changes), true, this);
+        }
+
+        /** Runs {@code work} while this is current: here on the player's own thread, else there a moment later. */
+        private boolean onThread(java.util.function.BiPredicate<Player, Entry> work) {
+            Entry entry = entry();
+            Player viewer = player.get();
+            if (entry == null || viewer == null) {
+                return false;
+            }
+            org.bukkit.plugin.Plugin scheduler = plugin;
+            if (scheduler == null || Tasks.owns(viewer)) {
+                return work.test(viewer, entry);
+            }
+            Tasks.on(scheduler, viewer, () -> {
+                Entry then = entry();
+                if (then != null) {
+                    work.test(viewer, then);
+                }
+            });
+            return true;
+        }
+
+        @Override
+        public boolean replace(ContentId next, Map<String, String> with) {
+            return onThread((viewer, entry) -> show(viewer, next, with));
+        }
+
+        @Override
+        public boolean close() {
+            return onThread((viewer, entry) -> {
+                DialogsImpl.this.close(viewer);
+                return true;
+            });
+        }
+    }
+
+    /** {@code values} with {@code changes} over them, a null taking one away. Names are matched without regard to case, as they are read. */
+    static Map<String, String> changed(Map<String, String> values, Map<String, String> changes) {
+        if (changes == null || changes.isEmpty()) {
+            return values;
+        }
+        Map<String, String> out = new LinkedHashMap<>(values);
+        changes.forEach((name, value) -> {
+            out.keySet().removeIf(had -> had.equalsIgnoreCase(name));
+            if (value != null) {
+                out.put(name, value);
+            }
+        });
+        return out;
+    }
+
+    @Override
+    public Optional<DialogOpening> opening(Player viewer) {
+        Entry entry = currentEntry(viewer);
+        return entry == null ? Optional.empty() : Optional.of(entry.opening());
+    }
+
+    /**
+     * Whether a click stamped with {@code opening} was made in a dialog that
+     * something else has been opened over since: it was on its way as the new
+     * one was sent, and is not a click on that. False when the player has no
+     * dialog now, so the command answers for itself.
+     */
+    boolean fromAnotherOpening(Player viewer, DialogStamps.Click click) {
+        Entry entry = click.stamped() ? currentEntry(viewer) : null;
+        return entry != null && entry.opening().id != click.opening();
+    }
+
+    /** Notes which drawing the click about to run came from, for {@link #clickedOutdated}. */
+    void noteClick(Player viewer, DialogStamps.Click click) {
+        Entry entry = currentEntry(viewer);
+        if (entry != null) {
+            entry.opening().clicked = click.revision();
+        }
+    }
+
+    /**
+     * Whether {@code command}, a click in the player's dialog, was made on an
+     * earlier drawing than the one last sent. One of the engine's own commands
+     * says which it came from; any other is held against what was sent, whose
+     * placeholders are filled, so {@code buy sword} is not a click on a page
+     * that says {@code buy axe}. False when there is nothing to tell by.
+     */
+    boolean clickedOutdated(Player viewer, String command) {
+        Entry entry = currentEntry(viewer);
+        if (entry == null) {
+            return false;
+        }
+        Opening opening = entry.opening();
+        if (opening.clicked >= 0) {
+            return opening.clicked < opening.revision;
+        }
+        return command != null && opening.sent != null && entry.shown().id().equals(opening.sentPage)
+                && !DialogLinks.runsCommand(opening.sent, command);
+    }
+
+    /**
+     * Leaves the player's dialog as it is after the click being answered: a
+     * plugin has taken it on, or refused it, and a Seamless dialog would
+     * otherwise be closed on the next tick for opening nothing.
+     */
+    public void keepOpen(Player viewer) {
+        Entry entry = currentEntry(viewer);
+        if (entry != null) {
+            entry.opening().kept = true;
+        }
+    }
+
+    /** What is to be done about a click on a control, once the plugins have been asked. */
+    public enum Control {
+        /** Keep the value, and draw the dialog with it. */
+        APPLY,
+        /** Keep the old value, and draw the dialog again showing that. */
+        REFUSED,
+        /** A plugin is answering it: nothing at all. */
+        HANDLED
+    }
+
+    /**
+     * Asks the plugins about a player's click on a control:
+     * {@code DialogControlEvent} for every one, then
+     * {@code DialogSettingChangeEvent} when their setting would change.
+     *
+     * @param turnsTo the page the click goes to as well (a pick from an open
+     *                dropdown), or null
+     */
+    public Control control(Player viewer, String name, String value, ContentId turnsTo) {
+        Entry entry = currentEntry(viewer);
+        if (entry != null && ai.resourcepack.engine.api.event.DialogControlEvent.getHandlerList().getRegisteredListeners().length > 0) {
+            Shown shown = entry.shown();
+            ai.resourcepack.engine.api.event.DialogControlEvent event = new ai.resourcepack.engine.api.event.DialogControlEvent(
+                    viewer, entry.opening(), shown.id(), name, lookup(viewer, shown.values()).apply(name).orElse(null),
+                    value, turnsTo == null ? shown.id() : turnsTo, clickedOutdated(viewer, null));
+            Bukkit.getPluginManager().callEvent(event);
+            if (event.isHandled()) {
+                entry.opening().kept = true;
+                return Control.HANDLED;
+            }
+        }
+        if (ai.resourcepack.engine.api.event.DialogSettingChangeEvent.getHandlerList().getRegisteredListeners().length > 0) {
+            String old = variables.get(viewer, name).orElse(null);
+            if (!value.equals(old)) {
+                ai.resourcepack.engine.api.event.DialogSettingChangeEvent event = new ai.resourcepack.engine.api.event.DialogSettingChangeEvent(
+                        viewer, entry == null ? null : entry.shown().id(), name, old, value);
+                Bukkit.getPluginManager().callEvent(event);
+                if (event.isCancelled()) {
+                    return Control.REFUSED;
+                }
+            }
+        }
+        return Control.APPLY;
+    }
+
+    /**
+     * Whether the player's click may turn them to {@code to}:
+     * {@code DialogPageChangeEvent}. Refused, the page they are on stays: as it
+     * is, or drawn again when the client has put its waiting screen over it.
+     */
+    public boolean mayTurn(Player viewer, ContentId to) {
+        Entry entry = currentEntry(viewer);
+        if (entry == null || entry.shown().id().equals(to)
+                || ai.resourcepack.engine.api.event.DialogPageChangeEvent.getHandlerList().getRegisteredListeners().length == 0) {
+            return true;
+        }
+        ai.resourcepack.engine.api.event.DialogPageChangeEvent event = new ai.resourcepack.engine.api.event.DialogPageChangeEvent(
+                viewer, entry.opening(), entry.shown().id(), to);
+        Bukkit.getPluginManager().callEvent(event);
+        if (!event.isCancelled()) {
+            return true;
+        }
+        entry.opening().kept = true;
+        if (info(viewer, entry.shown().id()).map(info -> waitsForResponse(info.json())).orElse(false)) {
+            entry.opening().refresh();
+        }
+        return false;
     }
 
     /**
@@ -294,7 +566,7 @@ public final class DialogsImpl implements Dialogs {
 
     @Override
     public boolean show(Player viewer, ContentId id, Map<String, String> values) {
-        return open(viewer, id, values, false);
+        return open(viewer, id, values, false, null);
     }
 
     /**
@@ -304,7 +576,8 @@ public final class DialogsImpl implements Dialogs {
      * dialog opened afresh, which forgets it.
      */
     public boolean follow(Player viewer, ContentId id, Map<String, String> values) {
-        return open(viewer, id, values, true);
+        Entry entry = currentEntry(viewer);
+        return open(viewer, id, values, true, entry == null ? null : entry.opening());
     }
 
     /**
@@ -322,11 +595,15 @@ public final class DialogsImpl implements Dialogs {
         if (opening == DialogSlots.Opening.STACKED || opening == DialogSlots.Opening.NOT_HELD) {
             return opening;
         }
-        open(viewer, id, values, opening == DialogSlots.Opening.BOUND);
+        // Opened afresh either way; "followed" only keeps the backpack bound.
+        open(viewer, id, values, opening == DialogSlots.Opening.BOUND, null);
         return opening;
     }
 
-    private boolean open(Player viewer, ContentId id, Map<String, String> values, boolean followed) {
+    /**
+     * @param in the opening this is another drawing of, or null for a new one
+     */
+    private boolean open(Player viewer, ContentId id, Map<String, String> values, boolean followed, Opening in) {
         if (!canShow(viewer, id)) {
             return false;
         }
@@ -334,11 +611,12 @@ public final class DialogsImpl implements Dialogs {
         if (info == null) {
             return false;
         }
+        Opening opening = in == null ? new Opening(viewer, id) : in;
         // A server's own rules about when a dialog may open: the API's event.
         // Only on a running server, which is what attach() says this is.
         if (plugin != null) {
             ai.resourcepack.engine.api.event.DialogOpenEvent asked =
-                    new ai.resourcepack.engine.api.event.DialogOpenEvent(viewer, id, values, followed);
+                    new ai.resourcepack.engine.api.event.DialogOpenEvent(viewer, id, values, followed, opening);
             Bukkit.getPluginManager().callEvent(asked);
             if (asked.isCancelled()) {
                 return false;
@@ -370,11 +648,15 @@ public final class DialogsImpl implements Dialogs {
             json = DialogLinks.swap(json, instant::contains);
         }
         Shown shown = new Shown(id, values == null ? Map.of() : Map.copyOf(values), instant);
+        // Last, so nothing above reads one: which drawing this is, on every
+        // click of the engine's own, for telling a late one (DialogStamps).
+        String plain = json;
+        json = DialogStamps.stamp(json, opening.id, opening.revision + 1);
 
         // Decode JSON directly so multiline text and other values need not
         // pass through the command parser or wait for the datapack registry.
         if (DialogPackets.show(viewer, json)) {
-            remember(viewer, shown, followed);
+            remember(viewer, shown, followed, opening, plain);
             return true;
         }
         // Null when the codec read it and something else went wrong, or there
@@ -386,7 +668,7 @@ public final class DialogsImpl implements Dialogs {
         Optional<String> inline = DialogSnbt.of(json);
         if (inline.isPresent() && dispatch(dialogCommand(viewer, "show @s " + inline.get()),
                 named, false) == Outcome.SHOWN) {
-            remember(viewer, shown, followed);
+            remember(viewer, shown, followed, opening, plain);
             return true;
         }
 
@@ -402,7 +684,7 @@ public final class DialogsImpl implements Dialogs {
         Outcome byName = dispatch(dialogCommand(viewer, "show @s " + named), named,
                 inline.isEmpty() && refused == null);
         if (byName == Outcome.SHOWN) {
-            remember(viewer, shown, followed);
+            remember(viewer, shown, followed, opening, plain);
             // A show that worked is the only proof available that the server
             // has read what was written — nothing can ask the registry
             // directly. So it is what clears the flag, and without this
@@ -468,7 +750,9 @@ public final class DialogsImpl implements Dialogs {
 
     private Set<ContentId> instantPages(ContentId from, String json,
                                         java.util.function.Function<ContentId, Optional<DialogInfo>> lookup) {
-        if (!datapack.instantPossible() || from == null || json == null) {
+        // Nor while a plugin wants to hear of every turn (DialogPageChangeEvent).
+        if (!datapack.instantPossible() || from == null || json == null
+                || ai.resourcepack.engine.api.event.DialogPageChangeEvent.getHandlerList().getRegisteredListeners().length > 0) {
             return Set.of();
         }
         // Every page reachable from here by page links, as this player has it.
@@ -529,7 +813,7 @@ public final class DialogsImpl implements Dialogs {
             Optional<String> json = visibleJson(viewer, page, shown.values());
             if (json.isPresent() && DialogLinks.holdsCommand(json.get(), command)) {
                 lastShown.put(viewer, new Entry(new Shown(page, shown.values(), shown.reach()),
-                        clock.getAsLong(), entry.gates()));
+                        clock.getAsLong(), entry.gates(), entry.opening()));
                 return;
             }
         }
@@ -645,15 +929,24 @@ public final class DialogsImpl implements Dialogs {
      * first.
      */
     void remember(Player viewer, Shown shown, boolean followed) {
+        Entry before = followed ? currentEntry(viewer) : null;
+        remember(viewer, shown, followed, before == null ? new Opening(viewer, shown.id()) : before.opening(), null);
+    }
+
+    private void remember(Player viewer, Shown shown, boolean followed, Opening opening, String sent) {
         Entry replaced = followed ? null : lastShown.get(viewer);
-        rememberOnly(viewer, shown, followed);
+        opening.values = shown.values();
+        opening.sentPage = shown.id();
+        opening.sent = sent;
+        opening.revision++;
+        rememberOnly(viewer, shown, followed, opening);
         // Opened afresh over a different dialog: that one has left the screen.
         if (replaced != null && !replaced.shown().id().equals(shown.id())) {
             closed(viewer, replaced, ai.resourcepack.engine.api.event.DialogCloseEvent.Reason.REPLACED, shown.id());
         }
     }
 
-    private void rememberOnly(Player viewer, Shown shown, boolean followed) {
+    private void rememberOnly(Player viewer, Shown shown, boolean followed, Opening opening) {
         Set<String> gates = new LinkedHashSet<>();
         if (followed) {
             Entry before = currentEntry(viewer);
@@ -662,7 +955,7 @@ public final class DialogsImpl implements Dialogs {
             }
         }
         info(viewer, shown.id()).flatMap(DialogInfo::permission).filter(viewer::hasPermission).ifPresent(gates::add);
-        lastShown.put(viewer, new Entry(shown, clock.getAsLong(), Set.copyOf(gates)));
+        lastShown.put(viewer, new Entry(shown, clock.getAsLong(), Set.copyOf(gates), opening));
         shows.merge(viewer, 1L, Long::sum);
     }
 
@@ -719,8 +1012,12 @@ public final class DialogsImpl implements Dialogs {
         org.bukkit.plugin.Plugin scheduler = plugin;
         if (scheduler != null && ownCommand(command)) {
             long before = shows.getOrDefault(viewer, 0L);
+            Opening opening = entry.opening();
+            opening.kept = false;
             Tasks.on(scheduler, viewer, () -> {
-                if (viewer.isOnline() && shows.getOrDefault(viewer, 0L) == before) {
+                // Kept: a plugin has the click (DialogControlEvent). One the
+                // client closed itself is gone whatever anybody says.
+                if (viewer.isOnline() && shows.getOrDefault(viewer, 0L) == before && (clientCloses || !opening.kept)) {
                     answer.run();
                 }
             });
@@ -758,7 +1055,7 @@ public final class DialogsImpl implements Dialogs {
             });
         }
         Bukkit.getPluginManager().callEvent(new ai.resourcepack.engine.api.event.DialogCloseEvent(
-                viewer, shown.id(), shown.values(), settings, reason, next));
+                viewer, shown.id(), shown.values(), settings, reason, next, entry.opening()));
     }
 
     /** Tells {@link #quit} who left. Public, so every server's event executor can call it. */
