@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -105,9 +106,33 @@ public final class DeterministicZip {
      *
      * <p>The hash is taken as the bytes go out rather than by reading the file
      * back, so a pack is hashed once and never read twice.
+     *
+     * <p>Written beside {@code file} and moved over it: a player may be
+     * downloading the pack that is there, and one rewritten under them reaches
+     * them as half of each, which the game refuses.
      */
     public String writeTo(Path file) throws IOException {
-        Files.createDirectories(file.toAbsolutePath().getParent());
+        Path folder = file.toAbsolutePath().getParent();
+        Files.createDirectories(folder);
+        // Not createTempFile, whose files only this account may read: the owner
+        // may have a web server handing these out (host.mode none).
+        Path part = folder.resolve(file.getFileName() + "." + java.util.UUID.randomUUID() + ".part");
+        try {
+            String sha1 = write(part);
+            try {
+                Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException held) {
+                // A file system that cannot, or (Windows) a file somebody is
+                // reading: written over in place, as it always was.
+                Files.copy(part, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+            return sha1;
+        } finally {
+            Files.deleteIfExists(part);
+        }
+    }
+
+    private String write(Path file) throws IOException {
         MessageDigest digest = sha1();
         try (OutputStream out = Files.newOutputStream(file);
              DigestOutputStream digesting = new DigestOutputStream(out, digest);

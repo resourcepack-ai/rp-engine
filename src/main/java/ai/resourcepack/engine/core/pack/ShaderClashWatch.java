@@ -60,8 +60,8 @@ public final class ShaderClashWatch {
 
     /** What a pack of ours replaces, by its SHA-1, so a pack is read once however often it is checked. */
     private final Map<String, Set<String>> oursBySha = new ConcurrentHashMap<>();
-    /** A merged pack per pack of ours and what it was merged with; absent is "merging changed nothing". */
-    private final Map<String, Optional<BuiltPack>> merged = new ConcurrentHashMap<>();
+    /** What each pack of ours came out as, merged with what the last scan found. */
+    private final MergedPacks merged = new MergedPacks();
 
     public ShaderClashWatch(Plugin plugin, Host host) {
         this.watch = new ShaderWatch(plugin, new ShaderWatch.Host() {
@@ -127,15 +127,7 @@ public final class ShaderClashWatch {
             return ours;
         }
         String key = ours.sha1() + "|" + watch.fingerprint() + "|" + out;
-        Optional<BuiltPack> done = merged.get(key);
-        if (done == null || done.isPresent() && !Files.isRegularFile(done.get().file())) {
-            if (merged.size() > 256) {
-                merged.clear();
-            }
-            done = merge(ours, label, bundle, out);
-            merged.put(key, done);
-        }
-        return done.orElse(ours);
+        return merged.get(key, out, () -> merge(ours, label, bundle, out)).orElse(ours);
     }
 
     private Optional<BuiltPack> merge(BuiltPack ours, String label, String bundle, Path out) {
