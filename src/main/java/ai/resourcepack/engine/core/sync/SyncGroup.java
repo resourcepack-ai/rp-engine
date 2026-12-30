@@ -262,13 +262,17 @@ public final class SyncGroup {
      * as the sync and nobody is left holding it. If they had merely joined one,
      * only they leave.
      *
-     * @return everybody who was receiving a sync that has now ended
+     * @return everybody ELSE who was receiving a sync that has now ended, to
+     *         have the pack taken back off. Never the player who left: they are
+     *         still online while they quit, so taking it off them sent them the
+     *         server's own packs on their way out and recorded those as held,
+     *         and their next join was then sent nothing.
      */
     public List<String> forget(String player) {
         invites.remove(key(player));
         Optional<String> owned = codeOf(player);
         if (owned.isPresent()) {
-            return stop(player);
+            return stop(player).stream().filter(name -> !matches(name, player)).toList();
         }
         leave(player);
         return List.of();

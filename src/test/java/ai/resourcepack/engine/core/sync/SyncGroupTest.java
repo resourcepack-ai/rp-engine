@@ -151,7 +151,9 @@ class SyncGroupTest {
 
         // The group lives exactly as long as the sync. Nobody inherits it,
         // which is the whole reason this is not a party.
-        assertEquals(List.of("Notch", "Steve"), group.forget("Notch"));
+        // Notch is not in the answer: whoever is in it is sent packs, and
+        // sending them to somebody quitting left their next join with none.
+        assertEquals(List.of("Steve"), group.forget("Notch"));
         assertTrue(group.receiving("Steve").isEmpty());
     }
 
@@ -303,7 +305,7 @@ class SyncGroupTest {
     @Test
     void quittingAfterReclaimingLeavesNothingBehind() {
         group.claim("56597961", "Notch");
-        group.forget("Notch");
+        assertTrue(group.forget("notch").isEmpty());
 
         assertTrue(group.codes().isEmpty());
         assertTrue(group.codeOf("Notch").isEmpty());
