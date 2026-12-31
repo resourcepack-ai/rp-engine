@@ -4282,8 +4282,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             // top draws both, and theirs on top draws only theirs.
             return;
         }
-        // A release of one of our plugins that knows ours carries its shaders
-        // never sends its own again to get above ours, only when it has built
+        // A release of one of our plugins that knows ours carries its shaders,
+        // all of them, never sends its own again to get above ours, only when it has built
         // a new one, so ours goes back above it every time. One from before
         // does (MC GUI before 0.9 as a page opens), and is answered once.
         if (sibling != null && ai.resourcepack.common.shader.SiblingPacks.carriedBy(this, pack).orElse(false)) {
@@ -4312,6 +4312,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         if (sibling != null && !speaks) {
             // Sent again by a release that would only send its own again over
             // ours the next time its screen opens: left where it is.
+            return;
+        }
+        if (sibling != null && !shaderClashes.carries(sibling.getName())) {
+            // Ours has only some of its shaders, the rest having been refused,
+            // so it did send its own again to draw its screen. Ours going back
+            // on top would close that screen, every time it is opened.
             return;
         }
         // A tick later, so their pack is in the client's list before ours go above it.
