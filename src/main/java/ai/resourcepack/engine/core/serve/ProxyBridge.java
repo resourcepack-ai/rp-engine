@@ -100,8 +100,10 @@ public final class ProxyBridge implements PluginMessageListener {
      *
      * @param url where each would have been sent from here, or empty: the
      *            proxy uses it only when it relays rather than serves
+     * @param file where each one's own bytes are, which a later build leaves alone
      */
     public void sendStack(Player player, List<BuiltPack> packs, Function<BuiltPack, String> url,
+                          Function<BuiltPack, Path> file,
                           String prompt, boolean force) {
         if (files.size() > 256) {
             files.clear();
@@ -109,7 +111,7 @@ public final class ProxyBridge implements PluginMessageListener {
         List<Entry> entries = new ArrayList<>(packs.size());
         for (BuiltPack pack : packs) {
             if (pack.file() != null) {
-                files.put(pack.sha1(), pack.file());
+                files.put(pack.sha1(), file.apply(pack));
             }
             entries.add(new Entry(pack.uuid(), pack.sha1(), identity.apply(pack.sha1()), url.apply(pack), pack.size()));
         }

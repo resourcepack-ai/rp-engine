@@ -193,6 +193,14 @@ public final class BundleSessions {
         held.put(player, List.copyOf(now));
     }
 
+    /** Records that {@code player} holds only the bottom {@code count} of what they held. */
+    public void keepFirst(UUID player, int count) {
+        if (player != null) {
+            held.computeIfPresent(player, (id, now) ->
+                    count <= 0 ? null : count >= now.size() ? now : List.copyOf(now.subList(0, count)));
+        }
+    }
+
     /**
      * Forgets a player.
      *

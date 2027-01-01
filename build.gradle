@@ -124,6 +124,7 @@ dependencies {
     // at runtime the classes are the server's own, the same ones its network
     // listener is made of, which is the whole point.
     compileOnly 'io.netty:netty-transport:4.2.7.Final'
+    testImplementation 'io.netty:netty-transport:4.2.7.Final'
     compileOnly 'io.netty:netty-handler:4.2.7.Final'
 
     compileOnly 'org.geysermc.geyser:api:2.11.0-SNAPSHOT'

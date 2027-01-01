@@ -238,4 +238,41 @@ class PackUploadTest {
         settle(host, "default");
         assertEquals(Optional.empty(), host.localUrl(pack));
     }
+
+    @Test
+    void aFailedUploadIsTriedAgainUntilItWorksAndServedFromHereMeanwhile() throws Exception {
+        forced.set(503);
+        PackHost host = uploadingWithFallback();
+        host.retryUploadsAfter(50);
+        BuiltPack pack = pack("default", "a".repeat(40));
+        host.register(pack);
+        settle(host, "default");
+        assertEquals(host.localUrl(pack), host.url("default", null));
+        Thread.sleep(200);
+        assertFalse(host.pending("default"), "nobody waits for a retry");
+
+        forced.set(0);
+        long until = System.currentTimeMillis() + 5_000;
+        while (!host.onPackHost(host.url("default").orElseThrow()) && System.currentTimeMillis() < until) {
+            Thread.sleep(20);
+        }
+        assertTrue(host.onPackHost(host.url("default").orElseThrow()));
+    }
+
+    @Test
+    void aReloadDuringAnUploadDoesNotChangeWhatIsUploaded() throws Exception {
+        host = uploading(10);
+        host.keepBuildsIn(dir.resolve("serving"));
+        Path file = dir.resolve("main.zip");
+        for (int i = 0; i < 20; i++) {
+            Files.writeString(dir.resolve("next"), "build " + i);
+            // As a build writes it: a new file, moved over the old one.
+            Files.move(dir.resolve("next"), file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            host.register(BuiltPack.of("main", file, String.format("%040d", i), Files.size(file), 1));
+        }
+        settle(host, "main");
+        for (int i = 0; i < 20; i++) {
+            assertEquals("build " + i, new String(stored.get(String.format("%040d", i)), StandardCharsets.UTF_8));
+        }
+    }
 }

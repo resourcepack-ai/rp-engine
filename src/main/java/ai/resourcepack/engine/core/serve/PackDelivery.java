@@ -207,7 +207,7 @@ public final class PackDelivery {
                     return pack.url();
                 }
                 return host.url(pack.bundle(), player.getUniqueId()).orElse("");
-            }, prompt, force);
+            }, host::fileOf, prompt, force);
             for (BuiltPack pack : adding) {
                 loads.sent(player.getUniqueId(), pack.uuid());
                 player.getServer().getPluginManager().callEvent(new PackSendEvent(player, pack.bundle(),
@@ -465,6 +465,32 @@ public final class PackDelivery {
             sending.remove(player, held.uuid());
         }
         sessions.forget(player.getUniqueId());
+    }
+
+    /**
+     * Sends again what {@code player}'s client failed to load: the lowest pack
+     * that failed and everything above it, which has to follow it to keep the
+     * stack's order. The ones that had loaded are cached, so they cost nothing
+     * more than the one reload.
+     *
+     * @return whether anything was sent
+     */
+    public boolean resendFailed(Player player, List<BuiltPack> desired) {
+        if (player == null || desired == null) {
+            return false;
+        }
+        java.util.UUID id = player.getUniqueId();
+        List<BundleSessions.Held> held = sessions.held(id);
+        int from = 0;
+        while (from < held.size() && !loads.hasFailed(id, held.get(from).uuid())) {
+            from++;
+        }
+        if (from == held.size()) {
+            return false;
+        }
+        // As though they held only what is under it, so apply sends the rest.
+        sessions.keepFirst(id, from);
+        return apply(player, desired);
     }
 
     /** Drops everything {@code player} is holding from us. */

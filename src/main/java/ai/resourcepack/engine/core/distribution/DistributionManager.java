@@ -168,6 +168,50 @@ public final class DistributionManager implements Listener {
         this.enginePack = ownPack;
     }
 
+    /** The published pack's name in the engine's stack, when it is sent there as a pack of its own. */
+    public static final String PUBLISHED_BUNDLE = "studio-published";
+
+    /** Whether the engine sends the published pack for us, to this player (null: one still connecting). */
+    private volatile java.util.function.Predicate<Player> engineSends = player -> false;
+    private volatile java.util.function.Consumer<Player> resend = player -> { };
+
+    /**
+     * Has the engine send the published pack at the bottom of its own stack
+     * wherever it can, in {@code distribution.mode: cdn}. Sent from here it was
+     * a pack the engine took for a stranger's: put under ours with a loading
+     * screen of its own, and, when another plugin's pack took it off or a
+     * download of it broke, never sent again.
+     *
+     * @param apply brings a player up to date with the stack they should have
+     */
+    public void sendWith(java.util.function.Predicate<Player> sends, java.util.function.Consumer<Player> apply) {
+        this.engineSends = sends;
+        this.resend = apply;
+    }
+
+    private boolean engineSends(Player player) {
+        return !mirroring() && engineSends.test(player);
+    }
+
+    /**
+     * The published pack as one of the engine's, or null when it is not one.
+     *
+     * @param player who for, or null for somebody still connecting, whose
+     *               version only the server's own can stand in for
+     */
+    public ai.resourcepack.engine.api.BuiltPack published(Player player) {
+        Manifest current = manifest;
+        if (!isBound() || !current.enabled || !engineSends(player) || player == null && protocols.hasVia()) {
+            return null;
+        }
+        Manifest.Entry entry = player == null ? serversOwn(current) : resolveJavaEntry(protocols.protocolOf(player));
+        return entry == null || entry.url == null || entry.sha1 == null ? null
+                : ai.resourcepack.engine.api.BuiltPack.served(PUBLISHED_BUNDLE,
+                        // Where it would be; nothing of it is on this server.
+                        plugin.getDataFolder().toPath().resolve("output").resolve(PUBLISHED_BUNDLE + ".zip"),
+                        entry.sha1, 0, 0, entry.url);
+    }
+
     private boolean mirroring() {
         return mirror != null;
     }
@@ -198,19 +242,21 @@ public final class DistributionManager implements Listener {
      * event then, so without this a pack that loaded before the join was
      * never answered for, and Studio showed every such join as "No answer".
      *
+     * @param bundle which of the engine's packs it is about
      * @param status Adventure's name for it, which for these is Bukkit's too
      */
-    public void answeredBeforeJoin(UUID player, String status) {
-        if (player == null || status == null || !isBound() || !manifest.enabled || !mirroring()) {
+    public void answeredBeforeJoin(UUID player, String bundle, String status) {
+        if (player == null || status == null || !isBound() || !manifest.enabled
+                || !mirroring() && !PUBLISHED_BUNDLE.equals(bundle)) {
             return;
         }
         // A failure is not the end of it: the join sends the pack again, and
         // that answer comes as an event.
         if (status.equals("SUCCESSFULLY_LOADED")) {
             loaded.put(player, Boolean.TRUE);
-            reports.answered(player, "accepted");
+            reports.answered(player, "accepted", System.currentTimeMillis());
         } else if (status.equals("DECLINED")) {
-            reports.answered(player, "declined");
+            reports.answered(player, "declined", System.currentTimeMillis());
         }
     }
 
@@ -576,7 +622,12 @@ public final class DistributionManager implements Listener {
             if (mirroring() && !bedrock.isBedrock(player.getUniqueId())) {
                 continue;
             }
-            Tasks.now(plugin, player, () -> serve(player));
+            Tasks.now(plugin, player, () -> {
+                serve(player);
+                if (engineSends(player) && !bedrock.isBedrock(player.getUniqueId())) {
+                    resend.accept(player);
+                }
+            });
         }
     }
 
@@ -609,6 +660,11 @@ public final class DistributionManager implements Listener {
         if (mirroring()) {
             // The pack is inside the engine's own, which the engine sends as
             // the player joins, so its answer may have come in already.
+            reports.await(player.getUniqueId());
+            return;
+        }
+        if (engineSends(player)) {
+            // In the engine's stack, and sent with it.
             reports.await(player.getUniqueId());
             return;
         }
@@ -655,7 +711,7 @@ public final class DistributionManager implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         // Mirrored, the engine's pack is answered before serve() runs a
         // second after the join, so nothing can be waiting for it yet.
-        if (!isBound() || !manifest.enabled || (!reports.awaiting(id) && !mirroring())) {
+        if (!isBound() || !manifest.enabled || (!reports.awaiting(id) && !mirroring() && !engineSends(event.getPlayer()))) {
             return;
         }
         // Only an answer about THIS pack. A player here is usually sent the
@@ -671,7 +727,8 @@ public final class DistributionManager implements Listener {
             if (pack != null && (own == null || !own.test(event.getPlayer(), pack))) {
                 return;
             }
-        } else if (pack != null && !pack.equals(DISTRIBUTION_PACK_ID)) {
+        } else if (pack != null && !pack.equals(DISTRIBUTION_PACK_ID)
+                && !pack.equals(ai.resourcepack.engine.api.BuiltPack.uuidFor(PUBLISHED_BUNDLE))) {
             return;
         }
         // Switched on the NAME rather than the enum constant, which looks
@@ -684,17 +741,17 @@ public final class DistributionManager implements Listener {
         switch (event.getStatus().name()) {
             case "SUCCESSFULLY_LOADED":
                 loaded.put(id, Boolean.TRUE);
-                reports.answered(id, "accepted");
+                reports.answered(id, "accepted", System.currentTimeMillis());
                 return;
             case "DECLINED":
                 loaded.remove(id);
-                reports.answered(id, "declined");
+                reports.answered(id, "declined", System.currentTimeMillis());
                 return;
             case "FAILED_DOWNLOAD":
             case "INVALID_URL":
             case "FAILED_RELOAD":
                 loaded.remove(id);
-                reports.answered(id, "failed");
+                reports.answered(id, "failed", System.currentTimeMillis());
                 return;
             default:
                 // ACCEPTED and DOWNLOADED are progress, not an answer.

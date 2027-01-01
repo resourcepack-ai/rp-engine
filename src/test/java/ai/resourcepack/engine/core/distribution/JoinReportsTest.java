@@ -27,7 +27,7 @@ class JoinReportsTest {
     @Test
     void anAnswerBeforeTheJoinIsTheJoins() {
         reports.connecting(ID);
-        reports.answered(ID, "accepted");
+        reports.answered(ID, "accepted", 0);
         join(0);
 
         assertEquals("accepted", outcome(reports.take(1, false)));
@@ -38,7 +38,7 @@ class JoinReportsTest {
         join(0);
         assertTrue(reports.take(60_000, false).isEmpty());
 
-        reports.answered(ID, "accepted");
+        reports.answered(ID, "accepted", 0);
         assertEquals("accepted", outcome(reports.take(120_000, false)));
         assertTrue(reports.take(180_000, false).isEmpty());
     }
@@ -65,11 +65,11 @@ class JoinReportsTest {
     @Test
     void aQuickRejoinKeepsItsOwnAnswer() {
         join(0);
-        reports.answered(ID, "accepted");
+        reports.answered(ID, "accepted", 0);
         reports.left(ID);
         reports.connecting(ID);
         // In before this join is counted, with the last one not yet reported.
-        reports.answered(ID, "declined");
+        reports.answered(ID, "declined", 0);
         join(5_000);
 
         Map<UUID, JoinReports.Report> taken = reports.take(6_000, false);
@@ -79,9 +79,25 @@ class JoinReportsTest {
 
     @Test
     void anAnswerFromAnEarlierConnectionIsNotKept() {
-        reports.answered(ID, "accepted");
+        reports.answered(ID, "accepted", 0);
         reports.connecting(ID);
         join(0);
         assertTrue(reports.take(1, false).isEmpty());
+    }
+
+    @Test
+    void aFailureThatIsThenPutRightIsReportedAsLoaded() {
+        join(0);
+        reports.answered(ID, "failed", 1_000);
+        assertTrue(reports.take(30_000, false).isEmpty());
+        reports.answered(ID, "accepted", 31_000);
+        assertEquals("accepted", outcome(reports.take(60_000, false)));
+    }
+
+    @Test
+    void oneThatIsNotIsReportedAsAFailure() {
+        join(0);
+        reports.answered(ID, "failed", 1_000);
+        assertEquals("failed", outcome(reports.take(1_000 + JoinReports.FAILURE_WAIT_MS, false)));
     }
 }

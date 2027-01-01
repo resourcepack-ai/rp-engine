@@ -1514,6 +1514,8 @@ console:
     could-not-upload-to-the-pack: "Could not upload {bundle} to the pack host ({reason}), and this server is behind a proxy, so it cannot be served on the game port instead. Players will not be sent it until an upload works, except through RPE Proxy, whose mode: serve needs no upload; to serve it yourself, set host.mode to own-port in config.yml."
     could-not-upload-to-the-pack-host: "Could not upload {bundle} to the pack host ({reason}), so this server is serving it on its game port instead. Players cannot download it from there if this server is behind a proxy (Velocity, BungeeCord): then set host.mode to own-port in config.yml."
     could-not-upload-to-the-pack-host-and: "Could not upload {bundle} to the pack host ({reason}), and could not serve it on the game port either, so players will not be sent it. Set host.mode to own-port in config.yml, with a port and an address players can reach."
+    default-bundle-is-empty: 'default-bundle is empty or missing in config.yml, so players are not sent a pack as they join. Set default-bundle: "main" to send them one.'
+    uploads-work-again: "The pack host is taking packs again, so players download from it once more."
     host-public-address-is-not: 'host.public-address "{address}" is not a URL. It should look like http://play.example.com:{port}.'
     host-public-address-is-not-an: 'host.public-address "{address}" is not an http:// URL with a host in it. It should look like http://play.example.com:{port}.'
     host-public-address-is-which: "host.public-address is {address}, which to a player means THEIR OWN computer, so only somebody playing on this machine can download packs. Set it to this server's public IP or domain, e.g. http://play.example.com:{port}."

@@ -26,7 +26,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -157,6 +156,8 @@ public final class PackHost {
         volatile String url;
         volatile boolean done;
         volatile boolean failed;
+        /** How many times it has been tried again since it failed. */
+        int retries;
         private final List<Runnable> waiting = new ArrayList<>();
 
         Upload(BuiltPack pack) {
@@ -183,7 +184,19 @@ public final class PackHost {
         }
     }
 
+    /** How long a build stays downloadable once a newer one has replaced it. */
+    static final long KEEP_REPLACED_MILLIS = TimeUnit.MINUTES.toMillis(10);
+
+    /** Milliseconds before a failed upload is tried again, the last for every try after. */
+    private long[] retryMillis = {30_000, 60_000, 120_000, 300_000, 600_000, 1_800_000};
+
+    /** Every build a client may still be downloading: the current one of each bundle, and the last few minutes'. */
     private final Map<String, BuiltPack> byPath = new ConcurrentHashMap<>();
+    /** Bundle -> the path of its current build. */
+    private final Map<String, String> current = new ConcurrentHashMap<>();
+    /** Path -> when a newer build replaced it. */
+    private final Map<String, Long> replaced = new ConcurrentHashMap<>();
+    private volatile BuildStore store;
     private final Map<InetAddress, AtomicInteger> perAddress = new ConcurrentHashMap<>();
     private final Set<Connection> open = ConcurrentHashMap.newKeySet();
     private final String publicAddress;
@@ -199,7 +212,7 @@ public final class PackHost {
     private ServerSocket listener;
     private ThreadPoolExecutor workers;
     private ScheduledExecutorService watchdog;
-    private ExecutorService uploadThread;
+    private ScheduledExecutorService uploadThread;
     private SamePortServer samePort;
     private volatile Function<UUID, String> playerAddress = id -> null;
     /** False behind a proxy, where a link to the game port reaches the proxy and not this server. */
@@ -228,7 +241,8 @@ public final class PackHost {
         this.main = main;
         this.logger = logger;
         if (mode == Mode.UPLOAD) {
-            uploadThread = Executors.newSingleThreadExecutor(runnable -> daemon(runnable, "RPEngine pack upload"));
+            uploadThread = Executors.newSingleThreadScheduledExecutor(
+                    runnable -> daemon(runnable, "RPEngine pack upload"));
         }
     }
 
@@ -340,6 +354,22 @@ public final class PackHost {
         open.clear();
         perAddress.clear();
         byPath.clear();
+        current.clear();
+        replaced.clear();
+    }
+
+    /** A test's shorter waits. */
+    void retryUploadsAfter(long... millis) {
+        retryMillis = millis;
+    }
+
+    /**
+     * Where the builds being served are kept, apart from where they are
+     * written. See {@link BuildStore}. Without it a build is served from the
+     * file it was written to, and only until the next one.
+     */
+    public void keepBuildsIn(java.nio.file.Path folder) {
+        store = new BuildStore(folder);
     }
 
     /**
@@ -363,30 +393,83 @@ public final class PackHost {
     /**
      * Makes {@code pack} downloadable and returns the URL to send a client.
      *
-     * <p>Registering a bundle again replaces the previous build. The old path
-     * is dropped rather than kept alive: a client that has not finished
-     * downloading the old one gets a 404 and retries, which is a better
-     * outcome than a server that accumulates every build it has ever made.
+     * <p>Registering a bundle again replaces the previous build in every link
+     * sent from now on. The old one stays downloadable for a few minutes: a
+     * player who was joining as the reload ran was sent its link, and a
+     * download that fails takes every other pack they were loading with it.
      */
-    public String register(BuiltPack pack) {
+    public synchronized String register(BuiltPack pack) {
         if (pack == null) {
             return "";
         }
-        byPath.entrySet().removeIf(entry -> entry.getValue().bundle().equals(pack.bundle()));
+        long now = System.currentTimeMillis();
         String path = pathFor(pack);
-        byPath.put(path, pack);
+        String before = current.put(pack.bundle(), path);
+        if (before != null && !before.equals(path)) {
+            BuiltPack old = byPath.get(before);
+            if (old != null && stored(old)) {
+                replaced.put(before, now);
+            } else {
+                // Served from the very file the new build was written over.
+                byPath.remove(before);
+            }
+        }
+        BuildStore builds = store;
+        BuiltPack serving = pack;
+        // One Studio serves already is not ours to hand out again.
+        java.nio.file.Path kept = builds == null || !pack.url().isEmpty() ? null : builds.keep(pack);
+        if (kept != null) {
+            serving = BuiltPack.of(pack.bundle(), kept, pack.sha1(), pack.size(), pack.entries());
+        }
+        replaced.remove(path);
+        byPath.put(path, serving);
+        dropReplaced(now);
         // A pack pushed from Studio is served by Studio already, at the link it
         // carries, so there is nothing to upload.
         if (mode == Mode.UPLOAD && pack.url().isEmpty()) {
-            upload(pack);
+            upload(serving);
         }
         return publicAddress + path;
     }
 
+    private boolean stored(BuiltPack pack) {
+        BuildStore builds = store;
+        return builds != null && builds.holds(pack.file());
+    }
+
+    private void dropReplaced(long now) {
+        replaced.entrySet().removeIf(entry -> {
+            if (now - entry.getValue() < KEEP_REPLACED_MILLIS) {
+                return false;
+            }
+            drop(entry.getKey());
+            return true;
+        });
+    }
+
+    private void drop(String path) {
+        BuiltPack pack = byPath.remove(path);
+        if (pack != null && stored(pack)) {
+            store.drop(pack.file());
+        }
+    }
+
     /** Stops serving {@code bundle}, for a pack that belonged to a player who has left. */
-    public void unregister(String bundle) {
-        byPath.entrySet().removeIf(entry -> entry.getValue().bundle().equals(bundle));
+    public synchronized void unregister(String bundle) {
         uploads.remove(bundle);
+        String path = current.remove(bundle);
+        if (path != null) {
+            drop(path);
+        }
+    }
+
+    /**
+     * The file holding exactly {@code pack}'s bytes: the one being served, or
+     * the one it was built into when it is not being.
+     */
+    public java.nio.file.Path fileOf(BuiltPack pack) {
+        BuiltPack serving = byPath.get(pathFor(pack));
+        return serving == null ? pack.file() : serving.file();
     }
 
     /** The link for a bundle, where it can be given without knowing who it is for. */
@@ -400,13 +483,7 @@ public final class PackHost {
      * running ({@link #pending}), or one that failed with nowhere to fall back.
      */
     public Optional<String> url(String bundle, UUID player) {
-        String path = null;
-        for (Map.Entry<String, BuiltPack> entry : byPath.entrySet()) {
-            if (entry.getValue().bundle().equals(bundle)) {
-                path = entry.getKey();
-                break;
-            }
-        }
+        String path = bundle == null ? null : current.get(bundle);
         if (path == null) {
             return Optional.empty();
         }
@@ -493,8 +570,8 @@ public final class PackHost {
 
     private void upload(BuiltPack pack) {
         Upload previous = uploads.get(pack.bundle());
-        if (previous != null && previous.pack.sha1().equals(pack.sha1()) && !previous.failed) {
-            // The same bytes, already up or on the way.
+        if (previous != null && previous.pack.sha1().equals(pack.sha1())) {
+            // The same bytes: already up, on the way, or being tried again.
             return;
         }
         Upload upload = new Upload(pack);
@@ -502,19 +579,26 @@ public final class PackHost {
         try {
             uploadThread.execute(() -> {
                 try {
-                    upload.url = uploader.ensure(pack.sha1(), pack.file(), pack.bundle());
+                    upload.url = ensure(pack);
                     upload.done = true;
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     upload.failed = true;
                 } catch (IOException | RuntimeException e) {
-                    upload.failed = true;
-                    main.execute(() -> fallBack(pack, e));
-                } finally {
-                    List<Runnable> waiting = upload.settle();
-                    if (!waiting.isEmpty()) {
-                        main.execute(() -> waiting.forEach(Runnable::run));
-                    }
+                    retryLater(upload);
+                    main.execute(() -> {
+                        // Failed only once there is somewhere else to send
+                        // players: one who joined in between was sent nothing
+                        // and believed to have it.
+                        fallBack(upload, e);
+                        upload.failed = !upload.done;
+                        upload.settle().forEach(Runnable::run);
+                    });
+                    return;
+                }
+                List<Runnable> waiting = upload.settle();
+                if (!waiting.isEmpty()) {
+                    main.execute(() -> waiting.forEach(Runnable::run));
                 }
             });
         } catch (RejectedExecutionException e) {
@@ -524,26 +608,94 @@ public final class PackHost {
     }
 
     /**
+     * Puts {@code pack} on the pack host. A connection that breaks is tried
+     * once more at once: the client keeps connections open between packs, and
+     * the first use of one the host has closed since fails without reaching it.
+     */
+    private String ensure(BuiltPack pack) throws IOException, InterruptedException {
+        long began = System.nanoTime();
+        try {
+            return uploader.ensure(pack.sha1(), pack.file(), pack.bundle());
+        } catch (PackUploader.UploadException e) {
+            throw e;
+        } catch (IOException e) {
+            if (!Files.isRegularFile(pack.file())
+                    || System.nanoTime() - began > TimeUnit.SECONDS.toNanos(3)) {
+                throw e;
+            }
+            return uploader.ensure(pack.sha1(), pack.file(), pack.bundle());
+        }
+    }
+
+    /** Whether {@code upload} is still what its bundle needs, rather than replaced or dropped since. */
+    private boolean wanted(Upload upload) {
+        return uploads.get(upload.pack.bundle()) == upload;
+    }
+
+    /**
+     * Tries a failed upload again in a while, and until it works. Meanwhile
+     * it stays failed, so players go on being sent the copy served from here
+     * rather than waiting for an answer.
+     */
+    private void retryLater(Upload upload) {
+        long wait = retryMillis[Math.min(upload.retries++, retryMillis.length - 1)];
+        try {
+            uploadThread.schedule(() -> retry(upload), wait, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException e) {
+            // Stopping.
+        }
+    }
+
+    private void retry(Upload upload) {
+        if (!wanted(upload) || upload.done) {
+            return;
+        }
+        try {
+            upload.url = ensure(upload.pack);
+            upload.done = true;
+            upload.failed = false;
+            if (uploads.values().stream().noneMatch(other -> other.failed) && !said.isEmpty()) {
+                said.clear();
+                if (logger != null) {
+                    logger.info(Messages.get("console.hosting.uploads-work-again"));
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | RuntimeException e) {
+            retryLater(upload);
+        }
+    }
+
+    /**
      * An upload failed: serve that pack from host.fallback-on-download-failure's
      * port, or else the game port, and say so once.
      */
-    private void fallBack(BuiltPack pack, Exception why) {
-        if (uploadThread == null || uploadThread.isShutdown()) {
+    private void fallBack(Upload upload, Exception why) {
+        BuiltPack pack = upload.pack;
+        if (uploadThread == null || uploadThread.isShutdown() || !wanted(upload)) {
+            // Stopping, or a newer build has its own upload by now.
             return;
         }
         String reason = why.getMessage() == null ? why.toString() : why.getMessage();
         if (listening()) {
-            sayOnce(Messages.get("console.hosting.could-not-upload-to-the",
+            sayOnce(reason, Messages.get("console.hosting.could-not-upload-to-the",
                     "bundle", pack.bundle(), "reason", reason, "public-address", publicAddress));
         } else if (!gamePortReachable) {
-            sayOnce(Messages.get("console.hosting.could-not-upload-to-the-pack",
+            sayOnce(reason, Messages.get("console.hosting.could-not-upload-to-the-pack",
                     "bundle", pack.bundle(), "reason", reason));
         } else if (startSamePort()) {
-            sayOnce(Messages.get("console.hosting.could-not-upload-to-the-pack-host",
+            sayOnce(reason, Messages.get("console.hosting.could-not-upload-to-the-pack-host",
                     "bundle", pack.bundle(), "reason", reason));
         } else {
-            sayOnce(Messages.get("console.hosting.could-not-upload-to-the-pack-host-and",
+            sayOnce(reason, Messages.get("console.hosting.could-not-upload-to-the-pack-host-and",
                     "bundle", pack.bundle(), "reason", reason));
+        }
+    }
+
+    private void sayOnce(String reason, String message) {
+        if (logger != null && said.add(reason)) {
+            logger.warning(message);
         }
     }
 
@@ -555,26 +707,24 @@ public final class PackHost {
 
     /**
      * Keeps every uploaded pack on the pack host, which forgets one nobody has
-     * touched for a month, and tries again any upload that failed. Call it a
-     * few times a day; the work happens off the server thread.
+     * touched for a month. Call it a few times a day; the work happens off the server thread.
      */
     public void refresh() {
         if (mode != Mode.UPLOAD || uploadThread == null || uploadThread.isShutdown()) {
             return;
         }
+        synchronized (this) {
+            dropReplaced(System.currentTimeMillis());
+        }
         for (Upload upload : uploads.values()) {
-            if (upload.failed) {
-                // Players joining from now on get it from the pack host again.
-                upload(upload.pack);
-                continue;
-            }
             if (!upload.done) {
+                // On its way, or being tried again: see retryLater.
                 continue;
             }
             try {
                 uploadThread.execute(() -> {
                     try {
-                        uploader.ensure(upload.pack.sha1(), upload.pack.file(), upload.pack.bundle());
+                        ensure(upload.pack);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     } catch (IOException | RuntimeException e) {
@@ -589,7 +739,7 @@ public final class PackHost {
 
     /** How many packs are being served. */
     public int size() {
-        return byPath.size();
+        return current.size();
     }
 
     static String pathFor(BuiltPack pack) {

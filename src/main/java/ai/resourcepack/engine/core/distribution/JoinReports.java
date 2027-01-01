@@ -25,6 +25,9 @@ final class JoinReports {
     /** How long a join is held back for its answer. Past this it goes without one. */
     static final long ANSWER_WAIT_MS = 5 * 60_000L;
 
+    /** How long a failure is held back in case the pack, sent again, loads after all. */
+    static final long FAILURE_WAIT_MS = 60_000L;
+
     /** One player's joins since the last report, and how the latest went. */
     static final class Report {
         String ign;
@@ -33,7 +36,7 @@ final class JoinReports {
         int protocol = -1;
         String outcome = "pending";
         int joins;
-        private long at;
+        private long until;
     }
 
     private final Map<UUID, Report> pending = new ConcurrentHashMap<>();
@@ -52,7 +55,7 @@ final class JoinReports {
             report.protocol = protocol;
             report.outcome = outcome;
             report.joins++;
-            report.at = now;
+            report.until = now + ANSWER_WAIT_MS;
             return report;
         });
     }
@@ -64,8 +67,7 @@ final class JoinReports {
             awaiting.put(id, Boolean.TRUE);
             return;
         }
-        awaiting.remove(id);
-        set(id, answered);
+        answered(id, answered, System.currentTimeMillis(), true);
     }
 
     boolean awaiting(UUID id) {
@@ -76,18 +78,30 @@ final class JoinReports {
      * What the client said. Kept for the join when that has not been counted
      * yet, which is told by nothing waiting: a report still here may be the
      * player's last join, and is not this answer's.
+     *
+     * <p>A failure is not the last word: the engine sends a pack that failed
+     * again, and a player who ends up with it is not one who went without.
      */
-    void answered(UUID id, String outcome) {
-        if (awaiting.remove(id) != null) {
-            set(id, outcome);
-        } else {
-            early.put(id, outcome);
-        }
+    void answered(UUID id, String outcome, long now) {
+        answered(id, outcome, now, awaiting.containsKey(id));
     }
 
-    private void set(UUID id, String outcome) {
+    private void answered(UUID id, String outcome, long now, boolean counted) {
+        if (!counted) {
+            early.put(id, outcome);
+            return;
+        }
+        boolean failed = outcome.equals("failed");
+        if (failed) {
+            awaiting.put(id, Boolean.TRUE);
+        } else {
+            awaiting.remove(id);
+        }
         pending.computeIfPresent(id, (key, report) -> {
             report.outcome = outcome;
+            if (failed) {
+                report.until = Math.min(report.until, now + FAILURE_WAIT_MS);
+            }
             return report;
         });
     }
@@ -112,7 +126,7 @@ final class JoinReports {
         Map<UUID, Report> out = new HashMap<>();
         for (UUID id : pending.keySet()) {
             pending.computeIfPresent(id, (key, report) -> {
-                if (!all && awaiting.containsKey(key) && now - report.at < ANSWER_WAIT_MS) {
+                if (!all && awaiting.containsKey(key) && now < report.until) {
                     return report;
                 }
                 out.put(key, report);

@@ -108,7 +108,10 @@ import ai.resourcepack.engine.core.recipe.Recipes;
 import ai.resourcepack.engine.core.registry.ContentRegistryImpl;
 import ai.resourcepack.engine.core.serve.BundleRules;
 import ai.resourcepack.engine.core.serve.BundleSessions;
+import ai.resourcepack.engine.core.serve.PackClears;
 import ai.resourcepack.engine.core.serve.PackDelivery;
+import ai.resourcepack.engine.core.serve.PackRetries;
+import ai.resourcepack.engine.core.serve.RaiseRules;
 import ai.resourcepack.engine.core.serve.PackSending;
 import ai.resourcepack.engine.core.serve.PaperPreJoin;
 import ai.resourcepack.engine.core.serve.ServerStack;
@@ -401,6 +404,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * the same send. See {@link #onJoin}.
      */
     private final Set<UUID> holdingPacks = ConcurrentHashMap.newKeySet();
+    /** When a pack a client could not load is sent again. */
+    private final PackRetries packRetries = new PackRetries();
 
     /** send.on-join: whether a join sends the packs a player does not already hold. */
     private volatile boolean sendOnJoin = true;
@@ -456,6 +461,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
 
     /** Per player, the other plugins' packs RP Engine's have already been sent again above. */
     private final Map<UUID, Set<UUID>> raisedOver = new ConcurrentHashMap<>();
+    /** The same for a pack that is not one of our plugins': whether to answer it again. */
+    private final RaiseRules raises = new RaiseRules();
     /**
      * Players whose join send waits for another plugin's pack to reach them
      * first, so ours land above it. See {@link #OTHERS_WAIT_TICKS}.
@@ -799,6 +806,18 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                             getDataFolder().toPath().resolve("content"), getDataFolder().toPath()),
                     () -> rebuild(getServer().getConsoleSender()),
                     (player, pack) -> delivery != null && delivery.sentHere(player, pack));
+        } else {
+            // Where a player holds one pack, or nothing goes at join, it is
+            // sent by itself as before; through RPE Proxy too, which would ask
+            // this server for a file it does not have.
+            distribution.sendWith(
+                    player -> delivery != null && delivery.stacks() && sendOnJoin && proxyBridge == null
+                            && (player == null || !bedrock.isBedrock(player.getUniqueId())),
+                    player -> {
+                        if (!holdingPacks.contains(player.getUniqueId())) {
+                            delivery.apply(player, desiredFor(player));
+                        }
+                    });
         }
         // The published pack's content (shader objects, screens, dialogs),
         // fetched once per release, so a published pack works without anybody
@@ -2691,6 +2710,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
     /** {@code default-bundle} and {@code bundles:}, which /rp reload reads again. */
     private void readBundles() {
         defaultBundle = getConfig().getString("default-bundle", "");
+        if (defaultBundle.isEmpty()) {
+            // Meant by somebody who sends packs themselves, and a mystery to
+            // somebody whose config.yml has merely lost the line.
+            getLogger().info(Messages.get("console.hosting.default-bundle-is-empty"));
+        }
         BundleRules rules = BundleRules.read(getConfig().getConfigurationSection("bundles"), defaultBundle,
                 getLogger()::warning);
         if (!rules.isEmpty() && !compatibility.has(ai.resourcepack.engine.api.Feature.PACK_STACKING)) {
@@ -2783,7 +2807,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         PackHost.Mode mode = hostMode();
         PackUploader uploader = new PackUploader(
                 getConfig().getString("host.upload-url", PackUploader.HOST),
-                "RPEngine/" + getDescription().getVersion());
+                "RPEngine/" + getDescription().getVersion(), UPLOAD_RETRY_MILLIS);
         packHost = PackHost.create(mode, address, uploader, runnable -> {
             // A finished upload's follow-up, onto the server thread; nothing to
             // follow up once the plugin is going away.
@@ -2791,6 +2815,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 Tasks.global(this, runnable);
             }
         }, getLogger());
+        packHost.keepBuildsIn(getDataFolder().toPath().resolve("output").resolve("serving"));
         LoginAddresses addresses = new LoginAddresses(getServer()::getPlayer, getServer().getPort());
         if (LoginAddresses.needsLoginEvent()) {
             getServer().getPluginManager().registerEvents(addresses, this);
@@ -2833,7 +2858,8 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     delivery.preJoined(player, sent, statuses);
                     // The bottom of the stack is the server's own pack, which the published one is inside.
                     if (distribution != null && !sent.isEmpty()) {
-                        distribution.answeredBeforeJoin(player, statuses.get(sent.get(0).pack().uuid()));
+                        distribution.answeredBeforeJoin(player, sent.get(0).pack().bundle(),
+                                statuses.get(sent.get(0).pack().uuid()));
                     }
                 }
 
@@ -4003,6 +4029,14 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // the server it will actually run on.
         BuiltPack pushedPack = player == null ? null : mergedPush(studioPacks.get(player.getUniqueId()));
         List<BuiltPack> stack = ServerStack.of(builtFor(player), rigPack, ownRig, pushedPack);
+        // Published from Studio and served apart (distribution.mode: cdn): under all of it.
+        BuiltPack published = distribution == null ? null : distribution.published(player);
+        if (published != null) {
+            List<BuiltPack> under = new ArrayList<>(stack.size() + 1);
+            under.add(published);
+            under.addAll(stack);
+            stack = under;
+        }
         // Whatever another plugin's pack already gave them (Packs.markExternal)
         // is left out; the rest sits on top of that pack instead of ours.
         return player == null ? stack : heldElsewhere.without(player.getUniqueId(), stack);
@@ -4147,6 +4181,13 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         });
     }
 
+    /**
+     * Between tries of a pack host that is busy or broken. Short, because
+     * nobody has our packs until it settles; a failed upload is served from
+     * here and tried again later. See {@link PackHost}.
+     */
+    private static final long UPLOAD_RETRY_MILLIS = 1_500L;
+
     /** The longest a join waits for its skin before sending the packs without it: two seconds. */
     private static final long JOIN_SKIN_WAIT_TICKS = 40L;
 
@@ -4192,7 +4233,15 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             // send.delay: nothing goes before it has run out, whatever else
             // would have released them sooner; this timer releases them then.
             sendNotBefore.put(joined.getUniqueId(), System.currentTimeMillis() + sendDelayTicks * 50L);
-            Tasks.onLater(this, joined, () -> releasePacks(joined), sendDelayTicks);
+            Tasks.onLater(this, joined, () -> {
+                // Said to be over rather than left to the clock: ticks and
+                // milliseconds do not agree to the millisecond, and a timer
+                // that came in just short of it released nobody, ever.
+                if (!stale(joined)) {
+                    sendNotBefore.remove(joined.getUniqueId());
+                }
+                releasePacks(joined);
+            }, sendDelayTicks);
         }
         // Only when a bundle actually carries a merged shader, or another
         // plugin here has been seen sending a pack of its own at join:
@@ -4225,6 +4274,14 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // the real start of that session and this join is not.
         joinedAt.putIfAbsent(event.getPlayer().getUniqueId(), System.currentTimeMillis());
         Player joined = event.getPlayer();
+        if (delivery != null && delivery.stacks()) {
+            PackClears.watch(joined, pack -> delivery.sentHere(joined, pack)
+                    || ai.resourcepack.common.shader.SiblingPacks.fromSibling(this, pack), at -> {
+                if (isEnabled()) {
+                    Tasks.on(this, joined, () -> sendAfterClear(joined, at));
+                }
+            });
+        }
         if (!sendOnJoin) {
             // send.on-join off: nothing goes at join. Whatever went before it
             // (send.before-join) is what they hold until a plugin or a command
@@ -4273,9 +4330,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
      * clears every pack the player holds from this server first, ours
      * included, so they vanish from the client with nothing to say so; one
      * that stacks its pack on ours wins every file both replace, the merged
-     * text shader among them. Either way, ours go back on top. The first time a
-     * pack we did not send is accepted, once per pack per player, so two
-     * plugins doing the same cannot take turns forever.
+     * text shader among them. Either way, ours go back on top, unless theirs is
+     * only ever an answer to ours ({@link RaiseRules}), so two plugins doing
+     * the same cannot take turns forever.
      */
     private void keepOursOnTop(Player player, UUID pack, String status) {
         if (pack == null || !status.equals("ACCEPTED") || delivery.sentHere(player, pack)) {
@@ -4298,7 +4355,11 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
             return;
         }
         boolean speaks = ai.resourcepack.common.shader.SiblingPacks.speaks(sibling);
-        if (!raisedOver.computeIfAbsent(player.getUniqueId(), k -> ConcurrentHashMap.newKeySet()).add(pack) && !speaks) {
+        long now = System.currentTimeMillis();
+        if (sibling == null
+                ? !raises.allows(player.getUniqueId(), pack, now)
+                : !raisedOver.computeIfAbsent(player.getUniqueId(), k -> ConcurrentHashMap.newKeySet()).add(pack)
+                        && !speaks) {
             return;
         }
         if (awaitingOthers.contains(player.getUniqueId())) {
@@ -4345,6 +4406,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 return;
             }
             if (delivery.restack(player, desiredFor(player))) {
+                raises.raised(player.getUniqueId(), System.currentTimeMillis());
                 getLogger().info(Messages.get("console.general.another-plugin-sent-a-resource",
                         "player", player.getName()));
                 // Sent as they joined, by a plugin that is not ours: the next
@@ -4357,6 +4419,23 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 }
             }
         });
+    }
+
+    /** The id {@link RaiseRules} knows "every pack taken off" by. */
+    private static final UUID EVERY_PACK = new UUID(0, 0);
+
+    /** Another plugin took every pack off a player, ours included, and put none of its own on. */
+    private void sendAfterClear(Player player, long at) {
+        UUID id = player.getUniqueId();
+        if (!player.isOnline() || stale(player) || delivery.viaProxy(player) || sessions.held(id).isEmpty()
+                || raises.raisedSince(id, at) || !raises.allows(id, EVERY_PACK, System.currentTimeMillis())) {
+            return;
+        }
+        if (holdingPacks.contains(id)) {
+            delivery.retract(player);
+        } else if (delivery.restack(player, desiredFor(player))) {
+            raises.raised(id, System.currentTimeMillis());
+        }
     }
 
     /** How long after a join another plugin's pack still counts as one it sends at join. */
@@ -4388,6 +4467,9 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         // By name, for the reason DistributionManager.onPackStatus gives: an
         // enum switch naming a constant this server lacks fails the class.
         keepOursOnTop(event.getPlayer(), pack, event.getStatus().name());
+        if (delivery.sentHere(event.getPlayer(), pack)) {
+            raises.heard(player, System.currentTimeMillis());
+        }
         // Every status, not only failures: which send a failure is about is
         // told by what the client said before it. See DownloadFallback.
         boolean fellBack = delivery.fallBack(event.getPlayer(), pack, event.getStatus().name());
@@ -4406,17 +4488,50 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 // saw it fail, and without this the console stays silent.
                 if (!fellBack) {
                     delivery.failed(event.getPlayer(), pack, event.getStatus().name());
-                    firstPacks.done(player);
+                    sendFailedAgain(event.getPlayer(), pack);
                 }
                 break;
             case "FAILED_RELOAD":
             case "DISCARDED":
-                firstPacks.done(player);
+                // A client that fails to download one pack throws away every
+                // other it was still loading, another plugin's failure taking
+                // ours with it, and says DISCARDED for each.
+                if (!fellBack) {
+                    sendFailedAgain(event.getPlayer(), pack);
+                }
                 break;
             default:
                 // Progress - settles nothing.
                 firstPacks.heard(player, System.currentTimeMillis());
         }
+    }
+
+    /**
+     * Sends a player the packs their client could not load once more, a little
+     * later. Nothing ever did: one download that broke off, ours or another
+     * plugin's, and everything of ours was black and pink until they rejoined.
+     */
+    private void sendFailedAgain(Player player, UUID pack) {
+        UUID id = player.getUniqueId();
+        if (pack != null && !delivery.sentHere(player, pack)) {
+            // Somebody else's. Ours, if it took them with it, are answered for themselves.
+            return;
+        }
+        delivery.loads().failed(id, pack);
+        long wait = packRetries.next(id, System.currentTimeMillis());
+        if (wait < 0) {
+            if (wait == PackRetries.GIVE_UP) {
+                firstPacks.done(id);
+            }
+            return;
+        }
+        Tasks.onLater(this, player, () -> {
+            packRetries.fired(id);
+            if (!isEnabled() || stale(player) || !player.isOnline() || holdingPacks.contains(id)) {
+                return;
+            }
+            delivery.resendFailed(player, desiredFor(player));
+        }, wait);
     }
 
     /** Draws a HUD the moment the last pack of a join has loaded; the scoreboard and boss bars look every tick or two. */
@@ -4439,6 +4554,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         joinedAt.remove(event.getPlayer().getUniqueId());
         firstPacks.done(event.getPlayer().getUniqueId());
         raisedOver.remove(event.getPlayer().getUniqueId());
+        raises.forget(event.getPlayer().getUniqueId());
         announcePresence(event.getPlayer(), false);
         overlays.clear(event.getPlayer());
         if (liquidCommands != null) {
@@ -4456,6 +4572,7 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         heldElsewhere.forget(event.getPlayer().getUniqueId());
         extraBundles.remove(event.getPlayer().getUniqueId());
         delivery.loads().forget(event.getPlayer().getUniqueId());
+        packRetries.forget(event.getPlayer().getUniqueId());
         delivery.forget(event.getPlayer().getUniqueId());
         studioPacks.remove(event.getPlayer().getUniqueId());
         holdingPacks.remove(event.getPlayer().getUniqueId());

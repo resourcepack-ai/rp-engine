@@ -271,4 +271,24 @@ class PackHostTest {
         assertEquals(1, PackHost.addressProblems("http://play.example.com:8181", 25570).size());
         assertEquals(1, PackHost.addressProblems("play.example.com:8181", 8181).size());
     }
+
+    @Test
+    void aReplacedBuildKeepsItsOwnBytesForWhoeverIsStillDownloadingIt() throws Exception {
+        PackHost host = started();
+        host.keepBuildsIn(dir.resolve("serving"));
+        Path file = dir.resolve("main.zip");
+        Files.writeString(dir.resolve("a"), "OLD");
+        Files.move(dir.resolve("a"), file);
+        String before = host.register(BuiltPack.of("main", file, "aaa", 3, 1));
+        Files.writeString(dir.resolve("b"), "NEW!");
+        Files.move(dir.resolve("b"), file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        String after = host.register(BuiltPack.of("main", file, "bbb", 4, 1));
+
+        assertEquals("OLD", get(URI.create(before).getPath()).body());
+        assertEquals("NEW!", get(URI.create(after).getPath()).body());
+        assertEquals(after, host.url("main").orElseThrow());
+
+        host.unregister("main");
+        assertEquals(404, get(URI.create(after).getPath()).statusCode());
+    }
 }

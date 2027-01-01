@@ -28,7 +28,9 @@ public final class PackLoads {
         /** The client loaded it. */
         LOADED,
         /** The player said no. Settled: asking again is nagging. */
-        DECLINED
+        DECLINED,
+        /** The download failed, or the client threw the pack away. */
+        FAILED
     }
 
     /** Player -> pack id -> what the client last said about it. */
@@ -56,6 +58,16 @@ public final class PackLoads {
     /** The player declined a pack. Same null rule as {@link #confirmed}. */
     public void declined(UUID player, UUID pack) {
         answer(player, pack, Answer.DECLINED);
+    }
+
+    /** The client could not download or load a pack, or threw it away. Same null rule as {@link #confirmed}. */
+    public void failed(UUID player, UUID pack) {
+        answer(player, pack, Answer.FAILED);
+    }
+
+    /** Whether the last send of this pack ended in a failure. */
+    public boolean hasFailed(UUID player, UUID pack) {
+        return answered(player, pack) == Answer.FAILED;
     }
 
     private void answer(UUID player, UUID pack, Answer answer) {
@@ -90,13 +102,13 @@ public final class PackLoads {
         return mine == null ? null : mine.get(pack);
     }
 
-    /** Forgets a player who left; their client dropped everything with them. */
     /** Whether {@code player} has been sent anything they have not answered yet: a download still running. */
     public boolean waiting(UUID player) {
         Map<UUID, Answer> mine = player == null ? null : state.get(player);
         return mine != null && mine.containsValue(Answer.PENDING);
     }
 
+    /** Forgets a player who left; their client dropped everything with them. */
     public void forget(UUID player) {
         if (player != null) {
             state.remove(player);
