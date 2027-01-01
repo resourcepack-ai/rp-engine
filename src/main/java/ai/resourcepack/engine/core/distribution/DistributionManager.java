@@ -97,11 +97,8 @@ public final class DistributionManager implements Listener {
     private volatile String token;
     private volatile Manifest manifest = Manifest.empty();
 
-    /** Pending report deltas, keyed by player. Written from the main thread. */
-    private final Map<UUID, PendingReport> pending = new ConcurrentHashMap<>();
-
-    /** Players we handed a distribution pack to and are awaiting a reply from. */
-    private final Map<UUID, Boolean> awaiting = new ConcurrentHashMap<>();
+    /** The joins to tell Studio about, and what each client said. */
+    private final JoinReports reports = new JoinReports();
 
     /**
      * Players whose client said it loaded the published pack.
@@ -183,14 +180,39 @@ public final class DistributionManager implements Listener {
     /** Forgets a player who left. Called from the plugin's quit handler. */
     public void forget(UUID player) {
         if (player != null) {
-            awaiting.remove(player);
+            reports.left(player);
             loaded.remove(player);
-            earlyOutcome.remove(player);
         }
     }
 
-    /** Mirrored: the engine pack's answer for a player whose join serve() has not counted yet. */
-    private final Map<UUID, String> earlyOutcome = new ConcurrentHashMap<>();
+    /** Mirrored, with {@code send.before-join}: {@code player} is connecting and about to be sent the pack. */
+    public void connecting(UUID player) {
+        if (player != null) {
+            reports.connecting(player);
+        }
+    }
+
+    /**
+     * Mirrored, with {@code send.before-join}: what the client said about the
+     * engine's pack while it was connecting. The server fires no pack status
+     * event then, so without this a pack that loaded before the join was
+     * never answered for, and Studio showed every such join as "No answer".
+     *
+     * @param status Adventure's name for it, which for these is Bukkit's too
+     */
+    public void answeredBeforeJoin(UUID player, String status) {
+        if (player == null || status == null || !isBound() || !manifest.enabled || !mirroring()) {
+            return;
+        }
+        // A failure is not the end of it: the join sends the pack again, and
+        // that answer comes as an event.
+        if (status.equals("SUCCESSFULLY_LOADED")) {
+            loaded.put(player, Boolean.TRUE);
+            reports.answered(player, "accepted");
+        } else if (status.equals("DECLINED")) {
+            reports.answered(player, "declined");
+        }
+    }
 
     /**
      * Who is told the published pack's content manifest: the plugin, which
@@ -586,18 +608,13 @@ public final class DistributionManager implements Listener {
         }
         if (mirroring()) {
             // The pack is inside the engine's own, which the engine sends as
-            // the player joins, so its answer has usually come in already.
-            String answered = earlyOutcome.remove(player.getUniqueId());
-            if (answered != null) {
-                outcome(player.getUniqueId(), answered);
-            } else {
-                awaiting.put(player.getUniqueId(), Boolean.TRUE);
-            }
+            // the player joins, so its answer may have come in already.
+            reports.await(player.getUniqueId());
             return;
         }
         try {
             sending.send(player, DISTRIBUTION_PACK_ID, entry.url, hexToBytes(entry.sha1), null, false);
-            awaiting.put(player.getUniqueId(), Boolean.TRUE);
+            reports.await(player.getUniqueId());
         } catch (Exception e) {
             record(player, entry.version, protocol, "failed");
             plugin.getLogger().warning(Messages.get("console.publishing.couldnt-serve-the-pack-to",
@@ -638,7 +655,7 @@ public final class DistributionManager implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         // Mirrored, the engine's pack is answered before serve() runs a
         // second after the join, so nothing can be waiting for it yet.
-        if (!isBound() || !manifest.enabled || (awaiting.get(id) == null && !mirroring())) {
+        if (!isBound() || !manifest.enabled || (!reports.awaiting(id) && !mirroring())) {
             return;
         }
         // Only an answer about THIS pack. A player here is usually sent the
@@ -666,21 +683,18 @@ public final class DistributionManager implements Listener {
         // with it. A string cannot do that.
         switch (event.getStatus().name()) {
             case "SUCCESSFULLY_LOADED":
-                awaiting.remove(id);
                 loaded.put(id, Boolean.TRUE);
-                outcome(id, "accepted");
+                reports.answered(id, "accepted");
                 return;
             case "DECLINED":
-                awaiting.remove(id);
                 loaded.remove(id);
-                outcome(id, "declined");
+                reports.answered(id, "declined");
                 return;
             case "FAILED_DOWNLOAD":
             case "INVALID_URL":
             case "FAILED_RELOAD":
-                awaiting.remove(id);
                 loaded.remove(id);
-                outcome(id, "failed");
+                reports.answered(id, "failed");
                 return;
             default:
                 // ACCEPTED and DOWNLOADED are progress, not an answer.
@@ -692,31 +706,9 @@ public final class DistributionManager implements Listener {
     // -----------------------------------------------------------------------
 
     private void record(Player player, String version, int protocol, String outcome) {
-        pending.compute(player.getUniqueId(), (id, existing) -> {
-            PendingReport report = existing == null ? new PendingReport() : existing;
-            report.ign = player.getName();
-            report.platform = bedrock.isBedrock(id) ? "bedrock" : "java";
-            report.version = version;
-            report.protocol = protocol;
-            report.outcome = outcome;
-            report.joins++;
-            return report;
-        });
-    }
-
-    private void outcome(UUID id, String outcome) {
-        PendingReport report = pending.get(id);
-        if (report == null && mirroring()) {
-            // The join has not been counted yet; serve() takes this up.
-            earlyOutcome.put(id, outcome);
-            return;
-        }
-        if (report != null) {
-            // The join was already counted when the pack went out; this is the
-            // same join reaching its conclusion, not a second one.
-            report.outcome = outcome;
-            report.joins = Math.max(0, report.joins);
-        }
+        UUID id = player.getUniqueId();
+        reports.joined(id, player.getName(), bedrock.isBedrock(id) ? "bedrock" : "java", version, protocol, outcome,
+                System.currentTimeMillis());
     }
 
     private void flushReports() {
@@ -731,7 +723,8 @@ public final class DistributionManager implements Listener {
         if (!isBound()) {
             return;
         }
-        if (pending.isEmpty()) {
+        Map<UUID, JoinReports.Report> ready = reports.take(System.currentTimeMillis(), stopping);
+        if (ready.isEmpty()) {
             // The report's answer is how a publish usually reaches us, and a
             // minute with no join sends no report. Without this a server bound
             // before its first publish (the studio's own order) never heard of
@@ -746,12 +739,9 @@ public final class DistributionManager implements Listener {
         }
 
         JsonArray players = new JsonArray();
-        List<UUID> taken = new ArrayList<>(pending.keySet());
-        for (UUID id : taken) {
-            PendingReport report = pending.remove(id);
-            if (report == null) {
-                continue;
-            }
+        for (Map.Entry<UUID, JoinReports.Report> joined : ready.entrySet()) {
+            UUID id = joined.getKey();
+            JoinReports.Report report = joined.getValue();
             JsonObject entry = new JsonObject();
             entry.addProperty("uuid", id.toString().replace("-", ""));
             entry.addProperty("ign", report.ign);
@@ -765,9 +755,6 @@ public final class DistributionManager implements Listener {
             entry.addProperty("outcome", report.outcome);
             entry.addProperty("joins", report.joins);
             players.add(entry);
-        }
-        if (players.isEmpty()) {
-            return;
         }
 
         JsonObject body = new JsonObject();
@@ -797,15 +784,6 @@ public final class DistributionManager implements Listener {
             // unreachable is a memory leak on somebody else's server.
             plugin.getLogger().fine("Couldn't send distribution report: " + e.getMessage());
         }
-    }
-
-    private static final class PendingReport {
-        String ign;
-        String platform;
-        String version;
-        int protocol = -1;
-        String outcome = "pending";
-        int joins;
     }
 
     // -----------------------------------------------------------------------

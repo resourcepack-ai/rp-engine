@@ -452,6 +452,21 @@ public final class PackDelivery {
         return apply(player, desired);
     }
 
+    /**
+     * Takes back what {@code player} was sent, so the next {@link #apply}
+     * sends all of it again, on top of what has arrived since. What
+     * {@link #restack} does, for a join that is still holding its packs back.
+     */
+    public void retract(Player player) {
+        if (player == null || !sending.stacks() || viaProxy(player)) {
+            return;
+        }
+        for (BundleSessions.Held held : sessions.held(player.getUniqueId())) {
+            sending.remove(player, held.uuid());
+        }
+        sessions.forget(player.getUniqueId());
+    }
+
     /** Drops everything {@code player} is holding from us. */
     public void clear(Player player) {
         if (player != null) {

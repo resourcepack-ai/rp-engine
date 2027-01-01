@@ -2822,12 +2822,19 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                     if (!isEnabled() || bedrock.isBedrock(player) || proxyBridge != null) {
                         return List.of();
                     }
+                    if (distribution != null) {
+                        distribution.connecting(player);
+                    }
                     return delivery.preJoinPlan(player, heldElsewhere.without(player, desiredFor(null)));
                 }
 
                 @Override
                 public void done(UUID player, List<PackDelivery.PreJoin> sent, Map<UUID, String> statuses) {
                     delivery.preJoined(player, sent, statuses);
+                    // The bottom of the stack is the server's own pack, which the published one is inside.
+                    if (distribution != null && !sent.isEmpty()) {
+                        distribution.answeredBeforeJoin(player, statuses.get(sent.get(0).pack().uuid()));
+                    }
                 }
 
                 @Override
@@ -4306,6 +4313,12 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
                 // its arrival, or the end of the wait, sends ours.
                 return;
             }
+            // With send.before-join they came in holding ours already, and
+            // theirs has just taken them off or gone on top of them. Believed
+            // to be still there, nothing was sent, and everything of ours was
+            // black and pink until they rejoined. Whatever releases them next
+            // now sends the lot, be it this or the skin they are also held for.
+            delivery.retract(player);
             releaseForOthers(player);
             return;
         }
@@ -4322,8 +4335,16 @@ public final class RPEnginePlugin extends JavaPlugin implements Listener {
         }
         // A tick later, so their pack is in the client's list before ours go above it.
         Tasks.on(this, player, () -> {
-            if (player.isOnline() && !stale(player) && !holdingPacks.contains(player.getUniqueId())
-                    && delivery.restack(player, desiredFor(player))) {
+            if (!player.isOnline() || stale(player)) {
+                return;
+            }
+            if (holdingPacks.contains(player.getUniqueId())) {
+                // Still held for their skin: that sends ours in a moment, all
+                // of them, and not only what send.before-join left out.
+                delivery.retract(player);
+                return;
+            }
+            if (delivery.restack(player, desiredFor(player))) {
                 getLogger().info(Messages.get("console.general.another-plugin-sent-a-resource",
                         "player", player.getName()));
                 // Sent as they joined, by a plugin that is not ours: the next
